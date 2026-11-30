@@ -1898,10 +1898,14 @@ export default function Workouts() {
       setPendingShares(prev => prev.filter(s => s.id !== shareId));
 
       if (result.type === 'invite' && share) {
-        // For workout invites, open the add-to-calendar modal with the template
-        const tmpls = await api('/templates');
+        // Workout invites: the server copied the workout into this user's
+        // My Workouts (result.template is the copy). Refresh, then open the
+        // add-to-calendar modal on it.
+        const [progs, tmpls] = await Promise.all([api('/programs'), api('/templates')]);
+        setPrograms(progs);
         setTemplates(tmpls);
-        const template = tmpls.find(t => t.id === share.templateId);
+        const templateId = result.template?.id ?? share.templateId;
+        const template = tmpls.find(t => t.id === templateId);
         if (template) {
           openAddWorkout(template);
         }

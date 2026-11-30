@@ -2,7 +2,7 @@ import { Router } from 'express';
 import { authMiddleware } from '../middleware/auth.js';
 import { validateBody } from '../validation.js';
 import { shareProgramBody, inviteBody } from '../schemas/misc.js';
-import db from '../db.js';
+import db, { copyTemplateToMyWorkouts } from '../db.js';
 import pool from '../dbPool.js';
 
 const router = Router();
@@ -124,10 +124,32 @@ router.post('/:id/accept', authMiddleware, async (req, res) => {
     if (shareRows.length === 0) return res.status(404).json({ error: 'Share not found' });
 
     if (shareRows[0].type === 'invite') {
-      // For invites, just mark as accepted and return template info
-      await pool.query("UPDATE shared_programs SET status = 'accepted' WHERE id = $1", [id]);
-      const { rows: tmplRows } = await pool.query('SELECT id, name FROM templates WHERE id = $1', [shareRows[0].template_id]);
-      res.json({ success: true, type: 'invite', template: tmplRows[0] || null });
+      // Another user's workout is copied into the recipient's own My Workouts
+      // (they can't schedule or edit the sender's copy). Library workouts
+      // (user_id NULL) are already available to everyone, so they're used as-is.
+      const client = await pool.connect();
+      let template = null;
+      try {
+        await client.query('BEGIN');
+        const { rows: upd } = await client.query(
+          "UPDATE shared_programs SET status = 'accepted' WHERE id = $1 AND status = 'pending' RETURNING id",
+          [id]
+        );
+        if (upd.length === 0) { await client.query('ROLLBACK'); return res.status(404).json({ error: 'Share not found' }); }
+        const { rows: [src] } = await client.query('SELECT id, name, user_id FROM templates WHERE id = $1', [shareRows[0].template_id]);
+        if (src && src.user_id != null && src.user_id !== req.userId) {
+          template = await copyTemplateToMyWorkouts(client, req.userId, src.id);
+        } else if (src) {
+          template = { id: src.id, name: src.name };
+        }
+        await client.query('COMMIT');
+      } catch (err) {
+        await client.query('ROLLBACK');
+        throw err;
+      } finally {
+        client.release();
+      }
+      res.json({ success: true, type: 'invite', template });
     } else {
       const result = await db.acceptShare(id, req.userId);
       res.json({ success: true, type: 'program', program: result });

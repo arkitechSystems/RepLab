@@ -670,7 +670,8 @@ export const HELP_FAQ = [
     answer:
       'A bell with a number appears at the top of the Workouts tab.\n' +
       'Open My Workouts and look under Pending. Tap Accept or Decline.\n' +
-      'Accepted workouts appear under Shared With Me.',
+      'An accepted workout is copied into your My Workouts, where you can edit it and add it to your calendar.\n' +
+      'An accepted program appears under Shared With Me.',
     action: { label: 'Show me', to: '/app' },
   },
   {

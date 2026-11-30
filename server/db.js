@@ -129,6 +129,36 @@ export async function uniqueTemplateName(client, programId, name) {
   }
 }
 
+// Copies a workout (template + all its exercise rows) into the user's own
+// "My Workouts" program — used when they accept a workout invite, so the
+// workout shows on their My Workouts page and edits never touch the sender's.
+// Name is de-duplicated ("Leg Day (2)"). Returns { id, name }.
+export async function copyTemplateToMyWorkouts(client, userId, templateId) {
+  const { rows: [src] } = await client.query('SELECT * FROM templates WHERE id = $1', [templateId]);
+  if (!src) throw new Error('Workout no longer exists');
+  const programId = await findOrCreateMyWorkoutsProgram(client, userId);
+  const name = await uniqueTemplateName(client, programId, src.name);
+  const { rows: [{ next_order: sortOrder }] } = await client.query(
+    'SELECT COALESCE(MAX(sort_order), -1) + 1 AS next_order FROM templates WHERE program_id = $1',
+    [programId]
+  );
+  const { rows: [created] } = await client.query(
+    `INSERT INTO templates (user_id, program_id, name, description, is_rest, sort_order)
+     VALUES ($1, $2, $3, $4, FALSE, $5) RETURNING id`,
+    [userId, programId, name, src.description || '', sortOrder]
+  );
+  await client.query(
+    `INSERT INTO template_exercises
+       (template_id, exercise_id, name, set_number, planned_reps, suggested_weight, sort_order, set_type,
+        rep_range, exercise_description, is_section_header, section_notes, video_url, program_notes, superset_label)
+     SELECT $1, exercise_id, name, set_number, planned_reps, suggested_weight, sort_order, set_type,
+            rep_range, exercise_description, is_section_header, section_notes, video_url, program_notes, superset_label
+     FROM template_exercises WHERE template_id = $2 ORDER BY sort_order, set_number, id`,
+    [created.id, templateId]
+  );
+  return { id: created.id, name };
+}
+
 // Session workout_data exercises + logged entries → batchInsertTemplateExercises
 // payload. Logged sets are matched per exercise name in set order and
 // consumed in sequence (same as WorkoutSession's loader), so an exercise that
