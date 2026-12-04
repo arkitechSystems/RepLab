@@ -9,7 +9,12 @@ const TRAINERS = [
     // pre-launch asset purge. Renderers fall back to `initials` when
     // photo is missing (see TrainerProfile.jsx + Workouts.jsx card).
     initials: 'ZJ',
-    title: 'Certified HIIT & Dance Fitness Instructor',
+    // Trainer Central directory fields
+    approved: true,          // only approved trainers are listed
+    featured: false,         // true pins the trainer in the Featured row (removed from Featured 2026-12-03)
+    acceptingClients: true,  // false shows "Waitlist"
+    location: 'Online',      // free text, e.g. 'Online · Austin, TX'
+    title:'Certified HIIT & Dance Fitness Instructor',
     credentials: 'ACE Certified Personal Trainer \u00b7 NASM HIIT Specialist',
     bio: "Jason brings the energy. With over 8 years of experience in high-intensity interval training and dance-based fitness, he's helped hundreds of people crush their goals while actually having fun. His workouts are fast, fierce, and designed to torch calories in minimal time.",
     accentColor: 'purple',
@@ -23,6 +28,7 @@ const TRAINERS = [
       years: '8+',
       clients: '500+',
       rating: 4.9,
+      reviews: 0,
       communityWorkouts: 3842,
     },
     workouts: [

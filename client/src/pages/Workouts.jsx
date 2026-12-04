@@ -9,7 +9,8 @@ import StickyHeader from '../components/StickyHeader';
 import HelpButton from '../components/HelpButton';
 import { iosFocusRef } from '../utils/iosFocus';
 import TrainerProfile from '../components/TrainerProfile';
-import { getTrainers, getTrainerById } from '../data/trainers';
+import TrainerCentral from './TrainerCentral';
+import { getTrainerById } from '../data/trainers';
 import { useAuth } from '../context/AuthContext';
 import { useFeatureFlag, FF_FEATURED, FF_CHALLENGES, FF_TRAINERS } from '../utils/featureFlags';
 
@@ -4550,140 +4551,85 @@ export default function Workouts() {
     );
   }
 
-  // Featured Trainers list view
+  // Trainer Central directory view
   if (selectedGroup === 'partners') {
-    return (
-      <div>
-        <StickyHeader title="Featured Trainers" />
-
-        {/* Back button */}
-        <div className="px-4 mb-3">
+    // The default "Are you a trainer?" card lives in TrainerCentral; while the
+    // application is loading, being written, pending or denied, show that
+    // state in its place instead.
+    const applyBox = 'rounded-[18px] p-4';
+    const applyBoxStyle = { border: '1px solid rgba(255,255,255,0.12)', background: 'rgba(255,255,255,0.02)' };
+    let trainerApplySlot = null;
+    if (trainerAppLoading) {
+      trainerApplySlot = (
+        <div className={applyBox} style={applyBoxStyle}>
+          <p className="text-sm text-wf-gray-500">Loading...</p>
+        </div>
+      );
+    } else if (trainerApp?.status === 'pending') {
+      trainerApplySlot = (
+        <div className="bg-yellow-500/10 border border-yellow-500/20 rounded-[18px] p-4">
+          <div className="flex items-center gap-2 mb-1">
+            <div className="w-2 h-2 rounded-full bg-yellow-400 animate-pulse" />
+            <span className="text-sm font-semibold text-yellow-400">Application Pending</span>
+          </div>
+          <p className="text-xs text-wf-gray-400">Your application is being reviewed. We'll notify you once a decision is made.</p>
+        </div>
+      );
+    } else if (trainerApp?.status === 'rejected') {
+      trainerApplySlot = (
+        <div className="bg-red-500/10 border border-red-500/20 rounded-[18px] p-4">
+          <div className="flex items-center gap-2 mb-1">
+            <div className="w-2 h-2 rounded-full bg-red-400" />
+            <span className="text-sm font-semibold text-red-400">Application Not Approved</span>
+          </div>
+          <p className="text-xs text-wf-gray-400 mb-3">Your previous application was not approved. You can submit a new one.</p>
           <button
-            onClick={() => setSelectedGroup(null)}
-            className="inline-flex items-center gap-1 text-sm text-wf-gray-400 active:text-white transition-colors"
+            onClick={() => { setShowTrainerForm(true); setTrainerApp(null); }}
+            className="text-sm font-semibold text-white active:opacity-70 transition-opacity"
           >
-            <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2} aria-hidden="true">
-              <path strokeLinecap="round" strokeLinejoin="round" d="M15.75 19.5L8.25 12l7.5-7.5" />
-            </svg>
-            All Workouts
+            Apply Again
           </button>
         </div>
-
-        <div className="px-4 space-y-3 pb-4">
-          {getTrainers().map((trainer, idx) => (
-            <div
-              key={trainer.id}
-              onClick={() => setSelectedTrainer(trainer.id)}
-              className="glass-card rounded-xl p-4 fade-slide-up cursor-pointer active:scale-[0.98] transition-transform"
-              style={{ animationDelay: `${idx * 80}ms` }}
+      );
+    } else if (showTrainerForm) {
+      trainerApplySlot = (
+        <div className={`${applyBox} space-y-3`} style={applyBoxStyle}>
+          <div className="text-[14.5px] font-extrabold text-white">Apply to coach on RepLab</div>
+          <p className="text-sm text-wf-gray-400">Tell us about your fitness experience and why you'd like to be a trainer on RepLab.</p>
+          <textarea
+            value={trainerAppMsg}
+            onChange={(e) => setTrainerAppMsg(e.target.value)}
+            placeholder="Your experience, certifications, specialties..."
+            rows={4}
+            className="w-full glass-input rounded-xl px-4 py-3 text-base text-white placeholder:text-wf-gray-600 focus:outline-none resize-none"
+          />
+          <div className="flex gap-2">
+            <button
+              onClick={() => { setShowTrainerForm(false); setTrainerAppMsg(''); }}
+              className="flex-1 glass-card text-wf-gray-400 font-semibold py-3 rounded-xl text-sm active:scale-[0.98] transition-all"
             >
-              <div className="flex items-center gap-3">
-                <div className="w-12 h-12 rounded-full overflow-hidden shrink-0">
-                  {trainer.photo ? (
-                    <img src={trainer.photo} alt={trainer.name} className="w-full h-full object-cover" />
-                  ) : (
-                    <div className="w-full h-full bg-purple-500/20 flex items-center justify-center">
-                      <span className="text-lg font-bold text-purple-400">{trainer.initials}</span>
-                    </div>
-                  )}
-                </div>
-                <div className="flex-1 min-w-0">
-                  <h3 className="text-lg font-semibold text-white">{trainer.name}</h3>
-                  <p className="text-xs text-wf-gray-500">{trainer.tags.slice(0, 3).join(' \u00b7 ')}</p>
-                </div>
-                <div className="flex items-center gap-1 shrink-0">
-                  <svg className="w-3 h-3 text-yellow-400" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true">
-                    <path fillRule="evenodd" d="M10.868 2.884c-.321-.772-1.415-.772-1.736 0l-1.83 4.401-4.753.381c-.833.067-1.171 1.107-.536 1.651l3.62 3.102-1.106 4.637c-.194.813.691 1.456 1.405 1.02L10 15.591l4.069 2.485c.713.436 1.598-.207 1.404-1.02l-1.106-4.637 3.62-3.102c.635-.544.297-1.584-.536-1.65l-4.752-.382-1.831-4.401z" clipRule="evenodd" />
-                  </svg>
-                  <span className="text-xs font-semibold text-wf-gray-400">{trainer.stats.rating}</span>
-                </div>
-                <svg className="w-4 h-4 text-wf-gray-500 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2} aria-hidden="true">
-                  <path strokeLinecap="round" strokeLinejoin="round" d="M8.25 4.5l7.5 7.5-7.5 7.5" />
-                </svg>
-              </div>
-            </div>
-          ))}
-
-          {/* Become a Trainer */}
-          {user?.role !== 'trainer' && (
-            <div className="glass-card rounded-xl overflow-hidden fade-slide-up" style={{ animationDelay: `${getTrainers().length * 80}ms` }}>
-              <div className="h-1.5 bg-gradient-to-r from-wf-cyan to-purple-500" />
-              <div className="p-5">
-                <div className="flex items-center gap-3 mb-3">
-                  <div className="w-10 h-10 rounded-full bg-wf-cyan/15 flex items-center justify-center shrink-0">
-                    <svg className="w-5 h-5 text-wf-cyan" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.5} aria-hidden="true">
-                      <path strokeLinecap="round" strokeLinejoin="round" d="M15.75 6a3.75 3.75 0 11-7.5 0 3.75 3.75 0 017.5 0zM4.501 20.118a7.5 7.5 0 0114.998 0A17.933 17.933 0 0112 21.75c-2.676 0-5.216-.584-7.499-1.632z" />
-                    </svg>
-                  </div>
-                  <div>
-                    <h3 className="text-base font-bold text-white">Become a Trainer</h3>
-                    <p className="text-xs text-wf-gray-500">Share your workouts with the community</p>
-                  </div>
-                </div>
-
-                {trainerAppLoading ? (
-                  <p className="text-sm text-wf-gray-500">Loading...</p>
-                ) : trainerApp?.status === 'pending' ? (
-                  <div className="bg-yellow-500/10 border border-yellow-500/20 rounded-xl p-4">
-                    <div className="flex items-center gap-2 mb-1">
-                      <div className="w-2 h-2 rounded-full bg-yellow-400 animate-pulse" />
-                      <span className="text-sm font-semibold text-yellow-400">Application Pending</span>
-                    </div>
-                    <p className="text-xs text-wf-gray-400">Your application is being reviewed. We'll notify you once a decision is made.</p>
-                  </div>
-                ) : trainerApp?.status === 'rejected' ? (
-                  <div className="bg-red-500/10 border border-red-500/20 rounded-xl p-4">
-                    <div className="flex items-center gap-2 mb-1">
-                      <div className="w-2 h-2 rounded-full bg-red-400" />
-                      <span className="text-sm font-semibold text-red-400">Application Not Approved</span>
-                    </div>
-                    <p className="text-xs text-wf-gray-400 mb-3">Your previous application was not approved. You can submit a new one.</p>
-                    <button
-                      onClick={() => { setShowTrainerForm(true); setTrainerApp(null); }}
-                      className="text-sm font-semibold text-wf-cyan active:opacity-70 transition-opacity"
-                    >
-                      Apply Again
-                    </button>
-                  </div>
-                ) : showTrainerForm ? (
-                  <div className="space-y-3">
-                    <p className="text-sm text-wf-gray-400">Tell us about your fitness experience and why you'd like to be a trainer on RepLab.</p>
-                    <textarea
-                      value={trainerAppMsg}
-                      onChange={(e) => setTrainerAppMsg(e.target.value)}
-                      placeholder="Your experience, certifications, specialties..."
-                      rows={4}
-                      className="w-full glass-input rounded-xl px-4 py-3 text-sm text-white placeholder:text-wf-gray-600 focus:outline-none resize-none"
-                    />
-                    <div className="flex gap-2">
-                      <button
-                        onClick={() => { setShowTrainerForm(false); setTrainerAppMsg(''); }}
-                        className="flex-1 glass-card text-wf-gray-400 font-semibold py-3 rounded-xl text-sm active:scale-[0.98] transition-all"
-                      >
-                        Cancel
-                      </button>
-                      <button
-                        onClick={submitTrainerApplication}
-                        disabled={trainerAppSubmitting}
-                        className="flex-1 btn-create py-3 active:scale-[0.98] transition-all disabled:opacity-50"
-                      >
-                        {trainerAppSubmitting ? 'Submitting...' : 'Submit Application'}
-                      </button>
-                    </div>
-                  </div>
-                ) : (
-                  <button
-                    onClick={() => setShowTrainerForm(true)}
-                    className="w-full btn-create py-3 active:scale-[0.98] transition-all"
-                  >
-                    Apply Now
-                  </button>
-                )}
-              </div>
-            </div>
-          )}
+              Cancel
+            </button>
+            <button
+              onClick={submitTrainerApplication}
+              disabled={trainerAppSubmitting}
+              className="flex-1 btn-create py-3 active:scale-[0.98] transition-all disabled:opacity-50"
+            >
+              {trainerAppSubmitting ? 'Submitting...' : 'Submit Application'}
+            </button>
+          </div>
         </div>
-      </div>
+      );
+    }
+
+    return (
+      <TrainerCentral
+        onOpen={(t) => setSelectedTrainer(t.id)}
+        onBack={() => setSelectedGroup(null)}
+        showApply={user?.role !== 'trainer'}
+        onApply={() => setShowTrainerForm(true)}
+        applySlot={trainerApplySlot}
+      />
     );
   }
 
