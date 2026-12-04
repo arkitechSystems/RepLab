@@ -1173,6 +1173,16 @@ router.get('/users', adminAuth, async (req, res) => {
     }
     .fs-close:hover { background: rgba(255,255,255,0.2); }
     @media print { .delete-btn, #fs-btn, .fs-close { display: none !important; } }
+    /* Users page: use the full screen width instead of the shared 1200px container */
+    .container { max-width: none; }
+    /* Table scrolls inside its own box so the header row stays visible */
+    #users-table-wrap { max-height: calc(100vh - 140px); overflow: auto; }
+    #users-table-wrap th { background: #1f1f1f; }
+    /* Horizontal scrollbar copy above the table */
+    #users-top-scroll { overflow-x: auto; overflow-y: hidden; height: 14px; margin-bottom: 6px; }
+    #users-top-scroll > div { height: 1px; }
+    .table-fullscreen#users-table-wrap { max-height: 100vh !important; }
+    @media print { #users-top-scroll { display: none !important; } #users-table-wrap { max-height: none; overflow: visible; } }
   </style>
   <button class="fs-close" id="fs-close-btn" onclick="toggleFullscreen()">Exit Fullscreen</button>
   <script>
@@ -1240,7 +1250,8 @@ router.get('/users', adminAuth, async (req, res) => {
       <div class="label">Revenue YTD</div>
     </div>
   </div>
-  <div class="glass table-wrap" style="border-radius:16px;overflow-x:auto;">
+  <div id="users-top-scroll"><div></div></div>
+  <div id="users-table-wrap" class="glass table-wrap" style="border-radius:16px;">
   <table style="min-width:800px;">
     <thead>
       <tr>${headerCells}</tr>
@@ -1248,6 +1259,22 @@ router.get('/users', adminAuth, async (req, res) => {
     <tbody>${rows}</tbody>
   </table>
   </div>
+  <script>
+    (function () {
+      const top = document.getElementById('users-top-scroll');
+      const wrap = document.getElementById('users-table-wrap');
+      if (!top || !wrap) return;
+      const inner = top.firstElementChild;
+      function size() {
+        inner.style.width = wrap.scrollWidth + 'px';
+        top.style.display = wrap.scrollWidth > wrap.clientWidth ? '' : 'none';
+      }
+      top.addEventListener('scroll', () => { if (wrap.scrollLeft !== top.scrollLeft) wrap.scrollLeft = top.scrollLeft; });
+      wrap.addEventListener('scroll', () => { if (top.scrollLeft !== wrap.scrollLeft) top.scrollLeft = wrap.scrollLeft; });
+      window.addEventListener('resize', size);
+      size();
+    })();
+  </script>
   ${helpBlock('This page shows every registered user on RepLab, excluding demo accounts. Each row displays the information the user provided during signup, including their name, email or phone, username, zip code, gender, referral source, referral code, UTM marketing parameters (captured from ad links), their signup device and browser, the city and state detected from their IP address, and the exact date and time they created their account. You can delete a user by clicking the X icon in the Actions column — this permanently removes their account and all associated data including programs, workouts, sessions, and personal records. Use the Print button to save a PDF snapshot, Export to Excel to download a CSV file, or Fullscreen Table to expand the table for easier viewing on smaller screens. The table scrolls horizontally on mobile devices. All timestamps are shown in Central Time (CT).')}`));
     }
 
