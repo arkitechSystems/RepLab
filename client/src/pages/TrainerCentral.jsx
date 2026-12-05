@@ -3,9 +3,13 @@
 // chips and a no-results state. Rendered by Workouts.jsx (selectedGroup
 // 'partners') so it stays behind the FF_TRAINERS feature flag; tapping a
 // trainer opens the existing TrainerProfile sub-view there.
-import { useState, useMemo } from 'react';
+//
+// Trainers come from the database (GET /trainers, useTrainers): every user
+// whose role is "trainer", with the profile set on /admin/trainers (title,
+// specialties, location, featured, ...).
+import { useState } from 'react';
 import StickyHeader from '../components/StickyHeader';
-import { getTrainers } from '../data/trainers';
+import { useTrainers } from '../hooks/useTrainers';
 
 const TC = {
   red: '#ef4444', green: '#22c55e',
@@ -227,6 +231,32 @@ function TrainerRow({ t, idx, q, onOpen }) {
   );
 }
 
+// Placeholder rows while the list loads.
+function LoadingRows() {
+  return (
+    <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }} aria-busy="true" aria-label="Loading trainers">
+      {[0, 1, 2].map((i) => (
+        <div key={i} style={{ height: 82, borderRadius: 18, background: 'linear-gradient(180deg, #1a1a1d 0%, #111113 100%)', border: `1px solid ${TC.line}`, opacity: 1 - i * 0.25 }} />
+      ))}
+    </div>
+  );
+}
+
+// Couldn't load and nothing saved on the device to show.
+function LoadError({ offline, onRetry }) {
+  return (
+    <div style={{ textAlign: 'center', padding: '34px 20px', borderRadius: 18, border: '1.5px dashed rgba(255,255,255,0.12)' }}>
+      <div style={{ fontFamily: TC.inter, fontSize: 16, fontWeight: 800 }}>
+        {offline ? "You're offline" : "Couldn't load trainers"}
+      </div>
+      <div style={{ fontSize: 12.5, color: TC.mute, marginTop: 6 }}>
+        {offline ? 'Trainer Central needs a connection the first time.' : 'Check your connection and try again.'}
+      </div>
+      <button onClick={onRetry} style={{ marginTop: 16, height: 42, padding: '0 18px', borderRadius: 100, background: 'transparent', color: '#fff', border: `1px solid ${TC.line2}`, fontSize: 12, fontWeight: 600 }}>Try again</button>
+    </div>
+  );
+}
+
 function ApplyCard({ onApply }) {
   return (
     <div style={{ position: 'relative', overflow: 'hidden', borderRadius: 18, border: `1px solid ${TC.line2}`, background: 'rgba(255,255,255,0.02)', padding: 16, display: 'flex', alignItems: 'center', gap: 14 }}>
@@ -252,7 +282,8 @@ export default function TrainerCentral({ onOpen, onBack, showApply = true, onApp
   const [q, setQ] = useState('');
   const [f, setF] = useState('All');
 
-  const approved = useMemo(() => getTrainers().filter((t) => t.approved !== false), []);
+  const { trainers, loading, error, refetch } = useTrainers();
+  const approved = trainers.filter((t) => t.approved !== false);
   const featured = approved.filter((t) => t.featured);
   const list = approved.filter((t) =>
     (f === 'All' || (t.tags || []).includes(f)) &&
@@ -275,7 +306,7 @@ export default function TrainerCentral({ onOpen, onBack, showApply = true, onApp
         {!searching && (
           <>
             <SecHead label="Featured" right={featured.length ? 'Swipe →' : null} />
-            {featured.length ? (
+            {loading || error ? null : featured.length ? (
               <div className="tc-noscroll" style={{ display: 'flex', gap: 12, overflowX: 'auto', margin: '0 -16px', padding: '4px 16px 8px' }}>
                 {featured.map((t, i) => <FeaturedCard key={t.id} t={t} idx={i} onOpen={onOpen} />)}
               </div>
@@ -285,10 +316,12 @@ export default function TrainerCentral({ onOpen, onBack, showApply = true, onApp
 
         <SecHead
           label={searching ? `${list.length} result${list.length === 1 ? '' : 's'}` : 'All trainers'}
-          right={searching ? null : `${approved.length} approved`}
+          right={searching || loading || error ? null : `${approved.length} approved`}
         />
 
-        {list.length ? (
+        {loading ? <LoadingRows /> : error ? (
+          <LoadError offline={!!error?.isConnectionError} onRetry={() => refetch()} />
+        ) : list.length ? (
           <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
             {list.map((t, i) => <TrainerRow key={t.id + q + f} t={t} idx={i} q={q} onOpen={onOpen} />)}
           </div>
@@ -296,10 +329,14 @@ export default function TrainerCentral({ onOpen, onBack, showApply = true, onApp
           <div style={{ textAlign: 'center', padding: '34px 20px', borderRadius: 18, border: '1.5px dashed rgba(255,255,255,0.12)' }}>
             <div style={{ display: 'flex', justifyContent: 'center' }}><Ico d={I.search} s={26} c={TC.dim} /></div>
             <div style={{ fontFamily: TC.inter, fontSize: 16, fontWeight: 800, marginTop: 12 }}>
-              {q ? <>No trainers match “{q}”</> : <>No {f} trainers yet</>}
+              {q ? <>No trainers match “{q}”</> : searching ? <>No {f} trainers yet</> : <>No trainers yet</>}
             </div>
-            <div style={{ fontSize: 12.5, color: TC.mute, marginTop: 6 }}>Try a specialty like Strength or a city.</div>
-            <button onClick={() => { setQ(''); setF('All'); }} style={{ marginTop: 16, height: 42, padding: '0 18px', borderRadius: 100, background: 'transparent', color: '#fff', border: `1px solid ${TC.line2}`, fontSize: 12, fontWeight: 600 }}>Clear search</button>
+            <div style={{ fontSize: 12.5, color: TC.mute, marginTop: 6 }}>
+              {searching ? 'Try a specialty like Strength or a city.' : 'Approved RepLab trainers will be listed here.'}
+            </div>
+            {searching && (
+              <button onClick={() => { setQ(''); setF('All'); }} style={{ marginTop: 16, height: 42, padding: '0 18px', borderRadius: 100, background: 'transparent', color: '#fff', border: `1px solid ${TC.line2}`, fontSize: 12, fontWeight: 600 }}>Clear search</button>
+            )}
           </div>
         )}
 

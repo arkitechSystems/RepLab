@@ -10,7 +10,6 @@ import HelpButton from '../components/HelpButton';
 import { iosFocusRef } from '../utils/iosFocus';
 import TrainerProfile from '../components/TrainerProfile';
 import TrainerCentral from './TrainerCentral';
-import { getTrainerById } from '../data/trainers';
 import { useAuth } from '../context/AuthContext';
 import { useFeatureFlag, FF_FEATURED, FF_CHALLENGES, FF_TRAINERS } from '../utils/featureFlags';
 
@@ -1150,7 +1149,7 @@ export default function Workouts() {
   const [featuredCardRect, setFeaturedCardRect] = useState(null);
   const featuredCardRef = useRef(null);
   const [selectedProgram, setSelectedProgram] = useState(null);
-  const [selectedTrainer, setSelectedTrainer] = useState(null);
+  const [selectedTrainer, setSelectedTrainer] = useState(null); // trainer object from GET /trainers
   const [previewWorkout, setPreviewWorkout] = useState(null); // template object for detail view
   const [bioExpanded, setBioExpanded] = useState(false);
   const [expandedWorkoutCard, setExpandedWorkoutCard] = useState(null);
@@ -3935,7 +3934,7 @@ export default function Workouts() {
 
   // Trainer profile view
   if (selectedGroup === 'partners' && selectedTrainer) {
-    const trainerData = getTrainerById(selectedTrainer);
+    const trainerData = selectedTrainer;
     if (!trainerData) return null;
 
     async function handleTrainerAddToday(workout) {
@@ -4624,7 +4623,7 @@ export default function Workouts() {
 
     return (
       <TrainerCentral
-        onOpen={(t) => setSelectedTrainer(t.id)}
+        onOpen={(t) => setSelectedTrainer(t)}
         onBack={() => setSelectedGroup(null)}
         showApply={user?.role !== 'trainer'}
         onApply={() => setShowTrainerForm(true)}

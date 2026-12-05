@@ -31,6 +31,7 @@ export const keys = {
   exerciseMuscles: () => pathKey('/exercises/muscles'),
   sharingPending: () => pathKey('/sharing/pending'),
   sharingAccepted: () => pathKey('/sharing/accepted'),
+  trainers: () => pathKey('/trainers'),
 };
 
 // Applied to every fresh load (queries/edits: edits still waiting to sync are

@@ -149,6 +149,8 @@ vi.mock('../db.js', () => {
 
     // Misc
     getTrainersWithStatus: vi.fn().mockResolvedValue([]),
+    getTrainerDirectory: vi.fn().mockResolvedValue([]),
+    upsertTrainerProfile: vi.fn().mockResolvedValue(true),
   };
   return {
     default: mockDb,
@@ -1526,5 +1528,31 @@ describe('Missed workouts routes', () => {
   it('rejects unauthenticated requests', async () => {
     const res = await request(app).get(`/schedule/missed?today=${TODAY}`);
     expect(res.status).toBe(401);
+  });
+});
+
+describe('Trainer Central directory (GET /trainers)', () => {
+  it('returns the approved trainers from the database', async () => {
+    mockAuthPoolQuery(1);
+    db.getTrainerDirectory.mockResolvedValue([
+      { id: '7', userId: 7, name: 'Will Martin', initials: 'WM', title: 'RepLab Trainer', tags: [], location: 'Online', featured: false, acceptingClients: true, stats: { rating: 0, reviews: 0 }, workouts: [] },
+    ]);
+    const res = await request(app).get('/trainers').set('Authorization', authHeader(1));
+    expect(res.status).toBe(200);
+    expect(res.body).toHaveLength(1);
+    expect(res.body[0].name).toBe('Will Martin');
+    expect(res.body[0].workouts).toEqual([]);
+  });
+
+  it('rejects unauthenticated requests', async () => {
+    const res = await request(app).get('/trainers');
+    expect(res.status).toBe(401);
+  });
+
+  it('answers 500 when the database fails', async () => {
+    mockAuthPoolQuery(1);
+    db.getTrainerDirectory.mockRejectedValueOnce(new Error('boom'));
+    const res = await request(app).get('/trainers').set('Authorization', authHeader(1));
+    expect(res.status).toBe(500);
   });
 });

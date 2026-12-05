@@ -452,6 +452,56 @@ export function platformCounts(rows) {
   return [...counts].map(([platform, count]) => ({ platform, label: platformLabel(platform), count }));
 }
 
+// --- Trainer Central directory -------------------------------------------
+// role is free text; 'Trainer' or 'trainer ' still count.
+function isTrainerRole(role) {
+  return String(role || '').trim().toLowerCase() === 'trainer';
+}
+
+const TRAINER_PROFILE_COLUMNS = `tp.user_id AS profile_user_id, tp.title AS tp_title, tp.credentials AS tp_credentials,
+              tp.bio AS tp_bio, tp.tags AS tp_tags, tp.location AS tp_location,
+              tp.accepting_clients AS tp_accepting_clients, tp.featured AS tp_featured, tp.photo AS tp_photo,
+              tp.years AS tp_years, tp.clients AS tp_clients, tp.rating AS tp_rating, tp.reviews AS tp_reviews`;
+
+function trainerInitials(name) {
+  const parts = String(name || '').trim().split(/s+/).filter(Boolean);
+  if (!parts.length) return '?';
+  const letters = parts.length === 1 ? parts[0].slice(0, 2) : parts[0][0] + parts[parts.length - 1][0];
+  return letters.toUpperCase();
+}
+
+// A users row joined with trainer_profiles (TRAINER_PROFILE_COLUMNS) → the
+// trainer object the app renders (same shape as the old static
+// client/src/data/trainers.js entries). Missing profile fields get defaults.
+function trainerDirectoryEntry(u) {
+  const name = [u.first_name, u.last_name].map((x) => String(x || '').trim()).filter(Boolean).join(' ')
+    || u.username || 'RepLab Trainer';
+  return {
+    id: String(u.id),
+    userId: u.id,
+    name,
+    initials: trainerInitials(name),
+    title: u.tp_title || 'RepLab Trainer',
+    credentials: u.tp_credentials || '',
+    bio: u.tp_bio || '',
+    tags: Array.isArray(u.tp_tags) ? u.tp_tags : [],
+    location: u.tp_location || 'Online',
+    acceptingClients: u.tp_accepting_clients !== false,
+    featured: u.tp_featured === true,
+    approved: true,
+    photo: u.tp_photo || null,
+    accentColor: 'purple',
+    socials: {},
+    stats: {
+      rating: u.tp_rating != null ? Number(u.tp_rating) : 0,
+      reviews: u.tp_reviews || 0,
+      years: u.tp_years || null,
+      clients: u.tp_clients || null,
+    },
+    workouts: [],
+  };
+}
+
 const db = {
   // Admin settings
   async getAdminSetting(key) {
@@ -487,10 +537,12 @@ const db = {
   async getTrainersWithStatus() {
     const { rows } = await pool.query(
       `SELECT u.id, u.first_name, u.last_name, u.email, u.phone, u.username, u.plan, u.role, u.created_at,
-              ta.id AS application_id, ta.status AS application_status, ta.created_at AS applied_at
+              ta.id AS application_id, ta.status AS application_status, ta.created_at AS applied_at,
+              ${TRAINER_PROFILE_COLUMNS}
        FROM users u
        LEFT JOIN trainer_applications ta ON ta.user_id = u.id
-       WHERE u.role = 'trainer' OR ta.id IS NOT NULL
+       LEFT JOIN trainer_profiles tp ON tp.user_id = u.id
+       WHERE LOWER(TRIM(u.role)) = 'trainer' OR ta.id IS NOT NULL
        ORDER BY COALESCE(ta.created_at, u.created_at) DESC`
     );
     return rows.map((u) => ({
@@ -503,11 +555,47 @@ const db = {
       plan: u.plan || 'Free',
       role: u.role || 'client',
       applicationId: u.application_id || null,
-      trainerStatus: u.role === 'trainer' && !u.application_status ? 'approved'
-        : u.application_status || 'pending',
+      // Anyone whose role is trainer is approved, whatever an older
+      // application row says (e.g. made a trainer directly).
+      trainerStatus: isTrainerRole(u.role) ? 'approved' : u.application_status || 'pending',
       appliedAt: u.applied_at,
       createdAt: u.created_at,
+      profile: isTrainerRole(u.role) ? trainerDirectoryEntry(u) : null,
     }));
+  },
+
+  // In-app Trainer Central (GET /trainers): every approved trainer (role
+  // 'trainer', ignoring case and spaces) with their public profile, featured
+  // first, then by name. Demo accounts are left out.
+  async getTrainerDirectory() {
+    const { rows } = await pool.query(
+      `SELECT u.id, u.first_name, u.last_name, u.username, ${TRAINER_PROFILE_COLUMNS}
+       FROM users u
+       LEFT JOIN trainer_profiles tp ON tp.user_id = u.id
+       WHERE LOWER(TRIM(u.role)) = 'trainer'
+         AND (u.email NOT LIKE '%@willfit.demo' OR u.email IS NULL)
+       ORDER BY COALESCE(tp.featured, FALSE) DESC, LOWER(COALESCE(NULLIF(TRIM(CONCAT_WS(' ', u.first_name, u.last_name)), ''), u.username, '')) ASC`
+    );
+    return rows.map(trainerDirectoryEntry);
+  },
+
+  // Admin: save a trainer's public profile (insert or replace). Returns false
+  // when the user isn't a trainer.
+  async upsertTrainerProfile(userId, p) {
+    const { rows } = await pool.query('SELECT role FROM users WHERE id = $1', [userId]);
+    if (!rows.length || !isTrainerRole(rows[0].role)) return false;
+    await pool.query(
+      `INSERT INTO trainer_profiles (user_id, title, credentials, bio, tags, location, accepting_clients, featured, photo, updated_at)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, NOW())
+       ON CONFLICT (user_id) DO UPDATE SET
+         title = EXCLUDED.title, credentials = EXCLUDED.credentials, bio = EXCLUDED.bio,
+         tags = EXCLUDED.tags, location = EXCLUDED.location,
+         accepting_clients = EXCLUDED.accepting_clients, featured = EXCLUDED.featured,
+         photo = EXCLUDED.photo, updated_at = NOW()`,
+      [userId, p.title || null, p.credentials || null, p.bio || null, p.tags || [],
+        p.location || null, p.acceptingClients !== false, !!p.featured, p.photo || null]
+    );
+    return true;
   },
 
   async getDailyStats(startDate, endDate) {

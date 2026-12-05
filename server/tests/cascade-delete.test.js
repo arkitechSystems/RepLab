@@ -78,6 +78,7 @@ const DEPENDENT_TABLES = [
   ['community_like_notices', 'owner_user_id'],
   ['user_identities', 'user_id'],
   ['exercise_favorites', 'user_id'],
+  ['trainer_profiles', 'user_id'],
 ];
 
 // Tables whose rows are NOT deleted but where the FK column is set to NULL
@@ -442,6 +443,12 @@ describeIfDb('db.deleteUser cascade (integration)', () => {
     await pool.query(
       `INSERT INTO exercise_favorites (user_id, exercise_id) VALUES ($1, $2)`,
       [testUserId, customExerciseId]
+    );
+
+    // trainer_profiles — Trainer Central profile, CASCADEd.
+    await pool.query(
+      `INSERT INTO trainer_profiles (user_id, title, tags) VALUES ($1, 'Coach', ARRAY['Strength'])`,
+      [testUserId]
     );
 
     // app_installs — preserved-but-NULLed.

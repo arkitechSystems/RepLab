@@ -3739,6 +3739,93 @@ router.get('/workout-manager/move/:id', adminAuth, async (req, res) => {
   } catch (err) { console.error(err); res.redirect('/admin/workout-manager/program/' + programId); }
 });
 
+// Edit-profile modal for /admin/trainers. Profiles are embedded as JSON and
+// copied into the form when a row's Edit Profile is clicked.
+function trainerProfileModal(trainers) {
+  const profiles = {};
+  for (const t of trainers) {
+    if (t.profile) {
+      profiles[t.id] = {
+        name: t.profile.name, title: t.profile.title === 'RepLab Trainer' ? '' : t.profile.title,
+        credentials: t.profile.credentials, bio: t.profile.bio, tags: t.profile.tags.join(', '),
+        location: t.profile.location === 'Online' ? '' : t.profile.location,
+        acceptingClients: t.profile.acceptingClients, featured: t.profile.featured, photo: t.profile.photo || '',
+      };
+    }
+  }
+  const json = JSON.stringify(profiles).replace(/</g, '\\u003c');
+  const label = 'display:block;font-size:10px;text-transform:uppercase;letter-spacing:1.5px;color:rgba(255,255,255,0.45);font-weight:700;margin:12px 0 6px;';
+  const input = 'width:100%;padding:10px 12px;border-radius:10px;border:1px solid rgba(255,255,255,0.12);background:rgba(255,255,255,0.05);color:#fff;font-family:inherit;font-size:14px;box-sizing:border-box;';
+  return `
+  <div id="tp-modal" style="display:none;position:fixed;inset:0;z-index:9999;align-items:center;justify-content:center;background:rgba(0,0,0,0.7);" onclick="if(event.target===this)this.style.display='none'">
+    <form id="tp-form" method="POST" class="glass" style="padding:24px;max-width:520px;width:92%;max-height:88vh;overflow-y:auto;border-radius:16px;background:rgba(20,20,20,0.98);">
+      <div style="display:flex;align-items:center;justify-content:space-between;">
+        <h3 id="tp-name" style="font-size:17px;font-weight:800;color:#fff;">Trainer profile</h3>
+        <button type="button" onclick="document.getElementById('tp-modal').style.display='none'" style="background:none;border:none;color:rgba(255,255,255,0.5);cursor:pointer;font-size:20px;">×</button>
+      </div>
+      <label style="${label}">Title</label>
+      <input name="title" maxlength="120" placeholder="RepLab Trainer" style="${input}">
+      <label style="${label}">Credentials</label>
+      <input name="credentials" maxlength="300" placeholder="e.g. NASM CPT · CSCS" style="${input}">
+      <label style="${label}">Specialties (comma separated)</label>
+      <input name="tags" maxlength="400" placeholder="Hypertrophy, Strength, Beginner" style="${input}">
+      <p style="font-size:11px;color:rgba(255,255,255,0.35);margin-top:4px;">The app's filter chips: Hypertrophy, Strength, Fat Loss, Powerlifting, HIIT, Mobility, Athletic, Beginner.</p>
+      <label style="${label}">Location</label>
+      <input name="location" maxlength="120" placeholder="Online" style="${input}">
+      <label style="${label}">Photo URL</label>
+      <input name="photo" maxlength="500" placeholder="https://…" style="${input}">
+      <label style="${label}">Bio</label>
+      <textarea name="bio" maxlength="3000" rows="4" style="${input}resize:vertical;"></textarea>
+      <label style="display:flex;align-items:center;gap:8px;margin-top:14px;color:#fff;font-size:14px;"><input type="checkbox" name="acceptingClients" value="1"> Taking clients (off = Waitlist)</label>
+      <label style="display:flex;align-items:center;gap:8px;margin-top:10px;color:#fff;font-size:14px;"><input type="checkbox" name="featured" value="1"> Featured (pinned at the top of Trainer Central)</label>
+      <div style="display:flex;gap:8px;margin-top:20px;">
+        <button type="button" onclick="document.getElementById('tp-modal').style.display='none'" style="flex:1;padding:12px;border-radius:10px;border:1px solid rgba(255,255,255,0.15);background:transparent;color:#fff;font-weight:600;cursor:pointer;font-family:inherit;">Cancel</button>
+        <button type="submit" style="flex:1;padding:12px;border-radius:10px;border:none;background:#ef4444;color:#fff;font-weight:700;cursor:pointer;font-family:inherit;">Save Profile</button>
+      </div>
+    </form>
+  </div>
+  <script>
+    window.TRAINER_PROFILES = ${json};
+    function openTrainerProfile(id) {
+      const p = window.TRAINER_PROFILES[id];
+      if (!p) return;
+      const f = document.getElementById('tp-form');
+      f.action = '/admin/trainers/' + id + '/profile';
+      document.getElementById('tp-name').textContent = p.name;
+      ['title', 'credentials', 'tags', 'location', 'photo', 'bio'].forEach((k) => { f.elements[k].value = p[k] || ''; });
+      f.elements.acceptingClients.checked = p.acceptingClients !== false;
+      f.elements.featured.checked = !!p.featured;
+      document.getElementById('tp-modal').style.display = 'flex';
+    }
+  </script>`;
+}
+
+// POST /admin/trainers/:id/profile — save a trainer's public profile (form post).
+router.post('/trainers/:id/profile', express.urlencoded({ extended: false }), adminAuth, async (req, res) => {
+  try {
+    const id = Number(req.params.id);
+    if (!Number.isInteger(id) || id <= 0) return res.redirect('/admin/trainers?msg=Invalid+trainer');
+    const text = (v, max) => String(v ?? '').trim().slice(0, max);
+    const tags = [...new Set(text(req.body.tags, 400).split(',').map((x) => x.trim().slice(0, 40)).filter(Boolean))].slice(0, 12);
+    const photo = text(req.body.photo, 500);
+    const saved = await db.upsertTrainerProfile(id, {
+      title: text(req.body.title, 120),
+      credentials: text(req.body.credentials, 300),
+      bio: text(req.body.bio, 3000),
+      tags,
+      location: text(req.body.location, 120),
+      photo: /^https:\/\//i.test(photo) ? photo : '',
+      acceptingClients: req.body.acceptingClients === '1',
+      featured: req.body.featured === '1',
+    });
+    if (!saved) return res.redirect('/admin/trainers?msg=That+user+is+not+an+approved+trainer');
+    res.redirect('/admin/trainers?msg=Profile+saved');
+  } catch (err) {
+    console.error(err);
+    res.redirect('/admin/trainers?msg=Could+not+save+profile');
+  }
+});
+
 // GET /admin/trainers — Trainer Central
 router.get('/trainers', adminAuth, async (req, res) => {
   try {
@@ -3768,6 +3855,11 @@ router.get('/trainers', adminAuth, async (req, res) => {
       const actions = t.trainerStatus === 'pending' && t.applicationId
         ? `<form method="POST" action="/admin/trainer-applications/${t.applicationId}/approve" style="display:inline;"><button type="submit" style="padding:4px 12px;border-radius:6px;border:1px solid rgba(34,197,94,0.4);background:rgba(34,197,94,0.15);color:#4ade80;font-size:11px;font-weight:700;cursor:pointer;font-family:inherit;">Approve</button></form>
            <form method="POST" action="/admin/trainer-applications/${t.applicationId}/deny" style="display:inline;margin-left:4px;"><button type="submit" style="padding:4px 12px;border-radius:6px;border:1px solid rgba(239,68,68,0.4);background:rgba(239,68,68,0.15);color:#f87171;font-size:11px;font-weight:700;cursor:pointer;font-family:inherit;">Deny</button></form>`
+        : t.trainerStatus === 'approved' && t.profile
+          ? `<button type="button" onclick="openTrainerProfile(${t.id})" style="padding:4px 12px;border-radius:6px;border:1px solid rgba(255,255,255,0.25);background:rgba(255,255,255,0.06);color:#fff;font-size:11px;font-weight:700;cursor:pointer;font-family:inherit;">Edit Profile</button>`
+          : '<span style="color:rgba(255,255,255,0.2);font-size:11px;">—</span>';
+      const featuredCell = t.profile?.featured
+        ? '<span style="color:#ef4444;font-weight:700;font-size:12px;">★ Featured</span>'
         : '<span style="color:rgba(255,255,255,0.2);font-size:11px;">—</span>';
       return `<tr style="${rowBg}">
         <td style="${tdStyle}font-weight:600;color:#fff;">${esc(t.firstName || '—')}</td>
@@ -3776,6 +3868,7 @@ router.get('/trainers', adminAuth, async (req, res) => {
         <td style="${tdStyle}color:rgba(255,255,255,0.5);font-size:13px;">${esc(t.phone || '—')}</td>
         <td style="${tdStyle}color:rgba(255,255,255,0.5);font-size:13px;">${esc(t.username || '—')}</td>
         <td style="${tdStyle}font-size:13px;">${statusBadge(t.trainerStatus)}</td>
+        <td style="${tdStyle}">${featuredCell}</td>
         <td style="${tdStyle}color:rgba(255,255,255,0.5);font-size:13px;">${esc(t.plan)}</td>
         <td style="${tdStyle}color:rgba(255,255,255,0.4);font-size:13px;">${dateStr}</td>
         <td style="${tdStyle}white-space:nowrap;">${actions}</td>
@@ -3823,6 +3916,7 @@ router.get('/trainers', adminAuth, async (req, res) => {
                     <th style="${thStyle}">Phone</th>
                     <th style="${thStyle}">Username</th>
                     <th style="${thStyle}">Trainer Status</th>
+                    <th style="${thStyle}">Featured</th>
                     <th style="${thStyle}">Plan</th>
                     <th style="${thStyle}">Date</th>
                     <th style="${thStyle}">Actions</th>
@@ -3833,6 +3927,9 @@ router.get('/trainers', adminAuth, async (req, res) => {
             </div>
           </div>`
       }
+      ${req.query.msg ? `<div class="glass" style="margin-top:16px;padding:14px 20px;border-left:3px solid #22c55e;"><p style="color:#4ade80;font-size:13px;">${esc(req.query.msg)}</p></div>` : ''}
+      <p style="color:rgba(255,255,255,0.4);font-size:12px;margin-top:16px;line-height:1.6;">Approved trainers (role "trainer") appear in the app's Trainer Central. Use <b>Edit Profile</b> to set what their card shows and to pin them in the Featured row.</p>
+      ${trainerProfileModal(trainers)}
     `));
   } catch (err) {
     console.error(err);

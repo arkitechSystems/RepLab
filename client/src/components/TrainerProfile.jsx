@@ -40,8 +40,13 @@ export default function TrainerProfile({
   setAddConflictInfo,
   onApplyAddWorkout,
 }) {
+  // Trainers come from the database (GET /trainers); profile fields a
+  // trainer hasn't filled in yet may be empty, and none have workouts yet.
   const t = trainer;
-  const socialKeys = t.socials ? Object.keys(t.socials) : [];
+  const stats = t.stats || {};
+  const tags = t.tags || [];
+  const workouts = t.workouts || [];
+  const socialKeys = t.socials ? Object.keys(t.socials).filter((k) => t.socials[k] && SOCIAL_ICONS[k]) : [];
   const trainerDateRef = useRef(null);
 
   return (
@@ -57,7 +62,7 @@ export default function TrainerProfile({
           <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
             <path strokeLinecap="round" strokeLinejoin="round" d="M15.75 19.5L8.25 12l7.5-7.5" />
           </svg>
-          Featured Trainers
+          Trainer Central
         </button>
       </div>
 
@@ -92,12 +97,12 @@ export default function TrainerProfile({
           {/* Stats row */}
           <div className="flex items-center justify-around py-3 border-b border-white/10">
             <div className="text-center">
-              <p className="text-lg font-black text-white">{t.stats.years}</p>
+              <p className="text-lg font-black text-white">{stats.years || '—'}</p>
               <p className="text-[10px] text-wf-gray-500 uppercase tracking-wider">Years</p>
             </div>
             <div className="w-px h-8 bg-white/10" />
             <div className="text-center">
-              <p className="text-lg font-black text-white">{t.stats.clients}</p>
+              <p className="text-lg font-black text-white">{stats.clients || '—'}</p>
               <p className="text-[10px] text-wf-gray-500 uppercase tracking-wider">Clients</p>
             </div>
             <div className="w-px h-8 bg-white/10" />
@@ -106,16 +111,16 @@ export default function TrainerProfile({
                 <svg className="w-3.5 h-3.5 text-yellow-400" viewBox="0 0 20 20" fill="currentColor">
                   <path fillRule="evenodd" d="M10.868 2.884c-.321-.772-1.415-.772-1.736 0l-1.83 4.401-4.753.381c-.833.067-1.171 1.107-.536 1.651l3.62 3.102-1.106 4.637c-.194.813.691 1.456 1.405 1.02L10 15.591l4.069 2.485c.713.436 1.598-.207 1.404-1.02l-1.106-4.637 3.62-3.102c.635-.544.297-1.584-.536-1.65l-4.752-.382-1.831-4.401z" clipRule="evenodd" />
                 </svg>
-                <p className="text-lg font-black text-white">{t.stats.rating}</p>
+                <p className="text-lg font-black text-white">{stats.rating ? Number(stats.rating).toFixed(1) : '—'}</p>
               </div>
               <p className="text-[10px] text-wf-gray-500 uppercase tracking-wider">Rating</p>
             </div>
           </div>
 
           {/* Tags */}
-          {t.tags.length > 0 && (
+          {tags.length > 0 && (
             <div className="flex items-center gap-2 flex-wrap px-5 py-3 border-b border-white/10">
-              {t.tags.map((tag) => (
+              {tags.map((tag) => (
                 <span key={tag} className="px-2.5 py-1 rounded-full bg-purple-500/15 border border-purple-500/25 text-[11px] font-semibold text-purple-300">
                   {tag}
                 </span>
@@ -133,18 +138,24 @@ export default function TrainerProfile({
                 <span className="text-xs text-green-400 font-semibold">{t.credentials}</span>
               </div>
             )}
-            <div className={`relative ${!bioExpanded ? 'max-h-[3.6em] overflow-hidden' : ''}`}>
-              <p className="text-sm text-wf-gray-400 leading-relaxed">{t.bio}</p>
-              {!bioExpanded && (
-                <div className="absolute bottom-0 left-0 right-0 h-8 bg-gradient-to-t from-[rgba(255,255,255,0.05)] to-transparent" />
-              )}
-            </div>
-            <button
-              onClick={() => setBioExpanded(!bioExpanded)}
-              className="text-xs text-purple-400 font-semibold mt-1 active:opacity-70"
-            >
-              {bioExpanded ? 'Show less' : 'Read more'}
-            </button>
+            {t.bio ? (
+              <>
+                <div className={`relative ${!bioExpanded ? 'max-h-[3.6em] overflow-hidden' : ''}`}>
+                  <p className="text-sm text-wf-gray-400 leading-relaxed">{t.bio}</p>
+                  {!bioExpanded && (
+                    <div className="absolute bottom-0 left-0 right-0 h-8 bg-gradient-to-t from-[rgba(255,255,255,0.05)] to-transparent" />
+                  )}
+                </div>
+                <button
+                  onClick={() => setBioExpanded(!bioExpanded)}
+                  className="text-xs text-purple-400 font-semibold mt-1 active:opacity-70"
+                >
+                  {bioExpanded ? 'Show less' : 'Read more'}
+                </button>
+              </>
+            ) : (
+              <p className="text-sm text-wf-gray-500 leading-relaxed">{t.location || 'Online'}</p>
+            )}
           </div>
         </div>
 
@@ -157,7 +168,7 @@ export default function TrainerProfile({
             </svg>
           </div>
           <div>
-            <p className="text-lg font-black text-white">{t.stats.communityWorkouts?.toLocaleString() || 0}</p>
+            <p className="text-lg font-black text-white">{stats.communityWorkouts?.toLocaleString() || 0}</p>
             <p className="text-[10px] text-wf-gray-500 uppercase tracking-wider">Workouts completed by community</p>
           </div>
         </div>
@@ -165,7 +176,12 @@ export default function TrainerProfile({
         {/* Featured Workouts */}
         <h3 className="text-sm font-semibold text-wf-gray-400 uppercase tracking-wider mb-3">Featured Workouts</h3>
 
-        {t.workouts.map((workout, wIdx) => {
+        {workouts.length === 0 && (
+          <div className="rounded-xl p-5 text-center text-sm text-wf-gray-500" style={{ border: '1.5px dashed rgba(255,255,255,0.12)' }}>
+            {t.name} hasn't posted any workouts yet.
+          </div>
+        )}
+        {workouts.map((workout, wIdx) => {
           const workoutKey = workout.id;
           const isExpanded = expandedWorkoutCard === workoutKey;
           const templateObj = {
