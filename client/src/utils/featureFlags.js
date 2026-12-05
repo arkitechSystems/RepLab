@@ -6,8 +6,9 @@ import { useAuth } from '../context/AuthContext';
 // any device. Everyone else — including the Apple App Review demo account —
 // sees them locked/hidden.
 //
-// To open a section to someone else, add their username to PREVIEW_USERNAMES
-// (lowercase). To launch a section for everyone, remove its gate at the call
+// To open every section to someone else, add their username to
+// PREVIEW_USERNAMES; for just one section, add it to that section's set in
+// SECTION_PREVIEW_USERNAMES (lowercase). To launch a section for everyone, remove its gate at the call
 // site.
 //
 // Replaced the old per-device `?ff=<key>` URL unlock (2026-10-04), which
@@ -17,7 +18,15 @@ export const FF_FEATURED = 'featured';
 export const FF_CHALLENGES = 'challenges';
 export const FF_TRAINERS = 'trainers';
 
+// Owner accounts see every gated section.
 const PREVIEW_USERNAMES = new Set(['wmartin']);
+
+// Extra accounts that can see only some sections (lowercase usernames).
+const SECTION_PREVIEW_USERNAMES = {
+  [FF_FEATURED]: new Set(['dfowler11']),
+  [FF_TRAINERS]: new Set(['dfowler11']),
+  [FF_CHALLENGES]: new Set(),
+};
 
 // Leftover localStorage keys from the retired ?ff= unlock.
 const LEGACY_STORAGE_PREFIX = 'rl_ff_';
@@ -34,5 +43,5 @@ export function useFeatureFlag(key) {
   // production web and the native apps are unaffected.
   if (import.meta.env.DEV) return true;
   const username = String(user?.username || '').trim().toLowerCase();
-  return PREVIEW_USERNAMES.has(username);
+  return PREVIEW_USERNAMES.has(username) || !!SECTION_PREVIEW_USERNAMES[key]?.has(username);
 }
