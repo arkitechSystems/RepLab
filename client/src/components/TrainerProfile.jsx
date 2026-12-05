@@ -1,6 +1,7 @@
 import { useState, useRef } from 'react';
 import { flushSync } from 'react-dom';
 import StickyHeader from './StickyHeader';
+import { TC, TC_SLAB, eb, Ico, I, Grain, Edge, Avatar, Verified, Tag, SecHead } from './trainerUi';
 
 // Social icon SVGs
 const SOCIAL_ICONS = {
@@ -49,44 +50,68 @@ export default function TrainerProfile({
   const socialKeys = t.socials ? Object.keys(t.socials).filter((k) => t.socials[k] && SOCIAL_ICONS[k]) : [];
   const trainerDateRef = useRef(null);
 
-  return (
-    <div>
-      <StickyHeader title={t.name} />
-
-      {/* Back button */}
-      <div className="px-4 mb-3">
-        <button
-          onClick={onBack}
-          className="inline-flex items-center gap-1 text-sm text-wf-gray-400 active:text-white transition-colors"
-        >
-          <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
-            <path strokeLinecap="round" strokeLinejoin="round" d="M15.75 19.5L8.25 12l7.5-7.5" />
-          </svg>
-          Trainer Central
-        </button>
+  // Same black "Monolith" look as the Trainer Central directory
+  // (components/trainerUi.jsx).
+  const statCell = (value, label, icon) => (
+    <div style={{ flex: 1, textAlign: 'center' }}>
+      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 5, fontFamily: TC.mono, fontSize: 18, fontWeight: 700, color: '#fff' }}>
+        {icon}{value}
       </div>
+      <div style={{ ...eb(TC.dim, 8), marginTop: 6 }}>{label}</div>
+    </div>
+  );
+  const pillBtn = (primary) => ({
+    flex: 1, height: 46, borderRadius: 100, fontFamily: TC.inter, fontSize: 11, fontWeight: 700,
+    letterSpacing: '0.14em', textTransform: 'uppercase', cursor: 'pointer',
+    background: primary ? '#fff' : 'transparent', color: primary ? '#000' : '#fff',
+    border: primary ? 'none' : `1px solid ${TC.line2}`,
+  });
+  const rowCard = {
+    position: 'relative', overflow: 'hidden', borderRadius: 18,
+    background: 'linear-gradient(180deg, #1a1a1d 0%, #111113 100%)',
+    border: `1px solid ${TC.line}`, boxShadow: 'inset 0 1px 0 rgba(255,255,255,0.06), 0 10px 24px rgba(0,0,0,0.35)',
+  };
 
-      <div className="px-4 pb-4">
-        {/* Profile card */}
-        <div className="glass-card rounded-2xl overflow-hidden fade-slide-up mb-5">
-          {/* Photo + name + socials */}
-          <div className="w-full pt-8 pb-4 bg-gradient-to-br from-purple-600/40 via-purple-500/20 to-wf-blue/30 flex flex-col items-center">
-            <div className="w-28 h-28 rounded-full overflow-hidden ring-3 ring-purple-400/60 shadow-[0_0_25px_rgba(168,85,247,0.35)]">
-              {t.photo ? (
-                <img src={t.photo} alt={t.name} className="w-full h-full object-cover" />
-              ) : (
-                <div className="w-full h-full bg-purple-500/30 flex items-center justify-center">
-                  <span className="text-3xl font-black text-purple-300">{t.initials}</span>
-                </div>
-              )}
+  return (
+    <div style={{ background: '#000', minHeight: '100vh', color: '#fff', fontFamily: TC.inter }}>
+      <StickyHeader title="TRAINER CENTRAL" titleStyle={{ fontSize: '26.4px' }} />
+
+      <div style={{ padding: '0 16px 140px' }}>
+        <button onClick={onBack} style={{ ...eb(TC.mute, 9), display: 'inline-flex', alignItems: 'center', gap: 4, background: 'none', border: 'none', padding: '0 0 14px', cursor: 'pointer' }}>
+          <Ico d={I.back} s={12} />Trainer Central
+        </button>
+
+        {/* Profile slab */}
+        <div className="tc-rise" style={{ position: 'relative', overflow: 'hidden', borderRadius: 22, background: TC_SLAB, border: `1px solid ${TC.line2}`, boxShadow: '0 20px 40px rgba(0,0,0,0.6), inset 0 1px 0 rgba(255,255,255,0.14)' }}>
+          <Grain r={22} /><Edge /><span className="tc-shine" />
+          <div style={{ position: 'absolute', top: -80, left: '50%', transform: 'translateX(-50%)', width: 300, height: 300, background: 'radial-gradient(closest-side, rgba(239,68,68,0.18), transparent)', pointerEvents: 'none' }} />
+
+          <div style={{ position: 'relative', padding: '26px 20px 20px', display: 'flex', flexDirection: 'column', alignItems: 'center', textAlign: 'center' }}>
+            {t.featured && (
+              <span style={{ ...eb('#fff', 8.5), display: 'flex', alignItems: 'center', gap: 7, marginBottom: 14 }}>
+                <span style={{ width: 6, height: 6, borderRadius: '50%', background: TC.red, boxShadow: `0 0 8px ${TC.red}` }} />Featured
+              </span>
+            )}
+            <Avatar t={t} size={112} ring spin />
+            <div style={{ display: 'flex', alignItems: 'center', gap: 7, marginTop: 14 }}>
+              <h2 style={{ fontFamily: TC.inter, fontSize: 26, fontWeight: 900, letterSpacing: '-0.025em', color: '#fff', margin: 0 }}>{t.name}</h2>
+              <Verified s={16} />
             </div>
-            <h2 className="text-2xl font-black text-white mt-3">{t.name}</h2>
-            <p className="text-xs text-purple-400 font-semibold uppercase tracking-wider mt-0.5">{t.title}</p>
+            <div style={{ fontSize: 13, color: TC.mute, marginTop: 5, lineHeight: 1.4 }}>{t.title}</div>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 12, marginTop: 10, flexWrap: 'wrap', justifyContent: 'center' }}>
+              <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4, fontSize: 12, color: TC.mute }}>
+                <Ico d={I.pin} s={12} />{t.location || 'Online'}
+              </span>
+              <span style={{ ...eb(t.acceptingClients !== false ? 'rgba(255,255,255,0.65)' : TC.dim, 8), display: 'inline-flex', alignItems: 'center', gap: 5 }}>
+                <span style={{ width: 5, height: 5, borderRadius: '50%', background: t.acceptingClients !== false ? TC.green : 'rgba(255,255,255,0.25)' }} />
+                {t.acceptingClients !== false ? 'Taking clients' : 'Waitlist'}
+              </span>
+            </div>
 
             {socialKeys.length > 0 && (
-              <div className="flex items-center gap-4 mt-3">
+              <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginTop: 16 }}>
                 {socialKeys.map((key) => (
-                  <a key={key} href={t.socials[key]} aria-label={key} className="w-8 h-8 rounded-full bg-white/10 flex items-center justify-center active:bg-white/20 transition-colors">
+                  <a key={key} href={t.socials[key]} aria-label={key} style={{ width: 34, height: 34, borderRadius: '50%', border: `1px solid ${TC.line2}`, background: 'rgba(255,255,255,0.04)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
                     {SOCIAL_ICONS[key]}
                   </a>
                 ))}
@@ -94,247 +119,181 @@ export default function TrainerProfile({
             )}
           </div>
 
-          {/* Stats row */}
-          <div className="flex items-center justify-around py-3 border-b border-white/10">
-            <div className="text-center">
-              <p className="text-lg font-black text-white">{stats.years || '—'}</p>
-              <p className="text-[10px] text-wf-gray-500 uppercase tracking-wider">Years</p>
-            </div>
-            <div className="w-px h-8 bg-white/10" />
-            <div className="text-center">
-              <p className="text-lg font-black text-white">{stats.clients || '—'}</p>
-              <p className="text-[10px] text-wf-gray-500 uppercase tracking-wider">Clients</p>
-            </div>
-            <div className="w-px h-8 bg-white/10" />
-            <div className="text-center">
-              <div className="flex items-center justify-center gap-1">
-                <svg className="w-3.5 h-3.5 text-yellow-400" viewBox="0 0 20 20" fill="currentColor">
-                  <path fillRule="evenodd" d="M10.868 2.884c-.321-.772-1.415-.772-1.736 0l-1.83 4.401-4.753.381c-.833.067-1.171 1.107-.536 1.651l3.62 3.102-1.106 4.637c-.194.813.691 1.456 1.405 1.02L10 15.591l4.069 2.485c.713.436 1.598-.207 1.404-1.02l-1.106-4.637 3.62-3.102c.635-.544.297-1.584-.536-1.65l-4.752-.382-1.831-4.401z" clipRule="evenodd" />
-                </svg>
-                <p className="text-lg font-black text-white">{stats.rating ? Number(stats.rating).toFixed(1) : '—'}</p>
-              </div>
-              <p className="text-[10px] text-wf-gray-500 uppercase tracking-wider">Rating</p>
-            </div>
+          {/* Stats */}
+          <div style={{ position: 'relative', display: 'flex', alignItems: 'center', padding: '16px 8px', borderTop: `1px solid ${TC.line}` }}>
+            {statCell(stats.years || '—', 'Years')}
+            <div style={{ width: 1, height: 30, background: TC.line }} />
+            {statCell(stats.clients || '—', 'Clients')}
+            <div style={{ width: 1, height: 30, background: TC.line }} />
+            {statCell(stats.rating ? Number(stats.rating).toFixed(1) : '—', `Rating${stats.reviews ? ` (${stats.reviews})` : ''}`, <Ico d={I.star} s={14} fill="#fff" />)}
           </div>
 
-          {/* Tags */}
+          {/* Specialties */}
           {tags.length > 0 && (
-            <div className="flex items-center gap-2 flex-wrap px-5 py-3 border-b border-white/10">
-              {tags.map((tag) => (
-                <span key={tag} className="px-2.5 py-1 rounded-full bg-purple-500/15 border border-purple-500/25 text-[11px] font-semibold text-purple-300">
-                  {tag}
-                </span>
-              ))}
+            <div style={{ position: 'relative', display: 'flex', flexWrap: 'wrap', gap: 6, padding: '14px 20px', borderTop: `1px solid ${TC.line}` }}>
+              {tags.map((tag) => <Tag key={tag}>{tag}</Tag>)}
             </div>
           )}
+        </div>
 
-          {/* Credentials + bio */}
-          <div className="p-5">
-            {t.credentials && (
-              <div className="flex items-center gap-2 mb-3">
-                <svg className="w-4 h-4 text-green-400 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
-                  <path strokeLinecap="round" strokeLinejoin="round" d="M9 12.75L11.25 15 15 9.75M21 12c0 1.268-.63 2.39-1.593 3.068a3.745 3.745 0 01-1.043 3.296 3.745 3.745 0 01-3.296 1.043A3.745 3.745 0 0112 21c-1.268 0-2.39-.63-3.068-1.593a3.746 3.746 0 01-3.296-1.043 3.745 3.745 0 01-1.043-3.296A3.745 3.745 0 013 12c0-1.268.63-2.39 1.593-3.068a3.745 3.745 0 011.043-3.296 3.746 3.746 0 013.296-1.043A3.746 3.746 0 0112 3c1.268 0 2.39.63 3.068 1.593a3.746 3.746 0 013.296 1.043 3.746 3.746 0 011.043 3.296A3.745 3.745 0 0121 12z" />
-                </svg>
-                <span className="text-xs text-green-400 font-semibold">{t.credentials}</span>
-              </div>
-            )}
-            {t.bio ? (
-              <>
-                <div className={`relative ${!bioExpanded ? 'max-h-[3.6em] overflow-hidden' : ''}`}>
-                  <p className="text-sm text-wf-gray-400 leading-relaxed">{t.bio}</p>
-                  {!bioExpanded && (
-                    <div className="absolute bottom-0 left-0 right-0 h-8 bg-gradient-to-t from-[rgba(255,255,255,0.05)] to-transparent" />
-                  )}
+        {/* About */}
+        {(t.credentials || t.bio) && (
+          <>
+            <SecHead label="About" />
+            <div style={{ ...rowCard, padding: 16 }}>
+              {t.credentials && (
+                <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: t.bio ? 12 : 0 }}>
+                  <Ico d={I.shield} s={16} c={TC.green} />
+                  <span style={{ fontSize: 12, fontWeight: 600, color: TC.green }}>{t.credentials}</span>
                 </div>
-                <button
-                  onClick={() => setBioExpanded(!bioExpanded)}
-                  className="text-xs text-purple-400 font-semibold mt-1 active:opacity-70"
-                >
-                  {bioExpanded ? 'Show less' : 'Read more'}
-                </button>
-              </>
-            ) : (
-              <p className="text-sm text-wf-gray-500 leading-relaxed">{t.location || 'Online'}</p>
-            )}
-          </div>
-        </div>
+              )}
+              {t.bio && (
+                <>
+                  <div style={{ position: 'relative', ...(bioExpanded ? {} : { maxHeight: '4.4em', overflow: 'hidden' }) }}>
+                    <p style={{ fontSize: 13.5, color: 'rgba(255,255,255,0.7)', lineHeight: 1.6, margin: 0 }}>{t.bio}</p>
+                    {!bioExpanded && <div style={{ position: 'absolute', left: 0, right: 0, bottom: 0, height: 28, background: 'linear-gradient(to top, #141416, transparent)' }} />}
+                  </div>
+                  <button onClick={() => setBioExpanded(!bioExpanded)} style={{ ...eb('rgba(255,255,255,0.7)', 8.5), background: 'none', border: 'none', padding: 0, marginTop: 10, cursor: 'pointer' }}>
+                    {bioExpanded ? 'Show less' : 'Read more'}
+                  </button>
+                </>
+              )}
+            </div>
+          </>
+        )}
 
-        {/* Community counter (#13) */}
-        <div className="glass-card rounded-xl p-4 mb-5 fade-slide-up flex items-center gap-3" style={{ animationDelay: '40ms' }}>
-          <div className="w-10 h-10 rounded-xl bg-wf-red/15 flex items-center justify-center shrink-0">
-            <svg className="w-5 h-5 text-wf-red" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.5}>
-              <path strokeLinecap="round" strokeLinejoin="round" d="M15.362 5.214A8.252 8.252 0 0112 21 8.25 8.25 0 016.038 7.048 8.287 8.287 0 009 9.6a8.983 8.983 0 013.361-6.867 8.21 8.21 0 003 2.48z" />
-              <path strokeLinecap="round" strokeLinejoin="round" d="M12 18a3.75 3.75 0 00.495-7.467 5.99 5.99 0 00-1.925 3.546 5.974 5.974 0 01-2.133-1.001A3.75 3.75 0 0012 18z" />
-            </svg>
+        {/* Community counter */}
+        {stats.communityWorkouts > 0 && (
+          <div style={{ ...rowCard, marginTop: 10, padding: 14, display: 'flex', alignItems: 'center', gap: 13 }}>
+            <span style={{ width: 44, height: 44, borderRadius: 13, flexShrink: 0, background: 'rgba(239,68,68,0.12)', border: '1px solid rgba(239,68,68,0.4)', display: 'flex', alignItems: 'center', justifyContent: 'center', color: TC.red }}>
+              <Ico d={I.flame} s={19} />
+            </span>
+            <div>
+              <div style={{ fontFamily: TC.mono, fontSize: 18, fontWeight: 700, color: '#fff' }}>{stats.communityWorkouts.toLocaleString()}</div>
+              <div style={{ ...eb(TC.dim, 8), marginTop: 4 }}>Workouts completed by community</div>
+            </div>
           </div>
-          <div>
-            <p className="text-lg font-black text-white">{stats.communityWorkouts?.toLocaleString() || 0}</p>
-            <p className="text-[10px] text-wf-gray-500 uppercase tracking-wider">Workouts completed by community</p>
-          </div>
-        </div>
+        )}
 
-        {/* Featured Workouts */}
-        <h3 className="text-sm font-semibold text-wf-gray-400 uppercase tracking-wider mb-3">Featured Workouts</h3>
+        {/* Workouts */}
+        <SecHead label="Workouts" right={workouts.length ? `${workouts.length}` : null} />
 
         {workouts.length === 0 && (
-          <div className="rounded-xl p-5 text-center text-sm text-wf-gray-500" style={{ border: '1.5px dashed rgba(255,255,255,0.12)' }}>
+          <div style={{ textAlign: 'center', padding: '30px 20px', borderRadius: 18, border: '1.5px dashed rgba(255,255,255,0.12)', fontSize: 13, color: TC.mute }}>
             {t.name} hasn't posted any workouts yet.
           </div>
         )}
-        {workouts.map((workout, wIdx) => {
-          const workoutKey = workout.id;
-          const isExpanded = expandedWorkoutCard === workoutKey;
-          const templateObj = {
-            id: `__${workout.id}__`,
-            name: workout.name,
-            description: workout.description,
-            trainerName: t.name,
-            exercises: workout.exercises,
-            isRest: false,
-          };
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+          {workouts.map((workout, wIdx) => {
+            const workoutKey = workout.id;
+            const isExpanded = expandedWorkoutCard === workoutKey;
+            const exercises = workout.exercises || [];
+            const templateObj = {
+              id: `__${workout.id}__`,
+              name: workout.name,
+              description: workout.description,
+              trainerName: t.name,
+              exercises,
+              isRest: false,
+            };
+            const meta = (icon, text) => text ? (
+              <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4, fontSize: 11, color: TC.mute, whiteSpace: 'nowrap' }}>
+                <Ico d={icon} s={12} />{text}
+              </span>
+            ) : null;
 
-          return (
-            <div key={workout.id} className="glass-card rounded-xl overflow-hidden fade-slide-up mb-3" style={{ animationDelay: `${(wIdx + 2) * 40}ms` }}>
-              <div className={`h-1.5 bg-gradient-to-r from-${workout.colorFrom} to-${workout.colorTo}`} />
-              <div className="p-4">
-                {/* Header — tap to expand */}
-                <div
-                  className="cursor-pointer"
-                  onClick={() => setExpandedWorkoutCard(isExpanded ? null : workoutKey)}
-                >
-                  <div className="flex items-center justify-between mb-1">
-                    <div className="flex items-center gap-2">
-                      <div className={`w-2.5 h-2.5 rounded-full ${workout.dotColor}`} />
-                      <h4 className="text-lg font-semibold text-white">{workout.name}</h4>
-                    </div>
-                    <div className="flex items-center gap-2">
-                      <span className={`px-2 py-0.5 rounded-full ${workout.badgeColor.bg} border ${workout.badgeColor.border} text-[10px] font-bold ${workout.badgeColor.text} uppercase tracking-wider`}>
-                        {workout.difficulty}
+            return (
+              <div key={workout.id} className="tc-rise" style={{ ...rowCard, animationDelay: `${wIdx * 50}ms` }}>
+                <div style={{ padding: 16 }}>
+                  {/* Header — tap to expand */}
+                  <div style={{ cursor: 'pointer' }} onClick={() => setExpandedWorkoutCard(isExpanded ? null : workoutKey)}>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+                      <span style={{ flex: 1, minWidth: 0, fontFamily: TC.inter, fontSize: 16, fontWeight: 800, letterSpacing: '-0.015em', color: '#fff', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{workout.name}</span>
+                      {workout.difficulty && <Tag>{workout.difficulty}</Tag>}
+                      <span style={{ color: TC.mute, display: 'flex', transform: isExpanded ? 'rotate(180deg)' : 'none', transition: 'transform .15s' }}>
+                        <Ico d={I.down} s={15} />
                       </span>
-                      <svg className={`w-4 h-4 text-wf-gray-500 transition-transform ${isExpanded ? 'rotate-180' : ''}`} fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
-                        <path strokeLinecap="round" strokeLinejoin="round" d="M19.5 8.25l-7.5 7.5-7.5-7.5" />
-                      </svg>
+                    </div>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: 12, marginTop: 8, flexWrap: 'wrap' }}>
+                      {meta(I.clock, workout.duration)}
+                      {meta(I.flame, workout.calories)}
+                      {meta(I.list, `${exercises.length} exercises`)}
                     </div>
                   </div>
-                  {/* Meta — always visible */}
-                  <div className="flex items-center gap-3 ml-4.5">
-                    <span className="flex items-center gap-1 text-xs text-wf-gray-500">
-                      <svg className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.5}>
-                        <path strokeLinecap="round" strokeLinejoin="round" d="M12 6v6h4.5m4.5 0a9 9 0 11-18 0 9 9 0 0118 0z" />
-                      </svg>
-                      {workout.duration}
-                    </span>
-                    <span className="flex items-center gap-1 text-xs text-wf-gray-500">
-                      <svg className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.5}>
-                        <path strokeLinecap="round" strokeLinejoin="round" d="M15.362 5.214A8.252 8.252 0 0112 21 8.25 8.25 0 016.038 7.048 8.287 8.287 0 009 9.6a8.983 8.983 0 013.361-6.867 8.21 8.21 0 003 2.48z" />
-                        <path strokeLinecap="round" strokeLinejoin="round" d="M12 18a3.75 3.75 0 00.495-7.467 5.99 5.99 0 00-1.925 3.546 5.974 5.974 0 01-2.133-1.001A3.75 3.75 0 0012 18z" />
-                      </svg>
-                      {workout.calories}
-                    </span>
-                    <span className="flex items-center gap-1 text-xs text-wf-gray-500">
-                      <svg className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.5}>
-                        <path strokeLinecap="round" strokeLinejoin="round" d="M3.75 12h16.5m-16.5 3.75h16.5M3.75 19.5h16.5M5.625 4.5h12.75a1.875 1.875 0 010 3.75H5.625a1.875 1.875 0 010-3.75z" />
-                      </svg>
-                      {workout.exercises.length} exercises
-                    </span>
-                  </div>
-                </div>
 
-                {/* Collapsible content */}
-                {isExpanded && (
-                  <>
-                    <div className="border-t border-white/10 pt-3 mb-4 mt-3 space-y-1.5">
-                      <div className="flex items-center gap-2 px-1 mb-2">
-                        <span className="flex-1 text-[10px] uppercase tracking-widest text-wf-gray-600">Exercise</span>
-                        <span className="w-10 text-[10px] uppercase tracking-widest text-wf-gray-600 text-center">Sets</span>
-                        <span className="w-14 text-[10px] uppercase tracking-widest text-wf-gray-600 text-center">Reps</span>
-                      </div>
-                      {workout.exercises.map((ex) => (
-                        <div key={ex.name} className="flex items-center gap-2 px-1">
-                          <span className="flex-1 text-sm text-white/80 truncate">{ex.name}</span>
-                          <span className="w-10 text-sm font-mono-stat text-wf-gray-400 text-center">{ex.sets.length}</span>
-                          <span className="w-14 text-sm font-mono-stat text-wf-gray-400 text-center">{ex.repRange}</span>
+                  {/* Exercise list */}
+                  {isExpanded && (
+                    <>
+                      <div style={{ borderTop: `1px solid ${TC.line}`, marginTop: 14, paddingTop: 12 }}>
+                        <div style={{ display: 'flex', gap: 8, marginBottom: 8 }}>
+                          <span style={{ ...eb(TC.dim, 8), flex: 1 }}>Exercise</span>
+                          <span style={{ ...eb(TC.dim, 8), width: 40, textAlign: 'center' }}>Sets</span>
+                          <span style={{ ...eb(TC.dim, 8), width: 56, textAlign: 'center' }}>Reps</span>
                         </div>
-                      ))}
-                    </div>
+                        {exercises.map((ex) => (
+                          <div key={ex.name} style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '4px 0' }}>
+                            <span style={{ flex: 1, fontSize: 13.5, color: 'rgba(255,255,255,0.8)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{ex.name}</span>
+                            <span style={{ width: 40, textAlign: 'center', fontFamily: TC.mono, fontSize: 13, color: TC.mute }}>{(ex.sets || []).length}</span>
+                            <span style={{ width: 56, textAlign: 'center', fontFamily: TC.mono, fontSize: 13, color: TC.mute }}>{ex.repRange}</span>
+                          </div>
+                        ))}
+                      </div>
+                      <button onClick={() => onPreviewWorkout(templateObj)} style={{ ...pillBtn(false), width: '100%', marginTop: 12, display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 6 }}>
+                        <Ico d={I.eye} s={15} />Preview
+                      </button>
+                    </>
+                  )}
 
-                    <div className="flex gap-2 mb-2">
+                  {/* Add to calendar */}
+                  {!showAddDatePicker ? (
+                    <div style={{ display: 'flex', gap: 10, marginTop: 14 }}>
+                      <button onClick={() => onAddToday(workout)} style={pillBtn(true)}>Add to Today</button>
                       <button
-                        onClick={() => onPreviewWorkout(templateObj)}
-                        className="flex-1 glass-card text-wf-gray-400 font-semibold py-2.5 rounded-xl text-xs active:scale-[0.98] transition-all flex items-center justify-center gap-1.5"
+                        onClick={() => {
+                          // flushSync mounts the input inside the user-gesture window
+                          // so showPicker() actually opens the native calendar.
+                          flushSync(() => setShowAddDatePicker(true));
+                          const el = trainerDateRef.current;
+                          if (el) {
+                            el.focus();
+                            try { el.showPicker?.(); } catch {}
+                          }
+                        }}
+                        style={pillBtn(false)}
                       >
-                        <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.5}>
-                          <path strokeLinecap="round" strokeLinejoin="round" d="M2.036 12.322a1.012 1.012 0 010-.639C3.423 7.51 7.36 4.5 12 4.5c4.638 0 8.573 3.007 9.963 7.178.07.207.07.431 0 .639C20.577 16.49 16.64 19.5 12 19.5c-4.638 0-8.573-3.007-9.963-7.178z" />
-                          <path strokeLinecap="round" strokeLinejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
-                        </svg>
-                        Preview
+                        Choose Date
                       </button>
                     </div>
-                  </>
-                )}
-
-                {/* Add to calendar buttons */}
-                {!showAddDatePicker ? (
-                  <div className="flex gap-3 mt-2">
-                    <button
-                      onClick={() => onAddToday(workout)}
-                      className="flex-1 btn-create py-3 active:scale-[0.98] transition-all"
-                    >
-                      Add to Today
-                    </button>
-                    <button
-                      onClick={() => {
-                        // flushSync mounts the input inside the user-gesture window
-                        // so showPicker() actually opens the native calendar.
-                        flushSync(() => setShowAddDatePicker(true));
-                        const el = trainerDateRef.current;
-                        if (el) {
-                          el.focus();
-                          try { el.showPicker?.(); } catch {}
-                        }
-                      }}
-                      className="flex-1 glass-card text-white font-semibold py-3 rounded-xl text-sm active:scale-[0.98] transition-all"
-                    >
-                      Choose Date
-                    </button>
-                  </div>
-                ) : (
-                  <div className="relative mt-2">
-                    <button
-                      onClick={() => { setShowAddDatePicker(false); setAddDateInput(''); }}
-                      aria-label="Cancel date selection"
-                      className="absolute -top-1 -right-1 w-6 h-6 rounded-full bg-white/10 flex items-center justify-center text-wf-gray-400 active:scale-90 transition-all z-10"
-                    >
-                      <svg className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
-                        <path strokeLinecap="round" strokeLinejoin="round" d="M6 18L18 6M6 6l12 12" />
-                      </svg>
-                    </button>
-                    <div className="flex gap-2 pt-4">
-                      <input
-                        type="date"
-                        value={addDateInput}
-                        min={new Date().toISOString().slice(0, 10)}
-                        onChange={(e) => setAddDateInput(e.target.value)}
-                        className="flex-1 glass-input rounded-xl px-3 py-3 text-white text-sm focus:outline-none"
-                        ref={trainerDateRef}
-                      />
+                  ) : (
+                    <div style={{ position: 'relative', marginTop: 14 }}>
                       <button
-                        onClick={() => onAddDate(workout)}
-                        disabled={!addDateInput}
-                        className="btn-create px-5 py-3 active:scale-[0.98] transition-all disabled:opacity-40"
+                        onClick={() => { setShowAddDatePicker(false); setAddDateInput(''); }}
+                        aria-label="Cancel date selection"
+                        style={{ position: 'absolute', top: -6, right: -6, width: 24, height: 24, borderRadius: '50%', background: 'rgba(255,255,255,0.1)', border: 'none', color: TC.mute, display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 1 }}
                       >
-                        Schedule
+                        <Ico d={I.x} s={12} />
                       </button>
+                      <div style={{ display: 'flex', gap: 8, paddingTop: 16 }}>
+                        <input
+                          type="date"
+                          value={addDateInput}
+                          min={new Date().toISOString().slice(0, 10)}
+                          onChange={(e) => setAddDateInput(e.target.value)}
+                          ref={trainerDateRef}
+                          style={{ flex: 1, minWidth: 0, height: 46, borderRadius: 14, background: '#111113', border: `1px solid ${TC.line2}`, color: '#fff', padding: '0 12px', fontFamily: TC.inter, fontSize: 16, outline: 'none', colorScheme: 'dark' }}
+                        />
+                        <button onClick={() => onAddDate(workout)} disabled={!addDateInput} style={{ ...pillBtn(true), flex: '0 0 auto', padding: '0 20px', opacity: addDateInput ? 1 : 0.4 }}>
+                          Schedule
+                        </button>
+                      </div>
                     </div>
-                  </div>
-                )}
+                  )}
+                </div>
               </div>
-            </div>
-          );
-        })}
-
+            );
+          })}
+        </div>
       </div>
-
       {/* Conflict modal */}
       {addConflictInfo && (
         <div className="fixed inset-0 z-50 flex items-center justify-center px-5" onClick={() => setAddConflictInfo(null)}>

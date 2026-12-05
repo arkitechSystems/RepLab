@@ -10,81 +10,8 @@
 import { useState } from 'react';
 import StickyHeader from '../components/StickyHeader';
 import { useTrainers } from '../hooks/useTrainers';
+import { TC, TC_SLAB, eb, FILTERS, Ico, I, Grain, Edge, Avatar, Verified, Tag, Rating, SecHead } from '../components/trainerUi';
 
-const TC = {
-  red: '#ef4444', green: '#22c55e',
-  mute: 'rgba(255,255,255,0.5)', dim: 'rgba(255,255,255,0.32)',
-  line: 'rgba(255,255,255,0.07)', line2: 'rgba(255,255,255,0.12)',
-  mono: "'JetBrains Mono', ui-monospace, monospace", inter: "'Inter', system-ui, sans-serif",
-};
-const TC_SLAB = 'linear-gradient(180deg, #17171a 0%, #0b0b0d 60%, #050506 100%)';
-const TC_GRAIN = "url(\"data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='160' height='160'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='3' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 1  0 0 0 0 1  0 0 0 0 1  0 0 0 0.08 0'/></filter><rect width='100%' height='100%' filter='url(%23n)'/></svg>\")";
-const eb = (c = 'rgba(255,255,255,0.45)', s = 9) => ({ fontFamily: TC.mono, fontSize: s, letterSpacing: '0.26em', textTransform: 'uppercase', color: c });
-const FILTERS = ['All', 'Hypertrophy', 'Strength', 'Fat Loss', 'Powerlifting', 'HIIT', 'Mobility', 'Athletic', 'Beginner'];
-
-const Ico = ({ d, s = 16, c = 'currentColor', w = 2, fill }) => (
-  <svg width={s} height={s} viewBox="0 0 24 24" fill={fill || 'none'} stroke={fill ? 'none' : c} strokeWidth={w} strokeLinecap="round" strokeLinejoin="round" style={{ flexShrink: 0 }} aria-hidden="true">{d}</svg>
-);
-const I = {
-  search: <><circle cx="11" cy="11" r="7" /><path d="M20 20l-3.5-3.5" /></>,
-  chev: <path d="M9 5l7 7-7 7" />,
-  back: <path d="M15 19l-7-7 7-7" />,
-  x: <path d="M6 6l12 12M18 6L6 18" />,
-  star: <path d="M12 3.5l2.6 5.3 5.9.9-4.3 4.1 1 5.8-5.2-2.7-5.2 2.7 1-5.8-4.3-4.1 5.9-.9z" />,
-  pin: <><path d="M12 21s-6.5-6-6.5-11a6.5 6.5 0 0113 0c0 5-6.5 11-6.5 11z" /><circle cx="12" cy="10" r="2.3" /></>,
-  check: <path d="M5 12.5l4.5 4.5L19 7.5" />,
-  clip: <><rect x="5" y="4" width="14" height="17" rx="2" /><path d="M9 4V3h6v1M9 10h6M9 14h6M9 18h3" /></>,
-  filter: <path d="M4 6h16M7 12h10M10 18h4" />,
-};
-
-const Grain = ({ r = 0 }) => <div style={{ position: 'absolute', inset: 0, borderRadius: r, backgroundImage: TC_GRAIN, mixBlendMode: 'overlay', pointerEvents: 'none' }} />;
-const Edge = () => <div style={{ position: 'absolute', top: 0, left: '8%', right: '8%', height: 1, background: 'linear-gradient(90deg, transparent, rgba(255,255,255,0.45), transparent)', pointerEvents: 'none' }} />;
-
-// Monogram medallion. Alternates red / white rim by list position. Shows the
-// trainer's photo instead of initials when one is set.
-function Avatar({ t, idx = 0, size = 52, ring, spin }) {
-  const red = idx % 2 === 0;
-  return (
-    <div style={{ position: 'relative', width: size, height: size, flexShrink: 0 }}>
-      {ring && (
-        <svg width={size} height={size} viewBox="0 0 100 100" className={spin ? 'tc-spin' : undefined} style={{ position: 'absolute', inset: 0 }} aria-hidden="true">
-          {Array.from({ length: 48 }).map((_, i) => {
-            const a = (i / 48) * Math.PI * 2, r2 = i % 4 === 0 ? 41 : 44;
-            return <line key={i} x1={50 + 48 * Math.cos(a)} y1={50 + 48 * Math.sin(a)} x2={50 + r2 * Math.cos(a)} y2={50 + r2 * Math.sin(a)} stroke="rgba(255,255,255,0.35)" strokeWidth={i % 4 === 0 ? 1.4 : 0.7} />;
-          })}
-        </svg>
-      )}
-      <div style={{
-        position: 'absolute', inset: ring ? size * 0.12 : 0, borderRadius: '50%', overflow: 'hidden',
-        background: 'radial-gradient(circle at 35% 25%, #2c2c30 0%, #121214 60%, #050506 100%)',
-        border: `1.5px solid ${red ? 'rgba(239,68,68,0.75)' : 'rgba(255,255,255,0.35)'}`,
-        boxShadow: `inset 0 1px 0 rgba(255,255,255,0.18), 0 0 ${size / 4}px ${red ? 'rgba(239,68,68,0.25)' : 'rgba(255,255,255,0.08)'}`,
-        display: 'flex', alignItems: 'center', justifyContent: 'center',
-      }}>
-        {t.photo ? (
-          <img src={t.photo} alt={t.name} style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
-        ) : (
-          <span style={{ fontFamily: TC.inter, fontWeight: 900, fontSize: size * (ring ? 0.27 : 0.34), letterSpacing: '-0.03em', color: '#fff' }}>{t.initials}</span>
-        )}
-      </div>
-    </div>
-  );
-}
-
-const Verified = ({ s = 14 }) => (
-  <span title="Approved by RepLab" style={{ width: s, height: s, borderRadius: '50%', background: TC.red, display: 'inline-flex', alignItems: 'center', justifyContent: 'center', boxShadow: '0 0 8px rgba(239,68,68,0.6)', flexShrink: 0 }}>
-    <Ico d={I.check} s={s * 0.64} c="#fff" w={3.4} />
-  </span>
-);
-const Tag = ({ children }) => (
-  <span style={{ height: 22, padding: '0 8px', borderRadius: 6, display: 'inline-flex', alignItems: 'center', fontFamily: TC.mono, fontSize: 8.5, fontWeight: 600, letterSpacing: '0.12em', textTransform: 'uppercase', color: 'rgba(255,255,255,0.7)', background: 'rgba(255,255,255,0.05)', border: `1px solid ${TC.line2}`, whiteSpace: 'nowrap' }}>{children}</span>
-);
-const Rating = ({ t, s = 12 }) => (
-  <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4, fontFamily: TC.mono, fontSize: s, fontWeight: 600, color: '#fff' }}>
-    <Ico d={I.star} s={s} fill="#fff" />{Number(t.stats?.rating || 0).toFixed(1)}
-    <span style={{ color: TC.dim, fontWeight: 500 }}>({t.stats?.reviews ?? 0})</span>
-  </span>
-);
 
 function SearchBar({ q, setQ }) {
   const on = !!q;
@@ -124,14 +51,6 @@ function Chips({ f, setF }) {
     </div>
   );
 }
-
-const SecHead = ({ label, right }) => (
-  <div style={{ display: 'flex', alignItems: 'center', gap: 12, margin: '24px 2px 12px' }}>
-    <span style={eb('rgba(255,255,255,0.6)', 9.5)}>{label}</span>
-    <div style={{ flex: 1, height: 1, background: TC.line }} />
-    {right && <span style={eb(TC.dim, 8.5)}>{right}</span>}
-  </div>
-);
 
 // STATE 1 — no featured trainers yet
 function FeaturedEmpty() {
