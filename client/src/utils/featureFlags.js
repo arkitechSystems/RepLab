@@ -25,7 +25,7 @@ const PREVIEW_USERNAMES = new Set(['wmartin']);
 // Extra accounts that can see only some sections (lowercase usernames).
 const SECTION_PREVIEW_USERNAMES = {
   [FF_FEATURED]: new Set(['dfowler11']),
-  [FF_TRAINERS]: new Set(['dfowler11']),
+  [FF_TRAINERS]: new Set(['dfowler11', 'jmartin']),
   [FF_CHALLENGES]: new Set(),
 };
 
