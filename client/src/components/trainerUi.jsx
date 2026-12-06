@@ -11,7 +11,10 @@ export const TC = {
 export const TC_SLAB = 'linear-gradient(180deg, #17171a 0%, #0b0b0d 60%, #050506 100%)';
 export const TC_GRAIN = "url(\"data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='160' height='160'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='3' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 1  0 0 0 0 1  0 0 0 0 1  0 0 0 0.08 0'/></filter><rect width='100%' height='100%' filter='url(%23n)'/></svg>\")";
 export const eb = (c = 'rgba(255,255,255,0.45)', s = 9) => ({ fontFamily: TC.mono, fontSize: s, letterSpacing: '0.26em', textTransform: 'uppercase', color: c });
-export const FILTERS = ['All', 'Hypertrophy', 'Strength', 'Fat Loss', 'Powerlifting', 'HIIT', 'Mobility', 'Athletic', 'Beginner'];
+// Training types a trainer picks when applying; Trainer Central's filter pills.
+// Keep in step with server/trainerTypes.js.
+export const TRAINER_TYPES = ['Fitness', 'Nutrition'];
+export const FILTERS = ['All', ...TRAINER_TYPES];
 
 export const Ico = ({ d, s = 16, c = 'currentColor', w = 2, fill }) => (
   <svg width={s} height={s} viewBox="0 0 24 24" fill={fill || 'none'} stroke={fill ? 'none' : c} strokeWidth={w} strokeLinecap="round" strokeLinejoin="round" style={{ flexShrink: 0 }} aria-hidden="true">{d}</svg>

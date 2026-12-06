@@ -13,6 +13,7 @@ import { DASHBOARD_CSS, ICONS, PASSWORD_TOGGLE_JS } from '../dashboardCSS.js';
 import { evaluateAndMaybeNotify as evaluateStreakReminder } from '../streakReminderScheduler.js';
 import { validateBody } from '../validation.js';
 import { platformLabel } from '../signupPlatform.js';
+import { TRAINER_TYPES, cleanTrainerTypes } from '../trainerTypes.js';
 import {
   staffCreateExerciseBody, staffCreateProgramBody, adminResetPasswordBody, exerciseVideoBody,
   exerciseAddBody, exerciseRenameBody, codeErrorUpdateBody,
@@ -3747,7 +3748,7 @@ function trainerProfileModal(trainers) {
     if (t.profile) {
       profiles[t.id] = {
         name: t.profile.name, title: t.profile.title === 'RepLab Trainer' ? '' : t.profile.title,
-        credentials: t.profile.credentials, bio: t.profile.bio, tags: t.profile.tags.join(', '),
+        credentials: t.profile.credentials, bio: t.profile.bio, tags: t.profile.tags,
         location: t.profile.location === 'Online' ? '' : t.profile.location,
         acceptingClients: t.profile.acceptingClients, featured: t.profile.featured, photo: t.profile.photo || '',
       };
@@ -3767,9 +3768,11 @@ function trainerProfileModal(trainers) {
       <input name="title" maxlength="120" placeholder="RepLab Trainer" style="${input}">
       <label style="${label}">Credentials</label>
       <input name="credentials" maxlength="300" placeholder="e.g. NASM CPT · CSCS" style="${input}">
-      <label style="${label}">Specialties (comma separated)</label>
-      <input name="tags" maxlength="400" placeholder="Hypertrophy, Strength, Beginner" style="${input}">
-      <p style="font-size:11px;color:rgba(255,255,255,0.35);margin-top:4px;">The app's filter chips: Hypertrophy, Strength, Fat Loss, Powerlifting, HIIT, Mobility, Athletic, Beginner.</p>
+      <label style="${label}">Training type</label>
+      <div style="display:flex;gap:16px;">
+        ${TRAINER_TYPES.map((x) => `<label style="display:flex;align-items:center;gap:8px;color:#fff;font-size:14px;"><input type="checkbox" name="tags" value="${esc(x)}"> ${esc(x)}</label>`).join('')}
+      </div>
+      <p style="font-size:11px;color:rgba(255,255,255,0.35);margin-top:4px;">The app's Trainer Central filter pills. Trainers pick these when they apply.</p>
       <label style="${label}">Location</label>
       <input name="location" maxlength="120" placeholder="Online" style="${input}">
       <label style="${label}">Photo URL</label>
@@ -3792,7 +3795,8 @@ function trainerProfileModal(trainers) {
       const f = document.getElementById('tp-form');
       f.action = '/admin/trainers/' + id + '/profile';
       document.getElementById('tp-name').textContent = p.name;
-      ['title', 'credentials', 'tags', 'location', 'photo', 'bio'].forEach((k) => { f.elements[k].value = p[k] || ''; });
+      ['title', 'credentials', 'location', 'photo', 'bio'].forEach((k) => { f.elements[k].value = p[k] || ''; });
+      f.querySelectorAll('input[name="tags"]').forEach((c) => { c.checked = (p.tags || []).includes(c.value); });
       f.elements.acceptingClients.checked = p.acceptingClients !== false;
       f.elements.featured.checked = !!p.featured;
       document.getElementById('tp-modal').style.display = 'flex';
@@ -3806,7 +3810,9 @@ router.post('/trainers/:id/profile', express.urlencoded({ extended: false }), ad
     const id = Number(req.params.id);
     if (!Number.isInteger(id) || id <= 0) return res.redirect('/admin/trainers?msg=Invalid+trainer');
     const text = (v, max) => String(v ?? '').trim().slice(0, max);
-    const tags = [...new Set(text(req.body.tags, 400).split(',').map((x) => x.trim().slice(0, 40)).filter(Boolean))].slice(0, 12);
+    // Checkboxes: one "tags" field per ticked training type (an array when
+    // both are ticked). Anything outside TRAINER_TYPES is dropped.
+    const tags = cleanTrainerTypes(req.body.tags);
     const photo = text(req.body.photo, 500);
     const saved = await db.upsertTrainerProfile(id, {
       title: text(req.body.title, 120),
@@ -3861,6 +3867,9 @@ router.get('/trainers', adminAuth, async (req, res) => {
       const featuredCell = t.profile?.featured
         ? '<span style="color:#ef4444;font-weight:700;font-size:12px;">★ Featured</span>'
         : '<span style="color:rgba(255,255,255,0.2);font-size:11px;">—</span>';
+      // Approved: the profile's tags (what the app's pills filter on).
+      // Pending/denied: what they picked on the application.
+      const types = t.profile ? t.profile.tags : t.applicationTypes;
       return `<tr style="${rowBg}">
         <td style="${tdStyle}font-weight:600;color:#fff;">${esc(t.firstName || '—')}</td>
         <td style="${tdStyle}font-weight:600;color:#fff;">${esc(t.lastName || '—')}</td>
@@ -3868,6 +3877,7 @@ router.get('/trainers', adminAuth, async (req, res) => {
         <td style="${tdStyle}color:rgba(255,255,255,0.5);font-size:13px;">${esc(t.phone || '—')}</td>
         <td style="${tdStyle}color:rgba(255,255,255,0.5);font-size:13px;">${esc(t.username || '—')}</td>
         <td style="${tdStyle}font-size:13px;">${statusBadge(t.trainerStatus)}</td>
+        <td style="${tdStyle}color:rgba(255,255,255,0.7);font-size:13px;">${types?.length ? esc(types.join(', ')) : '—'}</td>
         <td style="${tdStyle}">${featuredCell}</td>
         <td style="${tdStyle}color:rgba(255,255,255,0.5);font-size:13px;">${esc(t.plan)}</td>
         <td style="${tdStyle}color:rgba(255,255,255,0.4);font-size:13px;">${dateStr}</td>
@@ -3916,6 +3926,7 @@ router.get('/trainers', adminAuth, async (req, res) => {
                     <th style="${thStyle}">Phone</th>
                     <th style="${thStyle}">Username</th>
                     <th style="${thStyle}">Trainer Status</th>
+                    <th style="${thStyle}">Training Type</th>
                     <th style="${thStyle}">Featured</th>
                     <th style="${thStyle}">Plan</th>
                     <th style="${thStyle}">Date</th>
@@ -4961,7 +4972,7 @@ router.get('/trainer-applications', adminAuth, async (req, res) => {
   try {
     const status = req.query.status || 'pending';
     const { rows } = await pool.query(
-      `SELECT ta.id, ta.user_id, ta.message, ta.status, ta.created_at, ta.reviewed_at,
+      `SELECT ta.id, ta.user_id, ta.message, ta.specialties, ta.status, ta.created_at, ta.reviewed_at,
               u.email, u.phone, u.first_name, u.last_name, u.username, u.plan, u.role
        FROM trainer_applications ta
        JOIN users u ON ta.user_id = u.id
@@ -4979,6 +4990,7 @@ router.get('/trainer-applications', adminAuth, async (req, res) => {
         <td>${a.email || a.phone}</td>
         <td>${a.username || '—'}</td>
         <td>${a.plan}</td>
+        <td>${a.specialties?.length ? esc(a.specialties.join(', ')) : '—'}</td>
         <td>${a.message || '—'}</td>
         <td>${new Date(a.created_at).toLocaleDateString()}</td>
         <td>
@@ -5005,7 +5017,7 @@ router.get('/trainer-applications', adminAuth, async (req, res) => {
         <a class="tab ${status === 'approved' ? 'active' : ''}" href="?status=approved">Approved</a>
         <a class="tab ${status === 'denied' ? 'active' : ''}" href="?status=denied">Denied</a>
       </div>
-      <table><thead><tr><th>Name</th><th>Email/Phone</th><th>Username</th><th>Plan</th><th>Message</th><th>Applied</th><th>Action</th></tr></thead>
+      <table><thead><tr><th>Name</th><th>Email/Phone</th><th>Username</th><th>Plan</th><th>Training Type</th><th>Message</th><th>Applied</th><th>Action</th></tr></thead>
       <tbody>${appRows || '<tr><td colspan="7" style="text-align:center;padding:20px;color:#666">No applications</td></tr>'}</tbody></table>
     </body></html>`);
   } catch (err) {
@@ -5020,7 +5032,7 @@ router.post('/trainer-applications/:id/approve', adminAuth, async (req, res) => 
   try {
     await client.query('BEGIN');
     const { id } = req.params;
-    const { rows } = await client.query('SELECT user_id FROM trainer_applications WHERE id = $1', [id]);
+    const { rows } = await client.query('SELECT user_id, specialties FROM trainer_applications WHERE id = $1', [id]);
     if (rows.length === 0) {
       await client.query('ROLLBACK');
       return res.status(404).json({ error: 'Application not found' });
@@ -5029,6 +5041,17 @@ router.post('/trainer-applications/:id/approve', adminAuth, async (req, res) => 
     const userId = rows[0].user_id;
     await client.query("UPDATE trainer_applications SET status = 'approved', reviewed_at = NOW() WHERE id = $1", [id]);
     await client.query("UPDATE users SET role = 'trainer' WHERE id = $1", [userId]);
+    // The training types picked on the application become the profile's
+    // tags, which Trainer Central's filter pills match on. Older applications
+    // have none: leave any existing tags alone then.
+    const types = cleanTrainerTypes(rows[0].specialties);
+    if (types.length) {
+      await client.query(
+        `INSERT INTO trainer_profiles (user_id, tags) VALUES ($1, $2)
+         ON CONFLICT (user_id) DO UPDATE SET tags = EXCLUDED.tags, updated_at = NOW()`,
+        [userId, types]
+      );
+    }
     await client.query('COMMIT');
 
     if (req.headers.accept?.includes('application/json')) {

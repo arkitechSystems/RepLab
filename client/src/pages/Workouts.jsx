@@ -10,6 +10,7 @@ import HelpButton from '../components/HelpButton';
 import { iosFocusRef } from '../utils/iosFocus';
 import TrainerProfile from '../components/TrainerProfile';
 import TrainerCentral from './TrainerCentral';
+import { TRAINER_TYPES } from '../components/trainerUi';
 import { useAuth } from '../context/AuthContext';
 import { useFeatureFlag, FF_FEATURED, FF_CHALLENGES, FF_TRAINERS } from '../utils/featureFlags';
 
@@ -1284,6 +1285,7 @@ export default function Workouts() {
   const [trainerApp, setTrainerApp] = useState(null); // { status, message, created_at } | null
   const [trainerAppLoading, setTrainerAppLoading] = useState(false);
   const [trainerAppMsg, setTrainerAppMsg] = useState('');
+  const [trainerAppTypes, setTrainerAppTypes] = useState([]); // training types picked on the apply form
   const [showTrainerForm, setShowTrainerForm] = useState(false);
   const [trainerAppSubmitting, setTrainerAppSubmitting] = useState(false);
   // Next workout card state
@@ -1942,10 +1944,11 @@ export default function Workouts() {
   async function submitTrainerApplication() {
     setTrainerAppSubmitting(true);
     try {
-      await api('/auth/apply-trainer', { method: 'POST', body: JSON.stringify({ message: trainerAppMsg }) });
-      setTrainerApp({ status: 'pending', message: trainerAppMsg, created_at: new Date().toISOString() });
+      await api('/auth/apply-trainer', { method: 'POST', body: JSON.stringify({ message: trainerAppMsg, specialties: trainerAppTypes }) });
+      setTrainerApp({ status: 'pending', message: trainerAppMsg, specialties: trainerAppTypes, created_at: new Date().toISOString() });
       setShowTrainerForm(false);
       setTrainerAppMsg('');
+      setTrainerAppTypes([]);
     } catch (err) {
       showToast(err.message || 'Failed to submit application', 'error');
     } finally {
@@ -4594,6 +4597,26 @@ export default function Workouts() {
       trainerApplySlot = (
         <div className={`${applyBox} space-y-3`} style={applyBoxStyle}>
           <div className="text-[14.5px] font-extrabold text-white">Apply to coach on RepLab</div>
+          <div>
+            <div className="text-xs font-semibold text-wf-gray-400 mb-2">Training type (pick at least one)</div>
+            <div className="flex gap-2" role="group" aria-label="Training type">
+              {TRAINER_TYPES.map((type) => {
+                const on = trainerAppTypes.includes(type);
+                return (
+                  <button
+                    key={type}
+                    type="button"
+                    aria-pressed={on}
+                    onClick={() => setTrainerAppTypes((prev) => (on ? prev.filter((x) => x !== type) : TRAINER_TYPES.filter((x) => x === type || prev.includes(x))))}
+                    className="h-9 px-4 rounded-full text-[12.5px] font-semibold active:scale-[0.97] transition-all"
+                    style={{ background: on ? '#fff' : 'rgba(255,255,255,0.05)', color: on ? '#000' : 'rgba(255,255,255,0.78)', border: `1px solid ${on ? '#fff' : 'rgba(255,255,255,0.12)'}` }}
+                  >
+                    {type}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
           <p className="text-sm text-wf-gray-400">Tell us about your fitness experience and why you'd like to be a trainer on RepLab.</p>
           <textarea
             value={trainerAppMsg}
@@ -4604,14 +4627,14 @@ export default function Workouts() {
           />
           <div className="flex gap-2">
             <button
-              onClick={() => { setShowTrainerForm(false); setTrainerAppMsg(''); }}
+              onClick={() => { setShowTrainerForm(false); setTrainerAppMsg(''); setTrainerAppTypes([]); }}
               className="flex-1 glass-card text-wf-gray-400 font-semibold py-3 rounded-xl text-sm active:scale-[0.98] transition-all"
             >
               Cancel
             </button>
             <button
               onClick={submitTrainerApplication}
-              disabled={trainerAppSubmitting}
+              disabled={trainerAppSubmitting || trainerAppTypes.length === 0}
               className="flex-1 btn-create py-3 active:scale-[0.98] transition-all disabled:opacity-50"
             >
               {trainerAppSubmitting ? 'Submitting...' : 'Submit Application'}

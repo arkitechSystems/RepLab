@@ -537,7 +537,7 @@ const db = {
   async getTrainersWithStatus() {
     const { rows } = await pool.query(
       `SELECT u.id, u.first_name, u.last_name, u.email, u.phone, u.username, u.plan, u.role, u.created_at,
-              ta.id AS application_id, ta.status AS application_status, ta.created_at AS applied_at,
+              ta.id AS application_id, ta.status AS application_status, ta.created_at AS applied_at, ta.specialties AS application_specialties,
               ${TRAINER_PROFILE_COLUMNS}
        FROM users u
        LEFT JOIN trainer_applications ta ON ta.user_id = u.id
@@ -558,6 +558,7 @@ const db = {
       // Anyone whose role is trainer is approved, whatever an older
       // application row says (e.g. made a trainer directly).
       trainerStatus: isTrainerRole(u.role) ? 'approved' : u.application_status || 'pending',
+      applicationTypes: Array.isArray(u.application_specialties) ? u.application_specialties : [],
       appliedAt: u.applied_at,
       createdAt: u.created_at,
       profile: isTrainerRole(u.role) ? trainerDirectoryEntry(u) : null,

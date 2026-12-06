@@ -9,6 +9,7 @@ import config from '../config.js';
 import { verifyFirebaseIdToken } from '../firebaseAuth.js';
 import { validateBody } from '../validation.js';
 import { signupPlatformFrom } from '../signupPlatform.js';
+import { TRAINER_TYPES, cleanTrainerTypes } from '../trainerTypes.js';
 import {
   signupBody, loginBody, socialBody, socialLinkBody, signupProfileBody, refreshBody, requestResetBody,
   resetPasswordBody, changePasswordBody, setPasswordBody, planBody, applyTrainerBody, deleteAccountBody,
@@ -925,6 +926,10 @@ router.post('/page-visit', authMiddleware, async (req, res) => {
 router.post('/apply-trainer', authMiddleware, validateBody(applyTrainerBody), async (req, res) => {
   try {
     const { message } = req.body;
+    const specialties = cleanTrainerTypes(req.body.specialties);
+    if (!specialties.length) {
+      return res.status(400).json({ error: `Choose your training type: ${TRAINER_TYPES.join(' or ')}` });
+    }
     // Check if already a trainer
     const { rows: userRows } = await pool.query('SELECT role FROM users WHERE id = $1', [req.userId]);
     if (userRows[0]?.role === 'trainer') {
@@ -939,8 +944,8 @@ router.post('/apply-trainer', authMiddleware, validateBody(applyTrainerBody), as
       return res.status(400).json({ error: 'You already have a pending application' });
     }
     await pool.query(
-      'INSERT INTO trainer_applications (user_id, message) VALUES ($1, $2)',
-      [req.userId, message || '']
+      'INSERT INTO trainer_applications (user_id, message, specialties) VALUES ($1, $2, $3)',
+      [req.userId, message || '', specialties]
     );
     res.status(201).json({ message: 'Application submitted. You will be notified when reviewed.' });
   } catch (err) {
@@ -953,7 +958,7 @@ router.post('/apply-trainer', authMiddleware, validateBody(applyTrainerBody), as
 router.get('/trainer-application', authMiddleware, async (req, res) => {
   try {
     const { rows } = await pool.query(
-      'SELECT id, status, message, created_at FROM trainer_applications WHERE user_id = $1 ORDER BY created_at DESC LIMIT 1',
+      'SELECT id, status, message, specialties, created_at FROM trainer_applications WHERE user_id = $1 ORDER BY created_at DESC LIMIT 1',
       [req.userId]
     );
     res.json({ application: rows[0] || null });

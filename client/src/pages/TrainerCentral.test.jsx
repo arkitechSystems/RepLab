@@ -7,7 +7,7 @@ import TrainerCentral from './TrainerCentral';
 
 const trainer = (over) => ({
   id: '1', userId: 1, name: 'Will Martin', initials: 'WM', title: 'RepLab Trainer',
-  tags: ['Strength'], location: 'Online', acceptingClients: true, featured: false,
+  tags: ['Fitness'], location: 'Online', acceptingClients: true, featured: false,
   approved: true, stats: { rating: 0, reviews: 0 }, workouts: [], ...over,
 });
 
@@ -18,7 +18,7 @@ describe('Trainer Central (trainers from the database)', () => {
   it('lists the trainers from GET /trainers, with the coming-soon card when none is featured', async () => {
     server.use(http.get('*/trainers', () => HttpResponse.json([
       trainer(),
-      trainer({ id: '2', userId: 2, name: 'Dana Fowler', initials: 'DF', tags: ['HIIT'], location: 'In-person · Denver, CO' }),
+      trainer({ id: '2', userId: 2, name: 'Dana Fowler', initials: 'DF', tags: ['Nutrition'], location: 'In-person · Denver, CO' }),
     ])));
     renderScreen(<TrainerCentral onOpen={() => {}} />);
     expect(await screen.findByText('Will Martin')).toBeInTheDocument();
@@ -44,6 +44,30 @@ describe('Trainer Central (trainers from the database)', () => {
     expect(screen.getByText('No trainers match “yoga”')).toBeInTheDocument();
     fireEvent.click(screen.getByText('Clear search'));
     expect(screen.getByText('Will Martin')).toBeInTheDocument();
+  });
+
+  it('shows only Fitness and Nutrition pills, and a pill shows just the trainers of that type', async () => {
+    server.use(http.get('*/trainers', () => HttpResponse.json([
+      trainer(),
+      trainer({ id: '2', userId: 2, name: 'Dana Fowler', initials: 'DF', tags: ['Nutrition'] }),
+      trainer({ id: '3', userId: 3, name: 'Sam Both', initials: 'SB', tags: ['Fitness', 'Nutrition'] }),
+    ])));
+    renderScreen(<TrainerCentral onOpen={() => {}} />);
+    await screen.findByText('Will Martin');
+    const pills = ['All', 'Fitness', 'Nutrition'].map((n) => screen.getByRole('button', { name: n }));
+    expect(pills).toHaveLength(3);
+    expect(screen.queryByRole('button', { name: 'Strength' })).not.toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Fitness' }));
+    expect(screen.getByText('2 results')).toBeInTheDocument();
+    expect(screen.getByText('Will Martin')).toBeInTheDocument();
+    expect(screen.getByText('Sam Both')).toBeInTheDocument();
+    expect(screen.queryByText('Dana Fowler')).not.toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Nutrition' }));
+    expect(screen.getByText('Dana Fowler')).toBeInTheDocument();
+    expect(screen.getByText('Sam Both')).toBeInTheDocument();
+    expect(screen.queryByText('Will Martin')).not.toBeInTheDocument();
   });
 
   it('says there are no trainers yet when the list is empty', async () => {

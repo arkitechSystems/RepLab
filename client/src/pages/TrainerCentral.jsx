@@ -251,7 +251,7 @@ export default function TrainerCentral({ onOpen, onBack, showApply = true, onApp
               {q ? <>No trainers match “{q}”</> : searching ? <>No {f} trainers yet</> : <>No trainers yet</>}
             </div>
             <div style={{ fontSize: 12.5, color: TC.mute, marginTop: 6 }}>
-              {searching ? 'Try a specialty like Strength or a city.' : 'Approved RepLab trainers will be listed here.'}
+              {searching ? 'Try Fitness or Nutrition, or a city.' : 'Approved RepLab trainers will be listed here.'}
             </div>
             {searching && (
               <button onClick={() => { setQ(''); setF('All'); }} style={{ marginTop: 16, height: 42, padding: '0 18px', borderRadius: 100, background: 'transparent', color: '#fff', border: `1px solid ${TC.line2}`, fontSize: 12, fontWeight: 600 }}>Clear search</button>

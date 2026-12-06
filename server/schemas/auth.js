@@ -102,7 +102,12 @@ export const planBody = z.looseObject({
   billing: optionalText(SHORT),
 });
 
-export const applyTrainerBody = z.looseObject({ message: optionalText(5000) });
+// specialties: the training types picked (trainerTypes.js); the handler keeps
+// only allowed values and requires at least one.
+export const applyTrainerBody = z.looseObject({
+  message: optionalText(5000),
+  specialties: z.array(z.string().max(40)).max(10).optional(),
+});
 
 export const deleteAccountBody = z.looseObject({
   password: optionalText(PASSWORD),
