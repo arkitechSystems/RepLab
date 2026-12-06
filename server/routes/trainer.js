@@ -9,6 +9,7 @@ import { exerciseCardScript } from '../exerciseCardBuilder.js';
 import { generateToken, generateAccessToken, generateRefreshToken } from '../middleware/auth.js';
 import { validateBody } from '../validation.js';
 import { staffCreateExerciseBody, staffCreateProgramBody, assignClientBody, clientProgramBody } from '../schemas/staff.js';
+import { listPendingRequestsForTrainer, respondToTrainerRequest } from '../trainerRequests.js';
 
 const router = Router();
 
@@ -346,6 +347,22 @@ router.get('/clients', trainerAuth, async (req, res) => {
        ORDER BY u.first_name, u.last_name`,
       [req.trainer.userId]
     );
+    // "Request to train" from Trainer Central in the app (trainerRequests.js).
+    const requests = await listPendingRequestsForTrainer(req.trainer.userId);
+    const requestRows = requests.map((r) => {
+      const name = [r.first_name, r.last_name].filter(Boolean).join(' ') || r.username || 'RepLab member';
+      const btn = 'border:none;padding:6px 14px;border-radius:6px;cursor:pointer;font-size:12px;font-weight:600;font-family:inherit;';
+      return `
+        <div style="display:flex;align-items:center;gap:12px;padding:12px;border-radius:10px;background:rgba(255,255,255,0.03);margin-bottom:6px">
+          <div style="flex:1;min-width:0">
+            <div><span style="color:#fff;font-weight:600;font-size:13px">${esc(name)}</span><span style="color:rgba(255,255,255,0.4);font-size:11px;margin-left:8px">${esc(r.username || r.email || r.phone || '')}</span></div>
+            ${r.message ? `<div style="color:rgba(255,255,255,0.65);font-size:12px;margin-top:4px;white-space:pre-wrap">“${esc(r.message)}”</div>` : ''}
+            <div style="color:rgba(255,255,255,0.3);font-size:11px;margin-top:4px">Asked ${new Date(r.created_at).toLocaleDateString()}</div>
+          </div>
+          <form method="POST" action="/trainer/api/requests/${Number(r.id)}/accept" style="display:inline"><button type="submit" style="${btn}background:rgba(34,197,94,0.15);color:#4ade80">Accept</button></form>
+          <form method="POST" action="/trainer/api/requests/${Number(r.id)}/decline" style="display:inline"><button type="submit" style="${btn}background:rgba(255,255,255,0.06);color:rgba(255,255,255,0.6)">Decline</button></form>
+        </div>`;
+    }).join('');
 
     const clientRows = clients.map(c => `
       <tr>
@@ -369,6 +386,13 @@ router.get('/clients', trainerAuth, async (req, res) => {
         <p>Manage your assigned clients, view their workout history${isPro ? ', and create programs for them' : ''}.</p>
         ${!isPro ? '<p style="color:#f59e0b;font-size:12px;margin-top:8px">⭐ Upgrade to Pro to create and assign workout programs to clients.</p>' : ''}
       </div>
+
+      ${requests.length ? `
+      <div class="glass" style="padding:20px;margin-bottom:24px;border:1px solid rgba(239,68,68,0.35)">
+        <h3 style="font-size:14px;font-weight:700;margin-bottom:4px">Requests <span style="color:#ef4444">(${requests.length})</span></h3>
+        <p style="color:rgba(255,255,255,0.45);font-size:12px;margin-bottom:12px">People who asked to train with you from Trainer Central. Accept adds them to your clients.</p>
+        ${requestRows}
+      </div>` : ''}
 
       <div class="glass" style="padding:20px;margin-bottom:24px">
         <h3 style="font-size:14px;font-weight:700;margin-bottom:12px">Add a Client</h3>
@@ -441,6 +465,24 @@ router.get('/clients', trainerAuth, async (req, res) => {
     res.status(500).send('Internal server error');
   }
 });
+
+// Accept / decline a "Request to train" (form POST from the clients page,
+// or JSON). Only a pending request addressed to this trainer.
+async function answerRequest(req, res, accept) {
+  const id = Number(req.params.id);
+  const wantsJson = req.headers.accept?.includes('application/json') && !req.headers.accept?.includes('text/html');
+  try {
+    const ok = Number.isInteger(id) && id > 0 && await respondToTrainerRequest(req.trainer.userId, id, accept);
+    if (wantsJson) return ok ? res.json({ success: true }) : res.status(404).json({ error: 'Request not found' });
+    res.redirect('/trainer/clients');
+  } catch (err) {
+    console.error(err);
+    if (wantsJson) return res.status(500).json({ error: 'Internal server error' });
+    res.redirect('/trainer/clients');
+  }
+}
+router.post('/api/requests/:id/accept', trainerAuth, (req, res) => answerRequest(req, res, true));
+router.post('/api/requests/:id/decline', trainerAuth, (req, res) => answerRequest(req, res, false));
 
 // Remove a client (form POST from clients page)
 router.post('/clients/:clientId/remove', trainerAuth, async (req, res) => {

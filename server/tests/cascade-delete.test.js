@@ -79,6 +79,8 @@ const DEPENDENT_TABLES = [
   ['user_identities', 'user_id'],
   ['exercise_favorites', 'user_id'],
   ['trainer_profiles', 'user_id'],
+  ['trainer_requests', 'client_id'],
+  ['trainer_requests', 'trainer_id'],
 ];
 
 // Tables whose rows are NOT deleted but where the FK column is set to NULL
@@ -277,6 +279,16 @@ describeIfDb('db.deleteUser cascade (integration)', () => {
     );
     await pool.query(
       `INSERT INTO trainer_clients (trainer_id, client_id) VALUES ($1, $2)`,
+      [peerUserId, testUserId]
+    );
+
+    // trainer_requests — testUser as the one asking and as the trainer asked.
+    await pool.query(
+      `INSERT INTO trainer_requests (client_id, trainer_id, message) VALUES ($1, $2, 'hi')`,
+      [testUserId, peerUserId]
+    );
+    await pool.query(
+      `INSERT INTO trainer_requests (client_id, trainer_id, status) VALUES ($1, $2, 'declined')`,
       [peerUserId, testUserId]
     );
 

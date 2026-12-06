@@ -2,6 +2,7 @@ import { useState, useRef } from 'react';
 import { flushSync } from 'react-dom';
 import StickyHeader from './StickyHeader';
 import { TC, TC_SLAB, eb, Ico, I, Grain, Edge, Avatar, Verified, Tag, SecHead } from './trainerUi';
+import TrainerRequestButton from './TrainerRequestButton';
 
 // Social icon SVGs
 const SOCIAL_ICONS = {
@@ -106,6 +107,11 @@ export default function TrainerProfile({
                 <span style={{ width: 5, height: 5, borderRadius: '50%', background: t.acceptingClients !== false ? TC.green : 'rgba(255,255,255,0.25)' }} />
                 {t.acceptingClients !== false ? 'Taking clients' : 'Waitlist'}
               </span>
+            </div>
+
+            {/* Request to train (optional note first). */}
+            <div style={{ width: '100%', marginTop: 16 }}>
+              <TrainerRequestButton trainer={t} variant="full" />
             </div>
 
             {socialKeys.length > 0 && (

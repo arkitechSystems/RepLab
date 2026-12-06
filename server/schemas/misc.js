@@ -226,3 +226,10 @@ export const aiSuggestSwapBody = z.looseObject({
   currentWorkoutExercises: z.array(z.unknown(), { error: 'must be a list' }).nullable().optional(),
 });
 
+
+// ── Trainer requests (POST /trainers/:trainerId/request) ──
+
+export const TRAINER_REQUEST_NOTE_MAX = 500;
+export const trainerRequestBody = z.looseObject({
+  message: optionalText(TRAINER_REQUEST_NOTE_MAX, 'Note'),
+});

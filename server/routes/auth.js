@@ -982,7 +982,7 @@ router.get('/export-data', authMiddleware, async (req, res) => {
     const [
       programs, templates, sessions, schedule, pbs, metrics,
       aiUsage, feedback, challengeEntries, pageVisits, loginHistory,
-      deviceTokens, trainerClients, trainerApplications, subscriptions,
+      deviceTokens, trainerClients, trainerApplications, trainerRequests, subscriptions,
       sharesSent, sharesReceived, customExercises,
     ] = await Promise.all([
       pool.query('SELECT id, name, description, created_at FROM programs WHERE user_id = $1 ORDER BY created_at', [userId]),
@@ -1004,6 +1004,7 @@ router.get('/export-data', authMiddleware, async (req, res) => {
       pool.query('SELECT platform, created_at FROM device_tokens WHERE user_id = $1 ORDER BY created_at', [userId]).catch(() => ({ rows: [] })),
       pool.query('SELECT trainer_id, client_id, created_at FROM trainer_clients WHERE trainer_id = $1 OR client_id = $1 ORDER BY created_at', [userId]).catch(() => ({ rows: [] })),
       pool.query('SELECT message, status, created_at, reviewed_at FROM trainer_applications WHERE user_id = $1 ORDER BY created_at', [userId]).catch(() => ({ rows: [] })),
+      pool.query('SELECT client_id, trainer_id, message, status, created_at, responded_at FROM trainer_requests WHERE client_id = $1 OR trainer_id = $1 ORDER BY created_at', [userId]).catch(() => ({ rows: [] })),
       pool.query('SELECT plan, status, cancel_at_period_end, current_period_end, created_at FROM subscriptions WHERE user_id = $1 ORDER BY created_at', [userId]).catch(() => ({ rows: [] })),
       pool.query('SELECT recipient_id, type, template_id, source_program_id, status, created_at FROM shared_programs WHERE sender_id = $1 ORDER BY created_at', [userId]).catch(() => ({ rows: [] })),
       pool.query('SELECT sender_id, type, template_id, source_program_id, status, created_at FROM shared_programs WHERE recipient_id = $1 ORDER BY created_at', [userId]).catch(() => ({ rows: [] })),
@@ -1040,6 +1041,7 @@ router.get('/export-data', authMiddleware, async (req, res) => {
       deviceTokens: deviceTokens.rows,
       trainerRelationships: trainerClients.rows,
       trainerApplications: trainerApplications.rows,
+      trainerRequests: trainerRequests.rows,
       subscriptions: subscriptions.rows,
       sharesSent: sharesSent.rows,
       sharesReceived: sharesReceived.rows,

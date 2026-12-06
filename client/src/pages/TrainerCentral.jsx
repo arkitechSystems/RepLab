@@ -10,6 +10,7 @@
 import { useState } from 'react';
 import StickyHeader from '../components/StickyHeader';
 import { useTrainers } from '../hooks/useTrainers';
+import TrainerRequestButton from '../components/TrainerRequestButton';
 import { TC, TC_SLAB, eb, FILTERS, Ico, I, Grain, Edge, Avatar, Verified, Tag, Rating, SecHead } from '../components/trainerUi';
 
 // Featured section (hand-picked trainers row, or the "coming soon" card) is
@@ -147,9 +148,8 @@ function TrainerRow({ t, idx, q, onOpen }) {
           <span style={{ width: 5, height: 5, borderRadius: '50%', background: open ? TC.green : 'rgba(255,255,255,0.25)' }} />
           {open ? 'Taking clients' : 'Waitlist'}
         </span>
-        <span style={{ width: 30, height: 30, borderRadius: '50%', border: `1px solid ${TC.line2}`, background: 'rgba(255,255,255,0.04)', display: 'flex', alignItems: 'center', justifyContent: 'center', color: TC.mute }}>
-          <Ico d={I.chev} s={13} />
-        </span>
+        {/* Request to train — one tap; doesn't open the profile. */}
+        <TrainerRequestButton trainer={t} />
       </div>
     </div>
   );

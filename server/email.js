@@ -609,3 +609,49 @@ export async function sendDailySummaryEmail(stats) {
     throw err;
   }
 }
+
+// "Request to train" (trainerRequests.js): tells a trainer someone asked to
+// train with them, linking to the dashboard where they accept or decline.
+function escapeEmailText(s) {
+  return String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+}
+
+export async function sendTrainerRequestEmail(email, { trainerName, clientName, note }) {
+  if (!process.env.RESEND_API_KEY) {
+    console.log('RESEND_API_KEY not set, skipping trainer request email');
+    return;
+  }
+  const resend = new Resend(process.env.RESEND_API_KEY);
+  const dashboardUrl = `${config.APP_URL}/trainer/clients`;
+  const noteHtml = note
+    ? `<p style="font-size: 15px; line-height: 1.6; color: rgba(255,255,255,0.75); margin: 16px 0 0; padding: 12px 16px; border-left: 3px solid #ef4444; background: rgba(255,255,255,0.04);">“${escapeEmailText(note)}”</p>`
+    : '';
+  try {
+    await deliver(resend, {
+      from: config.EMAIL_FROM_TRANSACTIONAL,
+      to: email,
+      subject: `${clientName} wants to train with you on RepLab`,
+      html: `
+        <div style="background: #000; margin: 0; padding: 0;">
+          <div style="background-color: #0a0a0a; padding: 48px 16px;">
+            <div style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; max-width: 560px; margin: 0 auto; color: #fff;">
+              <div style="text-align: center; margin-bottom: 40px;">
+                <h1 style="font-size: 40px; font-weight: 900; letter-spacing: 4px; margin: 0; color: #fff;">REP<span style="color: #ef4444;">LAB</span></h1>
+              </div>
+              <div style="background: linear-gradient(160deg, #1e1e1e 0%, #141414 100%); padding: 32px 28px;">
+                <h2 style="font-size: 22px; font-weight: 800; margin: 0 0 12px;">New training request</h2>
+                <p style="font-size: 15px; line-height: 1.6; color: rgba(255,255,255,0.75); margin: 0;">Hi ${escapeEmailText(trainerName)}, <strong style="color:#fff;">${escapeEmailText(clientName)}</strong> found you in Trainer Central and wants to train with you.</p>
+                ${noteHtml}
+                <div style="text-align: center; margin-top: 28px;">
+                  <a href="${dashboardUrl}" style="display: inline-block; background: #ef4444; color: #fff; text-decoration: none; font-weight: 700; padding: 14px 28px; border-radius: 8px;">Accept or decline</a>
+                </div>
+                <p style="font-size: 12px; color: rgba(255,255,255,0.4); margin: 24px 0 0; text-align: center;">Requests are on the My Clients page of your trainer dashboard.</p>
+              </div>
+            </div>
+          </div>
+        </div>`,
+    });
+  } catch (err) {
+    console.error('Trainer request email failed:', err.message);
+  }
+}
