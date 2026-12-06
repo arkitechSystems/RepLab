@@ -3,7 +3,7 @@ import { fireEvent, screen } from '@testing-library/react';
 import { server, http, HttpResponse } from '../test/server';
 import { renderScreen, signIn } from '../test/renderScreen';
 import { resetQueries } from '../test/resetQueries';
-import TrainerCentral from './TrainerCentral';
+import TrainerCentral, { SHOW_FEATURED } from './TrainerCentral';
 
 const trainer = (over) => ({
   id: '1', userId: 1, name: 'Will Martin', initials: 'WM', title: 'RepLab Trainer',
@@ -15,7 +15,7 @@ beforeEach(signIn);
 afterEach(resetQueries);
 
 describe('Trainer Central (trainers from the database)', () => {
-  it('lists the trainers from GET /trainers, with the coming-soon card when none is featured', async () => {
+  it.runIf(SHOW_FEATURED)('lists the trainers from GET /trainers, with the coming-soon card when none is featured', async () => {
     server.use(http.get('*/trainers', () => HttpResponse.json([
       trainer(),
       trainer({ id: '2', userId: 2, name: 'Dana Fowler', initials: 'DF', tags: ['Nutrition'], location: 'In-person · Denver, CO' }),
@@ -27,13 +27,25 @@ describe('Trainer Central (trainers from the database)', () => {
     expect(screen.getByText('Featured coaches land here')).toBeInTheDocument();
   });
 
-  it('shows featured trainers in the Featured row and opens a trainer', async () => {
+  it.runIf(SHOW_FEATURED)('shows featured trainers in the Featured row and opens a trainer', async () => {
     server.use(http.get('*/trainers', () => HttpResponse.json([trainer({ featured: true })])));
     const onOpen = vi.fn();
     renderScreen(<TrainerCentral onOpen={onOpen} />);
     expect(await screen.findByText('Swipe →')).toBeInTheDocument();
     fireEvent.click(screen.getAllByText('Will Martin')[0]);
     expect(onOpen).toHaveBeenCalledWith(expect.objectContaining({ id: '1', name: 'Will Martin' }));
+  });
+
+  it.skipIf(SHOW_FEATURED)('hides the Featured section while it is switched off, and still lists and opens trainers', async () => {
+    server.use(http.get('*/trainers', () => HttpResponse.json([trainer({ featured: true })])));
+    const onOpen = vi.fn();
+    renderScreen(<TrainerCentral onOpen={onOpen} />);
+    expect(await screen.findByText('Will Martin')).toBeInTheDocument();
+    expect(screen.getByText('1 approved')).toBeInTheDocument();
+    expect(screen.queryByText('Featured coaches land here')).not.toBeInTheDocument();
+    expect(screen.queryByText('Swipe →')).not.toBeInTheDocument();
+    fireEvent.click(screen.getByText('Will Martin'));
+    expect(onOpen).toHaveBeenCalledWith(expect.objectContaining({ id: '1' }));
   });
 
   it('filters by search and shows the no-results card', async () => {

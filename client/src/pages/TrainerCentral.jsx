@@ -12,6 +12,11 @@ import StickyHeader from '../components/StickyHeader';
 import { useTrainers } from '../hooks/useTrainers';
 import { TC, TC_SLAB, eb, FILTERS, Ico, I, Grain, Edge, Avatar, Verified, Tag, Rating, SecHead } from '../components/trainerUi';
 
+// Featured section (hand-picked trainers row, or the "coming soon" card) is
+// switched off for now (2026-12-05, Will). Set to true to bring it back; the
+// code below and the Featured toggle on /admin/trainers are kept.
+export const SHOW_FEATURED = false;
+
 
 function SearchBar({ q, setQ }) {
   const on = !!q;
@@ -222,7 +227,7 @@ export default function TrainerCentral({ onOpen, onBack, showApply = true, onApp
         <SearchBar q={q} setQ={setQ} />
         <Chips f={f} setF={setF} />
 
-        {!searching && (
+        {SHOW_FEATURED && !searching && (
           <>
             <SecHead label="Featured" right={featured.length ? 'Swipe →' : null} />
             {loading || error ? null : featured.length ? (
