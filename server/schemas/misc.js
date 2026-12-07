@@ -233,3 +233,9 @@ export const TRAINER_REQUEST_NOTE_MAX = 500;
 export const trainerRequestBody = z.looseObject({
   message: optionalText(TRAINER_REQUEST_NOTE_MAX, 'Note'),
 });
+
+// ── My Clients in the app (routes/trainers.js, trainerClients.js) ──
+// No request bodies — only the ids in the URL.
+export const trainerClientParams = z.object({ clientId: id });
+export const trainerClientSessionParams = z.object({ clientId: id, sessionId: id });
+export const trainerRequestIdParams = z.object({ id });

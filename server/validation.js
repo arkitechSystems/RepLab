@@ -186,3 +186,16 @@ export function validateBody(schema) {
     next();
   };
 }
+
+// Same for the ids in a route's URL (/trainers/clients/:clientId, ...): the
+// parsed values go on req.ids, or the answer is a 400 naming the param.
+export function validateParams(schema) {
+  return (req, res, next) => {
+    const result = schema.safeParse(req.params ?? {});
+    if (!result.success) {
+      return res.status(400).json({ error: firstIssueMessage(result.error), field: result.error.issues[0]?.path.join('.') || null });
+    }
+    req.ids = result.data;
+    next();
+  };
+}

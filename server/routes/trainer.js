@@ -10,6 +10,12 @@ import { generateToken, generateAccessToken, generateRefreshToken } from '../mid
 import { validateBody } from '../validation.js';
 import { staffCreateExerciseBody, staffCreateProgramBody, assignClientBody, clientProgramBody } from '../schemas/staff.js';
 import { listPendingRequestsForTrainer, respondToTrainerRequest } from '../trainerRequests.js';
+import {
+  isTrainersClient, listTrainerClients, getClientProfile, listClientSessions, getClientSession,
+  groupEntriesByExercise, removeTrainerClient,
+} from '../trainerClients.js';
+import { SET_TYPE_OPTIONS, PROGRAM_TYPE_OPTIONS, programTypeKey, setTypeKey } from '../workoutOptions.js';
+import { MAX_PROGRAM_WEEKS, REST_TEMPLATE_NAME } from '../programLayout.js';
 
 const router = Router();
 
@@ -336,17 +342,7 @@ function esc(str) {
 router.get('/clients', trainerAuth, async (req, res) => {
   const isPro = req.trainer.plan === 'Pro' || req.trainer.plan === 'Elite';
   try {
-    const { rows: clients } = await pool.query(
-      `SELECT u.id, u.email, u.phone, u.first_name, u.last_name, u.username, u.plan, u.created_at,
-              tc.created_at as assigned_at,
-              (SELECT COUNT(*) FROM sessions WHERE user_id = u.id AND completed = true) as completed_sessions,
-              (SELECT MAX(date) FROM sessions WHERE user_id = u.id AND completed = true) as last_workout
-       FROM trainer_clients tc
-       JOIN users u ON tc.client_id = u.id
-       WHERE tc.trainer_id = $1
-       ORDER BY u.first_name, u.last_name`,
-      [req.trainer.userId]
-    );
+    const clients = await listTrainerClients(req.trainer.userId);
     // "Request to train" from Trainer Central in the app (trainerRequests.js).
     const requests = await listPendingRequestsForTrainer(req.trainer.userId);
     const requestRows = requests.map((r) => {
@@ -487,7 +483,8 @@ router.post('/api/requests/:id/decline', trainerAuth, (req, res) => answerReques
 // Remove a client (form POST from clients page)
 router.post('/clients/:clientId/remove', trainerAuth, async (req, res) => {
   try {
-    await pool.query('DELETE FROM trainer_clients WHERE trainer_id = $1 AND client_id = $2', [req.trainer.userId, req.params.clientId]);
+    const clientId = Number(req.params.clientId);
+    if (Number.isInteger(clientId) && clientId > 0) await removeTrainerClient(req.trainer.userId, clientId);
     res.redirect('/trainer/clients');
   } catch (err) {
     console.error(err);
@@ -495,63 +492,72 @@ router.post('/clients/:clientId/remove', trainerAuth, async (req, res) => {
   }
 });
 
-// Client workout history page
+// ─── A client's workouts (trainerClients.js shares the queries with the app) ───
+
+// Positive whole-number id from the URL, else null.
+function urlId(value) {
+  const n = Number(value);
+  return Number.isInteger(n) && n > 0 ? n : null;
+}
+
+function clientDisplayName(client) {
+  return `${client.first_name || ''} ${client.last_name || ''}`.trim() || client.username || client.email || 'Client';
+}
+
+// Weight cell: -1 is the app's bodyweight marker.
+function weightText(weight) {
+  const w = Number(weight);
+  if (w < 0) return 'BW';
+  return Number.isFinite(w) ? String(Math.round(w * 100) / 100) : '—';
+}
+
+const CARDIO_UNITS = { time: 'min', distance: 'mi', reps: 'reps' };
+
+const TH = 'padding:12px 16px;text-align:left;font-size:11px;color:rgba(255,255,255,0.4);text-transform:uppercase;letter-spacing:0.5px';
+
+// Client workout history page — each row opens that workout's sets.
 router.get('/clients/:clientId/history', trainerAuth, async (req, res) => {
-  const { clientId } = req.params;
+  const clientId = urlId(req.params.clientId);
   try {
-    // Verify ownership
-    const { rows: check } = await pool.query(
-      'SELECT id FROM trainer_clients WHERE trainer_id = $1 AND client_id = $2',
-      [req.trainer.userId, clientId]
-    );
-    if (check.length === 0) return res.redirect('/trainer/clients');
-
-    const { rows: [client] } = await pool.query(
-      'SELECT first_name, last_name, email, username FROM users WHERE id = $1', [clientId]
-    );
+    if (!clientId || !(await isTrainersClient(req.trainer.userId, clientId))) return res.redirect('/trainer/clients');
+    const client = await getClientProfile(clientId);
     if (!client) return res.redirect('/trainer/clients');
+    const clientName = clientDisplayName(client);
+    const sessions = await listClientSessions(clientId);
 
-    const clientName = `${client.first_name || ''} ${client.last_name || ''}`.trim() || client.email || client.username;
-
-    const { rows: sessions } = await pool.query(
-      `SELECT s.id, s.date, s.completed, s.created_at, t.name as template_name,
-              (SELECT COUNT(*) FROM session_entries WHERE session_id = s.id) as total_sets
-       FROM sessions s
-       LEFT JOIN templates t ON s.template_id = t.id
-       WHERE s.user_id = $1
-       ORDER BY s.date DESC
-       LIMIT 100`,
-      [clientId]
-    );
-
-    const sessionRows = sessions.map(s => `
-      <tr>
-        <td>${s.date}</td>
-        <td>${esc(s.template_name || 'Unknown')}</td>
-        <td>${s.total_sets} sets</td>
-        <td><span style="color:${s.completed ? '#22c55e' : '#f59e0b'};font-weight:600">${s.completed ? 'Completed' : 'In Progress'}</span></td>
-      </tr>
-    `).join('');
+    const sessionRows = sessions.map((s) => {
+      const href = `/trainer/clients/${clientId}/sessions/${Number(s.id)}`;
+      return `
+      <tr class="tc-row" onclick="location.href='${href}'" style="cursor:pointer;border-top:1px solid rgba(255,255,255,0.05)">
+        <td style="padding:12px 16px">${esc(s.date)}</td>
+        <td style="padding:12px 16px"><a href="${href}" style="color:#fff;text-decoration:none;font-weight:600">${esc(s.template_name || 'Unknown')}</a></td>
+        <td style="padding:12px 16px">${Number(s.exercise_count) || 0} exercises · ${Number(s.total_sets) || 0} sets</td>
+        <td style="padding:12px 16px"><span style="color:${s.completed ? '#22c55e' : '#f59e0b'};font-weight:600">${s.completed ? 'Completed' : 'In Progress'}</span></td>
+        <td style="padding:12px 16px;text-align:right;color:rgba(255,255,255,0.3)">&rsaquo;</td>
+      </tr>`;
+    }).join('');
 
     res.send(trainerPage('My Clients', `
+      <style>.tc-row:hover { background: rgba(255,255,255,0.04); }</style>
       <div class="header">
         <p style="margin-bottom:8px"><a href="/trainer/clients" style="color:#ef4444;text-decoration:none;font-size:13px">&larr; Back to Clients</a></p>
         <h1>${esc(clientName)}'s Workout History</h1>
-        <p>${sessions.length} recorded sessions</p>
+        <p>${sessions.length} recorded session${sessions.length === 1 ? '' : 's'}${sessions.length ? ' — click a workout to see every set.' : ''}</p>
       </div>
 
       <div class="glass" style="padding:0;overflow:hidden">
         <table style="width:100%;border-collapse:collapse">
           <thead>
             <tr style="border-bottom:1px solid rgba(255,255,255,0.08)">
-              <th style="padding:12px 16px;text-align:left;font-size:11px;color:rgba(255,255,255,0.4);text-transform:uppercase;letter-spacing:0.5px">Date</th>
-              <th style="padding:12px 16px;text-align:left;font-size:11px;color:rgba(255,255,255,0.4);text-transform:uppercase;letter-spacing:0.5px">Workout</th>
-              <th style="padding:12px 16px;text-align:left;font-size:11px;color:rgba(255,255,255,0.4);text-transform:uppercase;letter-spacing:0.5px">Volume</th>
-              <th style="padding:12px 16px;text-align:left;font-size:11px;color:rgba(255,255,255,0.4);text-transform:uppercase;letter-spacing:0.5px">Status</th>
+              <th style="${TH}">Date</th>
+              <th style="${TH}">Workout</th>
+              <th style="${TH}">Volume</th>
+              <th style="${TH}">Status</th>
+              <th style="${TH}"></th>
             </tr>
           </thead>
           <tbody style="font-size:13px">
-            ${sessionRows || '<tr><td colspan="4" style="text-align:center;padding:32px;color:rgba(255,255,255,0.3)">No workout sessions yet</td></tr>'}
+            ${sessionRows || '<tr><td colspan="5" style="text-align:center;padding:32px;color:rgba(255,255,255,0.3)">No workout sessions yet</td></tr>'}
           </tbody>
         </table>
       </div>
@@ -561,6 +567,457 @@ router.get('/clients/:clientId/history', trainerAuth, async (req, res) => {
     res.status(500).send('Internal server error');
   }
 });
+
+// One of a client's workouts: each exercise and its sets.
+router.get('/clients/:clientId/sessions/:sessionId', trainerAuth, async (req, res) => {
+  const clientId = urlId(req.params.clientId);
+  const sessionId = urlId(req.params.sessionId);
+  try {
+    if (!clientId || !(await isTrainersClient(req.trainer.userId, clientId))) return res.redirect('/trainer/clients');
+    const historyUrl = `/trainer/clients/${clientId}/history`;
+    if (!sessionId) return res.redirect(historyUrl);
+    const [client, session] = await Promise.all([getClientProfile(clientId), getClientSession(clientId, sessionId)]);
+    if (!client) return res.redirect('/trainer/clients');
+    if (!session) return res.redirect(historyUrl);
+
+    const groups = groupEntriesByExercise(session.entries);
+    const doneSets = session.entries.filter((e) => e.isCompleted).length;
+    const cards = groups.map((g) => {
+      const rows = g.sets.map((set) => {
+        const cardio = set.cardioMetric && Number(set.cardioValue) > 0;
+        const main = cardio
+          ? `<td style="padding:10px 16px" colspan="2">${Number(set.weight) > 0 ? `${esc(weightText(set.weight))} · ` : ''}${esc(String(Number(set.cardioValue)))} ${esc(CARDIO_UNITS[set.cardioMetric] || set.cardioMetric)}</td>`
+          : `<td style="padding:10px 16px">${esc(weightText(set.weight))}</td><td style="padding:10px 16px">${esc(String(set.reps ?? 0))}</td>`;
+        return `
+          <tr style="border-top:1px solid rgba(255,255,255,0.05)">
+            <td style="padding:10px 16px;color:rgba(255,255,255,0.5)">Set ${Number(set.setNumber) || ''}</td>
+            ${main}
+            <td style="padding:10px 16px">${set.isCompleted ? '<span style="color:#22c55e;font-weight:700">&#10003; Done</span>' : '<span style="color:rgba(255,255,255,0.3)">Not checked</span>'}</td>
+          </tr>`;
+      }).join('');
+      return `
+        <div class="glass" style="padding:0;overflow:hidden;margin-bottom:16px">
+          <div style="padding:14px 16px;border-bottom:1px solid rgba(255,255,255,0.08);display:flex;justify-content:space-between;align-items:center">
+            <h3 style="font-size:15px;font-weight:700;margin:0">${esc(g.name)}</h3>
+            <span style="color:rgba(255,255,255,0.4);font-size:12px">${g.sets.length} set${g.sets.length === 1 ? '' : 's'}</span>
+          </div>
+          <table style="width:100%;border-collapse:collapse;font-size:13px">
+            <thead><tr><th style="${TH}">Set</th><th style="${TH}">Weight (lbs)</th><th style="${TH}">Reps</th><th style="${TH}"></th></tr></thead>
+            <tbody>${rows}</tbody>
+          </table>
+        </div>`;
+    }).join('');
+
+    const dateText = (() => {
+      const d = new Date(`${session.date}T12:00:00`);
+      return Number.isNaN(d.getTime()) ? session.date : d.toLocaleDateString('en-US', { weekday: 'long', month: 'short', day: 'numeric', year: 'numeric' });
+    })();
+
+    res.send(trainerPage('My Clients', `
+      <div class="header">
+        <p style="margin-bottom:8px"><a href="${historyUrl}" style="color:#ef4444;text-decoration:none;font-size:13px">&larr; Back to ${esc(clientDisplayName(client))}'s history</a></p>
+        <h1>${esc(session.templateName)}</h1>
+        <p>${esc(dateText)}${session.programName ? ` · ${esc(session.programName)}` : ''} ·
+          <span style="color:${session.completed ? '#22c55e' : '#f59e0b'};font-weight:600">${session.completed ? 'Completed' : 'In Progress'}</span>
+          · ${doneSets} of ${session.entries.length} sets checked off</p>
+      </div>
+      ${cards || '<div class="glass" style="padding:32px;text-align:center;color:rgba(255,255,255,0.3)">No sets logged in this workout.</div>'}
+    `, req.trainer));
+  } catch (err) {
+    console.error(err);
+    res.status(500).send('Internal server error');
+  }
+});
+
+// Build a program for a client (Pro / Elite). Same layout as the trainer
+// workout template sheet (docs/trainer-workout-template.md): program name,
+// description, type and "Day 1 is"; distinct workouts as exercise cards
+// (library exercise or custom name, section headers + notes, superset
+// letter, coach notes, sets with type / goal weight / goal reps / rep range);
+// and a Week N × Day 1–7 schedule where each day is a workout or Rest. The
+// browser expands the schedule into one workout copy per day (rest days are
+// rest templates) and posts it to POST /trainer/api/clients/:id/programs.
+router.get('/clients/:clientId/create-program', trainerAuth, async (req, res) => {
+  const clientId = urlId(req.params.clientId);
+  try {
+    if (!clientId || !(await isTrainersClient(req.trainer.userId, clientId))) return res.redirect('/trainer/clients');
+    const client = await getClientProfile(clientId);
+    if (!client) return res.redirect('/trainer/clients');
+    const clientName = clientDisplayName(client);
+
+    if (!requireProPlan(req.trainer)) {
+      return res.send(trainerPage('My Clients', `
+        <div class="header">
+          <p style="margin-bottom:8px"><a href="/trainer/clients" style="color:#ef4444;text-decoration:none;font-size:13px">&larr; Back to Clients</a></p>
+          <h1>Create a Program for ${esc(clientName)}</h1>
+        </div>
+        <div class="glass" style="padding:20px;border-left:3px solid #f59e0b">
+          <p style="color:#f59e0b;font-size:13px">⭐ Creating programs for clients needs the Pro or Elite plan.</p>
+        </div>
+      `, req.trainer));
+    }
+
+    const field = 'width:100%;padding:12px 16px;border-radius:12px;border:1px solid rgba(255,255,255,0.1);background:rgba(255,255,255,0.06);color:#fff;font-size:15px;font-family:inherit;outline:none;box-sizing:border-box;';
+    const weekdays = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+
+    res.send(trainerPage('My Clients', `
+      <style>
+        .cp-small { padding:8px 10px;border-radius:8px;border:1px solid rgba(255,255,255,0.08);background:rgba(255,255,255,0.04);color:#fff;font-size:13px;font-family:inherit;outline:none;box-sizing:border-box; }
+        .cp-small option, .cp-sched option, #cp-type option, #cp-weekday option { background:#141414;color:#fff; }
+        .cp-link { background:none;border:none;color:#ef4444;font-weight:600;font-size:12px;cursor:pointer;font-family:inherit;padding:4px 0; }
+        .cp-x { background:rgba(255,255,255,0.06);border:none;color:rgba(255,255,255,0.5);width:28px;height:28px;border-radius:50%;cursor:pointer;font-size:14px;flex-shrink:0; }
+        .cp-x:hover { color:#ef4444;background:rgba(239,68,68,0.15); }
+        .cp-results { position:absolute;left:0;right:0;top:100%;z-index:50;margin-top:4px;background:rgba(20,20,20,0.98);border:1px solid rgba(255,255,255,0.15);border-radius:10px;max-height:240px;overflow-y:auto;display:none; }
+        .cp-results button { display:block;width:100%;text-align:left;padding:9px 12px;border:none;background:none;color:#fff;font-size:13px;cursor:pointer;font-family:inherit; }
+        .cp-results button:hover { background:rgba(255,255,255,0.08); }
+        .cp-sched { width:100%;padding:6px;border-radius:8px;border:1px solid rgba(255,255,255,0.08);background:rgba(255,255,255,0.04);color:#fff;font-size:12px;font-family:inherit; }
+        .cp-sched.rest { color:rgba(255,255,255,0.35); }
+        .cp-label { display:block;font-size:11px;color:rgba(255,255,255,0.45);text-transform:uppercase;letter-spacing:0.5px;margin-bottom:6px; }
+      </style>
+      <div class="header">
+        <p style="margin-bottom:8px"><a href="/trainer/clients" style="color:#ef4444;text-decoration:none;font-size:13px">&larr; Back to Clients</a></p>
+        <h1>Create a Program for ${esc(clientName)}</h1>
+        <p>Build the workouts, then lay them out on the weekly schedule. The program appears in ${esc(client.first_name || clientName)}'s My Workouts in the app, ready to begin.</p>
+      </div>
+
+      <div id="cp-msg"></div>
+
+      <div class="glass" style="padding:24px;border-radius:16px;margin-bottom:20px">
+        <h3 style="font-size:14px;font-weight:700;margin-bottom:14px">1. Program</h3>
+        <div style="display:flex;gap:16px;flex-wrap:wrap">
+          <div style="flex:2;min-width:220px"><label class="cp-label" for="cp-name">Program name</label><input id="cp-name" type="text" maxlength="200" placeholder="e.g. 8-Week Strength Block" style="${field}"></div>
+          <div style="flex:1;min-width:160px"><label class="cp-label" for="cp-type">Program type</label>
+            <select id="cp-type" style="${field}">${PROGRAM_TYPE_OPTIONS.map((t) => `<option value="${t.value}"${t.value === 'other' ? ' selected' : ''}>${esc(t.label)}</option>`).join('')}</select></div>
+        </div>
+        <div style="margin-top:14px"><label class="cp-label" for="cp-desc">Description (optional)</label><input id="cp-desc" type="text" maxlength="5000" placeholder="e.g. Upper / lower split, 4 days a week" style="${field}"></div>
+        <div style="display:flex;gap:16px;flex-wrap:wrap;margin-top:14px">
+          <div style="flex:1;min-width:140px"><label class="cp-label" for="cp-weeks">Weeks</label><input id="cp-weeks" type="number" min="1" max="${MAX_PROGRAM_WEEKS}" value="4" style="${field}"></div>
+          <div style="flex:1;min-width:160px"><label class="cp-label" for="cp-weekday">Day 1 is</label>
+            <select id="cp-weekday" style="${field}"><option value="">Day 1–7 (no weekday)</option>${weekdays.map((d, i) => `<option value="${i}">${d}</option>`).join('')}</select></div>
+        </div>
+      </div>
+
+      <div class="glass" style="padding:24px;border-radius:16px;margin-bottom:20px">
+        <h3 style="font-size:14px;font-weight:700;margin-bottom:4px">2. Workouts</h3>
+        <p style="color:rgba(255,255,255,0.45);font-size:12px;margin-bottom:14px">Each different workout once. Goal weight and goal reps show as the client's goals in the session.</p>
+        <div id="cp-workouts"></div>
+        <button type="button" class="btn-ghost" style="width:100%;text-align:center;padding:12px;margin:0" onclick="addWorkout()">+ Add Workout</button>
+      </div>
+
+      <div class="glass" style="padding:24px;border-radius:16px;margin-bottom:20px">
+        <h3 style="font-size:14px;font-weight:700;margin-bottom:4px">3. Schedule</h3>
+        <p style="color:rgba(255,255,255,0.45);font-size:12px;margin-bottom:14px">Pick a workout or Rest for each day. The same workout on several days becomes its own copy per day.</p>
+        <div style="overflow-x:auto"><table style="width:100%;border-collapse:collapse;min-width:640px" id="cp-schedule"></table></div>
+      </div>
+
+      <button type="button" id="cp-save" class="btn" style="width:100%;padding:14px;font-size:15px;margin:0" onclick="saveProgram()">Create Program for ${esc(client.first_name || clientName)}</button>
+
+      <script>
+      (function () {
+        var CLIENT_ID = ${clientId};
+        var SET_TYPES = ${JSON.stringify(SET_TYPE_OPTIONS)};
+        var MAX_WEEKS = ${MAX_PROGRAM_WEEKS};
+        var SUPERSET_LETTERS = 'ABCDEFGHIJ'.split('');
+        var WEEKDAYS = ${JSON.stringify(weekdays.map((d) => d.slice(0, 3)))};
+        var nextId = 1;
+        var workouts = [];        // [{ id, el }]
+        var schedule = {};        // 'w-d' -> workout id | 'rest'
+
+        function h(tag, attrs, children) {
+          var e = document.createElement(tag);
+          if (attrs) Object.keys(attrs).forEach(function (k) {
+            if (k === 'style') e.style.cssText = attrs[k];
+            else if (k === 'className') e.className = attrs[k];
+            else if (k.slice(0, 2) === 'on') e.addEventListener(k.slice(2), attrs[k]);
+            else e.setAttribute(k, attrs[k]);
+          });
+          (children || []).forEach(function (c) { if (c != null) e.appendChild(typeof c === 'string' ? document.createTextNode(c) : c); });
+          return e;
+        }
+        function input(cls, placeholder, extra) {
+          var i = h('input', Object.assign({ type: 'text', className: cls || 'cp-small', placeholder: placeholder || '' }, extra || {}));
+          return i;
+        }
+
+        // ── Sets ──
+        function setRow(setsBox, prefill) {
+          var type = h('select', { className: 'cp-small', 'data-f': 'setType', 'aria-label': 'Set type' },
+            SET_TYPES.map(function (t) { return h('option', { value: t.value }, [t.label]); }));
+          if (prefill && prefill.setType) type.value = prefill.setType;
+          var wt = input('cp-small', 'Goal wt', { 'data-f': 'weight', inputmode: 'decimal', 'aria-label': 'Goal weight (lbs)', style: 'width:90px' });
+          var reps = input('cp-small', 'Goal reps', { 'data-f': 'reps', inputmode: 'numeric', 'aria-label': 'Goal reps', style: 'width:90px' });
+          var range = input('cp-small', 'Rep range', { 'data-f': 'range', maxlength: '20', 'aria-label': 'Rep range', style: 'width:100px' });
+          if (prefill) { wt.value = prefill.weight || ''; reps.value = prefill.reps || ''; range.value = prefill.range || ''; }
+          var row = h('div', { className: 'cp-set', style: 'display:flex;gap:8px;align-items:center;margin-bottom:6px;flex-wrap:wrap' }, [
+            h('span', { className: 'cp-setnum', style: 'width:44px;color:rgba(255,255,255,0.45);font-size:12px' }),
+            type, wt, reps, range,
+          ]);
+          row.appendChild(h('button', { type: 'button', className: 'cp-x', title: 'Remove set', onclick: function () { row.remove(); numberSets(setsBox); } }, ['×']));
+          setsBox.appendChild(row);
+          numberSets(setsBox);
+        }
+        function numberSets(setsBox) {
+          Array.prototype.forEach.call(setsBox.querySelectorAll('.cp-setnum'), function (s, i) { s.textContent = 'Set ' + (i + 1); });
+        }
+
+        // ── Exercise / section cards ──
+        function moveCard(card, dir) {
+          var sib = dir < 0 ? card.previousElementSibling : card.nextElementSibling;
+          if (!sib) return;
+          if (dir < 0) card.parentNode.insertBefore(card, sib); else card.parentNode.insertBefore(sib, card);
+        }
+        function cardButtons(card) {
+          return h('div', { style: 'display:flex;gap:4px' }, [
+            h('button', { type: 'button', className: 'cp-x', title: 'Move up', onclick: function () { moveCard(card, -1); } }, ['↑']),
+            h('button', { type: 'button', className: 'cp-x', title: 'Move down', onclick: function () { moveCard(card, 1); } }, ['↓']),
+            h('button', { type: 'button', className: 'cp-x', title: 'Remove', onclick: function () { card.remove(); } }, ['×']),
+          ]);
+        }
+
+        function addSection(list) {
+          var card = h('div', { className: 'cp-card', 'data-kind': 'section', style: 'border:1px solid rgba(239,68,68,0.3);border-left:4px solid #ef4444;border-radius:12px;padding:12px;margin-bottom:10px;background:linear-gradient(90deg,rgba(239,68,68,0.08),transparent)' });
+          var title = input('cp-small', 'Section title (e.g. WARM UP)', { 'data-f': 'title', maxlength: '200', style: 'flex:1;text-transform:uppercase;font-weight:700' });
+          var notes = h('textarea', { className: 'cp-small', 'data-f': 'notes', rows: '2', placeholder: 'Section notes (optional)', style: 'width:100%;margin-top:8px;resize:vertical' });
+          card.appendChild(h('div', { style: 'display:flex;gap:8px;align-items:center' }, [
+            h('span', { style: 'font-size:9px;color:#ef4444;letter-spacing:1.5px;font-weight:700' }, ['SECTION']), title, cardButtons(card),
+          ]));
+          card.appendChild(notes);
+          list.appendChild(card);
+          title.focus();
+        }
+
+        var searchTimer = null;
+        function addExercise(list) {
+          var card = h('div', { className: 'cp-card', 'data-kind': 'exercise', style: 'border:1px solid rgba(255,255,255,0.08);border-radius:12px;padding:12px;margin-bottom:10px;background:rgba(255,255,255,0.02)' });
+          var nameInput = input('cp-small', 'Search the exercise library or type a custom exercise', { 'data-f': 'name', maxlength: '200', style: 'width:100%;font-weight:600', autocomplete: 'off' });
+          var badge = h('span', { 'data-f': 'badge', style: 'font-size:10px;color:rgba(255,255,255,0.4);white-space:nowrap' }, ['']);
+          var results = h('div', { className: 'cp-results' });
+          card.dataset.exerciseId = '';
+          function setBadge() {
+            badge.textContent = card.dataset.exerciseId ? 'LIBRARY' : (nameInput.value.trim() ? 'CUSTOM' : '');
+            badge.style.color = card.dataset.exerciseId ? '#22c55e' : '#f59e0b';
+          }
+          nameInput.addEventListener('input', function () {
+            card.dataset.exerciseId = '';
+            setBadge();
+            var q = nameInput.value.trim();
+            clearTimeout(searchTimer);
+            if (q.length < 2) { results.style.display = 'none'; return; }
+            searchTimer = setTimeout(function () {
+              fetch('/trainer/api/exercises?q=' + encodeURIComponent(q)).then(function (r) { return r.json(); }).then(function (list) {
+                results.innerHTML = '';
+                (Array.isArray(list) ? list : []).slice(0, 20).forEach(function (ex) {
+                  results.appendChild(h('button', { type: 'button', onmousedown: function (e) {
+                    e.preventDefault();
+                    nameInput.value = ex.name;
+                    card.dataset.exerciseId = String(ex.id);
+                    results.style.display = 'none';
+                    setBadge();
+                  } }, [ex.name, h('span', { style: 'color:rgba(255,255,255,0.35);font-size:11px;margin-left:8px' }, [ex.muscle || ''])]));
+                });
+                results.style.display = results.children.length ? 'block' : 'none';
+              }).catch(function () { results.style.display = 'none'; });
+            }, 250);
+          });
+          nameInput.addEventListener('blur', function () { setTimeout(function () { results.style.display = 'none'; }, 150); });
+
+          var superset = h('select', { className: 'cp-small', 'data-f': 'superset', 'aria-label': 'Superset group' },
+            [h('option', { value: '' }, ['No superset'])].concat(SUPERSET_LETTERS.map(function (l) { return h('option', { value: l }, ['Superset ' + l]); })));
+          var notes = input('cp-small', 'Coach notes (optional)', { 'data-f': 'coachNotes', maxlength: '2000', style: 'flex:1;min-width:180px' });
+          var setsBox = h('div', { className: 'cp-sets', style: 'margin-top:10px' });
+
+          card.appendChild(h('div', { style: 'display:flex;gap:8px;align-items:center' }, [
+            h('div', { style: 'position:relative;flex:1' }, [nameInput, results]), badge, cardButtons(card),
+          ]));
+          card.appendChild(h('div', { style: 'display:flex;gap:8px;margin-top:8px;flex-wrap:wrap' }, [superset, notes]));
+          card.appendChild(setsBox);
+          card.appendChild(h('button', { type: 'button', className: 'cp-link', onclick: function () {
+            var rows = setsBox.querySelectorAll('.cp-set');
+            var last = rows[rows.length - 1];
+            setRow(setsBox, last ? { setType: last.querySelector('[data-f=setType]').value, weight: last.querySelector('[data-f=weight]').value, reps: last.querySelector('[data-f=reps]').value, range: last.querySelector('[data-f=range]').value } : null);
+          } }, ['+ Add set']));
+          setRow(setsBox); setRow(setsBox); setRow(setsBox);
+          list.appendChild(card);
+          nameInput.focus();
+        }
+
+        // ── Workouts ──
+        function workoutName(w, i) {
+          var v = w.el.querySelector('[data-f=wname]').value.trim();
+          return v || ('Workout ' + (i + 1));
+        }
+        window.addWorkout = function () {
+          var id = nextId++;
+          var el = h('div', { style: 'border:1px solid rgba(255,255,255,0.1);border-radius:14px;padding:16px;margin-bottom:14px' });
+          var w = { id: id, el: el };
+          var name = input('cp-small', 'Workout name (e.g. Upper A)', { 'data-f': 'wname', maxlength: '200', style: 'flex:1;font-size:15px;font-weight:700;padding:10px 12px' });
+          name.addEventListener('input', renderSchedule);
+          var desc = input('cp-small', 'Workout notes (optional)', { 'data-f': 'wdesc', maxlength: '5000', style: 'width:100%;margin-top:8px' });
+          var list = h('div', { className: 'cp-list', style: 'margin-top:12px' });
+          el.appendChild(h('div', { style: 'display:flex;gap:8px;align-items:center' }, [
+            h('span', { className: 'cp-wnum', style: 'font-size:10px;color:#ef4444;font-weight:700;letter-spacing:1px;white-space:nowrap' }),
+            name,
+            h('button', { type: 'button', className: 'cp-x', title: 'Remove workout', onclick: function () {
+              workouts = workouts.filter(function (x) { return x.id !== id; });
+              Object.keys(schedule).forEach(function (k) { if (schedule[k] === id) schedule[k] = 'rest'; });
+              el.remove();
+              renderWorkoutNumbers();
+              renderSchedule();
+            } }, ['×']),
+          ]));
+          el.appendChild(desc);
+          el.appendChild(list);
+          el.appendChild(h('div', { style: 'display:flex;gap:16px' }, [
+            h('button', { type: 'button', className: 'cp-link', onclick: function () { addExercise(list); } }, ['+ Add Exercise']),
+            h('button', { type: 'button', className: 'cp-link', style: 'color:rgba(255,255,255,0.6)', onclick: function () { addSection(list); } }, ['+ Add Section Header']),
+          ]));
+          document.getElementById('cp-workouts').appendChild(el);
+          workouts.push(w);
+          addExercise(list);
+          name.focus();
+          renderWorkoutNumbers();
+          renderSchedule();
+        };
+        function renderWorkoutNumbers() {
+          workouts.forEach(function (w, i) { w.el.querySelector('.cp-wnum').textContent = 'WORKOUT ' + (i + 1); });
+        }
+
+        // ── Schedule ──
+        function weeks() {
+          var n = parseInt(document.getElementById('cp-weeks').value, 10);
+          return Math.min(MAX_WEEKS, Math.max(1, Number.isFinite(n) ? n : 1));
+        }
+        function dayLabel(d) {
+          var sw = document.getElementById('cp-weekday').value;
+          return sw === '' ? 'Day ' + (d + 1) : WEEKDAYS[(Number(sw) + d) % 7];
+        }
+        function renderSchedule() {
+          var table = document.getElementById('cp-schedule');
+          table.innerHTML = '';
+          var head = h('tr', null, [h('th', { style: 'padding:6px;text-align:left;font-size:11px;color:rgba(255,255,255,0.4)' }, [''])]);
+          for (var d = 0; d < 7; d++) head.appendChild(h('th', { style: 'padding:6px;text-align:left;font-size:11px;color:rgba(255,255,255,0.4);text-transform:uppercase' }, [dayLabel(d)]));
+          table.appendChild(head);
+          for (var wk = 0; wk < weeks(); wk++) {
+            var tr = h('tr', null, [h('td', { style: 'padding:6px;font-size:12px;color:rgba(255,255,255,0.5);white-space:nowrap' }, ['Week ' + (wk + 1)])]);
+            for (var day = 0; day < 7; day++) {
+              (function (key) {
+                var sel = h('select', { className: 'cp-sched', 'aria-label': 'Week ' + (wk + 1) + ' ' + dayLabel(day) },
+                  [h('option', { value: 'rest' }, ['Rest'])].concat(workouts.map(function (w, i) { return h('option', { value: String(w.id) }, [workoutName(w, i)]); })));
+                var cur = schedule[key];
+                sel.value = cur && cur !== 'rest' && workouts.some(function (w) { return w.id === cur; }) ? String(cur) : 'rest';
+                sel.className = 'cp-sched' + (sel.value === 'rest' ? ' rest' : '');
+                sel.addEventListener('change', function () {
+                  schedule[key] = sel.value === 'rest' ? 'rest' : Number(sel.value);
+                  sel.className = 'cp-sched' + (sel.value === 'rest' ? ' rest' : '');
+                });
+                tr.appendChild(h('td', { style: 'padding:4px' }, [sel]));
+              })(wk + '-' + day);
+            }
+            table.appendChild(tr);
+          }
+        }
+        document.getElementById('cp-weeks').addEventListener('input', renderSchedule);
+        document.getElementById('cp-weekday').addEventListener('change', renderSchedule);
+
+        // ── Save ──
+        function num(v) { var n = Number(String(v).trim()); return String(v).trim() === '' || !Number.isFinite(n) ? null : n; }
+        function readWorkout(w, i) {
+          var exercises = [];
+          var problems = [];
+          var supersetCount = {};
+          Array.prototype.forEach.call(w.el.querySelectorAll('.cp-card'), function (card) {
+            if (card.dataset.kind === 'section') {
+              var title = card.querySelector('[data-f=title]').value.trim();
+              if (!title) return;
+              exercises.push({ name: title, isSectionHeader: true, sectionNotes: card.querySelector('[data-f=notes]').value.trim() });
+              return;
+            }
+            var name = card.querySelector('[data-f=name]').value.trim();
+            if (!name) return;
+            var sets = [];
+            Array.prototype.forEach.call(card.querySelectorAll('.cp-set'), function (row) {
+              var reps = num(row.querySelector('[data-f=reps]').value);
+              var weight = num(row.querySelector('[data-f=weight]').value);
+              if (reps === null && weight === null) return;
+              if (reps !== null && (!Number.isInteger(reps) || reps < 0 || reps > 100)) problems.push(name + ': goal reps must be a whole number from 0 to 100');
+              if (weight !== null && (weight < 0 || weight > 2000)) problems.push(name + ': goal weight must be from 0 to 2000 lbs');
+              sets.push({ setType: row.querySelector('[data-f=setType]').value, plannedReps: reps === null ? 0 : reps, suggestedWeight: weight === null ? 0 : weight, repRange: row.querySelector('[data-f=range]').value.trim() });
+            });
+            if (!sets.length) problems.push(name + ' (' + workoutName(w, i) + '): add at least one set with goal reps');
+            var letter = card.querySelector('[data-f=superset]').value;
+            var label = null;
+            if (letter) { supersetCount[letter] = (supersetCount[letter] || 0) + 1; label = letter + supersetCount[letter]; }
+            exercises.push({
+              name: name,
+              exerciseId: card.dataset.exerciseId ? Number(card.dataset.exerciseId) : null,
+              supersetLabel: label,
+              programNotes: card.querySelector('[data-f=coachNotes]').value.trim(),
+              sets: sets,
+            });
+          });
+          return { workout: { name: workoutName(w, i), description: w.el.querySelector('[data-f=wdesc]').value.trim(), exercises: exercises }, problems: problems };
+        }
+        function showMsg(text, ok) {
+          var box = document.getElementById('cp-msg');
+          box.innerHTML = '';
+          box.appendChild(h('div', { className: 'glass', style: 'padding:12px 16px;margin-bottom:20px;border-left:3px solid ' + (ok ? '#22c55e' : '#ef4444') }, [
+            h('p', { style: 'font-size:13px;white-space:pre-line;color:' + (ok ? '#4ade80' : '#f87171') }, [text]),
+          ]));
+          window.scrollTo({ top: 0, behavior: 'smooth' });
+        }
+        window.saveProgram = function () {
+          var name = document.getElementById('cp-name').value.trim();
+          if (!name) return showMsg('Give the program a name.');
+          if (!workouts.length) return showMsg('Add at least one workout.');
+          var read = workouts.map(readWorkout);
+          var problems = [].concat.apply([], read.map(function (r) { return r.problems; }));
+          if (problems.length) return showMsg(problems.slice(0, 8).join('\\n'));
+          var byId = {};
+          workouts.forEach(function (w, i) { byId[w.id] = read[i].workout; });
+          var days = [];
+          var used = 0;
+          for (var wk = 0; wk < weeks(); wk++) {
+            for (var d = 0; d < 7; d++) {
+              var v = schedule[wk + '-' + d];
+              if (v && v !== 'rest' && byId[v]) { days.push(JSON.parse(JSON.stringify(byId[v]))); used++; }
+              else days.push({ name: 'Rest', isRest: true });
+            }
+          }
+          if (!used) return showMsg('Put at least one workout on the schedule.');
+          var sw = document.getElementById('cp-weekday').value;
+          var btn = document.getElementById('cp-save');
+          var label = btn.textContent;
+          btn.disabled = true; btn.textContent = 'Creating…';
+          fetch('/trainer/api/clients/' + CLIENT_ID + '/programs', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+            body: JSON.stringify({
+              name: name,
+              description: document.getElementById('cp-desc').value.trim(),
+              programType: document.getElementById('cp-type').value,
+              startWeekday: sw === '' ? null : Number(sw),
+              workouts: days,
+            }),
+          }).then(function (r) { return r.json().then(function (data) { return { ok: r.ok, data: data }; }); })
+            .then(function (res) {
+              if (!res.ok) { showMsg(res.data.error || 'Could not create the program.'); return; }
+              document.getElementById('cp-name').value = '';
+              showMsg('Program "' + name + '" created. It is in the client\\'s My Workouts in the app.', true);
+            })
+            .catch(function () { showMsg('Could not reach RepLab. Check your connection and try again.'); })
+            .finally(function () { btn.disabled = false; btn.textContent = label; });
+        };
+
+        addWorkout();
+      })();
+      </script>
+    `, req.trainer));
+  } catch (err) {
+    console.error(err);
+    res.status(500).send('Internal server error');
+  }
+});
+
 
 // JSON API: search exercises for autocomplete
 router.get('/api/exercises', trainerAuth, async (req, res) => {
@@ -1450,10 +1907,8 @@ router.post('/api/clients', trainerAuth, express.json(), validateBody(assignClie
 // Remove a client from this trainer
 router.delete('/api/clients/:clientId', trainerAuth, async (req, res) => {
   try {
-    await pool.query(
-      'DELETE FROM trainer_clients WHERE trainer_id = $1 AND client_id = $2',
-      [req.trainer.userId, req.params.clientId]
-    );
+    const clientId = urlId(req.params.clientId);
+    if (clientId) await removeTrainerClient(req.trainer.userId, clientId);
     res.json({ message: 'Client removed' });
   } catch (err) {
     console.error(err);
@@ -1464,24 +1919,9 @@ router.delete('/api/clients/:clientId', trainerAuth, async (req, res) => {
 // View a client's workout history (all trainers can do this)
 router.get('/api/clients/:clientId/history', trainerAuth, async (req, res) => {
   try {
-    const { clientId } = req.params;
-    // Verify this client is assigned to this trainer
-    const { rows: check } = await pool.query(
-      'SELECT id FROM trainer_clients WHERE trainer_id = $1 AND client_id = $2',
-      [req.trainer.userId, clientId]
-    );
-    if (check.length === 0) return res.status(403).json({ error: 'Not your client' });
-
-    const { rows: sessions } = await pool.query(
-      `SELECT s.id, s.date, s.completed, s.created_at, t.name as template_name
-       FROM sessions s
-       LEFT JOIN templates t ON s.template_id = t.id
-       WHERE s.user_id = $1
-       ORDER BY s.date DESC
-       LIMIT 50`,
-      [clientId]
-    );
-
+    const clientId = urlId(req.params.clientId);
+    if (!clientId || !(await isTrainersClient(req.trainer.userId, clientId))) return res.status(403).json({ error: 'Not your client' });
+    const sessions = await listClientSessions(clientId);
     res.json({ sessions });
   } catch (err) {
     console.error(err);
@@ -1492,13 +1932,9 @@ router.get('/api/clients/:clientId/history', trainerAuth, async (req, res) => {
 // View a client's specific session details
 router.get('/api/clients/:clientId/sessions/:sessionId', trainerAuth, async (req, res) => {
   try {
-    const { clientId, sessionId } = req.params;
-    // Verify this client is assigned to this trainer
-    const { rows: check } = await pool.query(
-      'SELECT id FROM trainer_clients WHERE trainer_id = $1 AND client_id = $2',
-      [req.trainer.userId, clientId]
-    );
-    if (check.length === 0) return res.status(403).json({ error: 'Not your client' });
+    const clientId = urlId(req.params.clientId);
+    const sessionId = urlId(req.params.sessionId);
+    if (!clientId || !(await isTrainersClient(req.trainer.userId, clientId))) return res.status(403).json({ error: 'Not your client' });
 
     const { rows: session } = await pool.query(
       `SELECT s.*, t.name as template_name FROM sessions s
@@ -1520,64 +1956,98 @@ router.get('/api/clients/:clientId/sessions/:sessionId', trainerAuth, async (req
   }
 });
 
-// Create a program and assign it to a client (Pro+ only)
+// Create a program and assign it to a client (Pro+ only). Used by the
+// /trainer/clients/:clientId/create-program page. Body (schemas/staff.js
+// clientProgramBody) follows the trainer workout template's fields
+// (docs/trainer-workout-template.md):
+//   { name, description?, programType?, startWeekday? (0–6 | null),
+//     workouts: [{ name, description?, isRest?, exercises?: [
+//       { name, isSectionHeader: true, sectionNotes? }
+//     | { name, exerciseId?, supersetLabel?, programNotes?, repRange?, setType?,
+//         sets: [{ setType?, setNumber?, plannedReps?, suggestedWeight?, repRange? }] }
+//     ] }] }
+// workouts are the program's days in order (rest days = isRest); a partial
+// last week is filled with rest days, since programs are whole weeks.
 router.post('/api/clients/:clientId/programs', trainerAuth, express.json(), validateBody(clientProgramBody), async (req, res) => {
   try {
     if (!requireProPlan(req.trainer)) {
       return res.status(403).json({ error: 'Pro or Elite plan required to create programs for clients' });
     }
 
-    const { clientId } = req.params;
-    // Verify this client is assigned to this trainer
-    const { rows: check } = await pool.query(
-      'SELECT id FROM trainer_clients WHERE trainer_id = $1 AND client_id = $2',
-      [req.trainer.userId, clientId]
-    );
-    if (check.length === 0) return res.status(403).json({ error: 'Not your client' });
+    const clientId = urlId(req.params.clientId);
+    if (!clientId || !(await isTrainersClient(req.trainer.userId, clientId))) return res.status(403).json({ error: 'Not your client' });
 
-    const { name, description, workouts } = req.body;
-    if (!name) return res.status(400).json({ error: 'Program name required' });
+    const { name, description, workouts, programType, startWeekday } = req.body;
+    if (!name?.trim()) return res.status(400).json({ error: 'Program name required' });
+
+    const days = Array.isArray(workouts) ? workouts.filter(Boolean) : [];
+    if (days.length > MAX_PROGRAM_WEEKS * 7) return res.status(400).json({ error: `Programs can be at most ${MAX_PROGRAM_WEEKS} weeks` });
+    while (days.length % 7) days.push({ name: REST_TEMPLATE_NAME, isRest: true });
+
+    // Library ids that really exist; anything else is kept as a custom name.
+    const askedIds = [...new Set(days.flatMap((w) => (w.exercises || []).map((ex) => ex?.exerciseId).filter(Boolean)))];
+    const knownIds = new Set();
+    if (askedIds.length) {
+      const { rows } = await pool.query('SELECT id FROM exercises WHERE id = ANY($1::int[])', [askedIds]);
+      rows.forEach((r) => knownIds.add(r.id));
+    }
 
     const client = await pool.connect();
     try {
       await client.query('BEGIN');
 
-      // Create program for the client
+      const details = Number.isInteger(startWeekday) && startWeekday >= 0 && startWeekday <= 6 ? { startWeekday } : null;
       const { rows: [program] } = await client.query(
-        'INSERT INTO programs (user_id, name, description) VALUES ($1, $2, $3) RETURNING *',
-        [clientId, name, description || '']
+        'INSERT INTO programs (user_id, name, description, program_type, program_details) VALUES ($1, $2, $3, $4, $5) RETURNING id, name',
+        [clientId, name.trim(), description?.trim() || '', programTypeKey(programType), details ? JSON.stringify(details) : null]
       );
 
-      // Create workouts/templates within the program
-      if (workouts && Array.isArray(workouts)) {
-        for (let wi = 0; wi < workouts.length; wi++) {
-          const w = workouts[wi];
-          const { rows: [tmpl] } = await client.query(
-            'INSERT INTO templates (user_id, program_id, name, description, is_rest, sort_order) VALUES ($1, $2, $3, $4, $5, $6) RETURNING *',
-            [clientId, program.id, w.name, w.description || '', w.isRest || false, wi]
-          );
+      for (let wi = 0; wi < days.length; wi++) {
+        const w = days[wi];
+        const isRest = !!w.isRest;
+        const { rows: [tmpl] } = await client.query(
+          'INSERT INTO templates (user_id, program_id, name, description, is_rest, sort_order) VALUES ($1, $2, $3, $4, $5, $6) RETURNING id',
+          [clientId, program.id, (isRest ? (w.name || REST_TEMPLATE_NAME) : (w.name || `Workout ${wi + 1}`)).trim(), w.description?.trim() || '', isRest, wi]
+        );
+        if (isRest || !Array.isArray(w.exercises)) continue;
 
-          if (w.exercises && Array.isArray(w.exercises)) {
-            for (let ei = 0; ei < w.exercises.length; ei++) {
-              const ex = w.exercises[ei];
-              const sets = ex.sets || [];
-              for (let si = 0; si < sets.length; si++) {
-                const s = sets[si];
-                await client.query(
-                  `INSERT INTO template_exercises (template_id, name, set_type, set_number, planned_reps, suggested_weight, sort_order)
-                   VALUES ($1, $2, $3, $4, $5, $6, $7)`,
-                  [tmpl.id, ex.name, s.setType || 'straight', s.setNumber || si + 1, s.plannedReps || 10, s.suggestedWeight || 0, ei]
-                );
-              }
-            }
+        let sortOrder = 0;
+        for (const ex of w.exercises) {
+          const exName = ex?.name?.trim();
+          if (!exName) continue;
+          if (ex.isSectionHeader) {
+            await client.query(
+              `INSERT INTO template_exercises (template_id, name, set_type, set_number, planned_reps, suggested_weight, sort_order, is_section_header, section_notes)
+               VALUES ($1, $2, 'straight', 1, 0, 0, $3, TRUE, $4)`,
+              [tmpl.id, exName, sortOrder++, ex.sectionNotes?.trim() || '']
+            );
+            continue;
           }
+          const exerciseId = knownIds.has(ex.exerciseId) ? ex.exerciseId : null;
+          const sets = Array.isArray(ex.sets) ? ex.sets.filter(Boolean) : [];
+          for (let si = 0; si < sets.length; si++) {
+            const s = sets[si];
+            await client.query(
+              `INSERT INTO template_exercises
+                 (template_id, exercise_id, name, set_type, set_number, planned_reps, suggested_weight, sort_order,
+                  rep_range, program_notes, superset_label)
+               VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)`,
+              [
+                tmpl.id, exerciseId, exName, setTypeKey(s.setType || ex.setType), si + 1,
+                Math.max(0, Math.round(s.plannedReps ?? 10)), Math.max(0, s.suggestedWeight ?? 0), sortOrder,
+                (s.repRange ?? ex.repRange ?? '').trim(), ex.programNotes?.trim() || '', ex.supersetLabel?.trim() || null,
+              ]
+            );
+          }
+          sortOrder++;
         }
       }
 
       await client.query('COMMIT');
-      res.status(201).json({ program: { id: program.id, name: program.name } });
+      res.status(201).json({ program: { id: program.id, name: program.name }, days: days.length });
     } catch (err) {
-      await client.query('ROLLBACK');
+      try { await client.query('ROLLBACK'); } catch (_) {}
+      if (err.code === '23505') return res.status(409).json({ error: 'This client already has a program with that name' });
       throw err;
     } finally {
       client.release();

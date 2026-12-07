@@ -54,15 +54,28 @@ export const codeErrorUpdateBody = z.looseObject({ note: optionalText(5000) });
 export const assignClientBody = z.looseObject({ clientId: optionalId });
 
 // POST /trainer/api/clients/:clientId/programs — a program with its workouts.
+// Fields follow the trainer workout template (docs/trainer-workout-template.md).
+const REP_RANGE = 20;
+const COACH_NOTES = 2000;
+const SUPERSET_LABEL = 10;
+
 const clientSet = z.looseObject({
   setType: optionalText(50),
   setNumber: optionalAmount(),
   plannedReps: optionalAmount(),
   suggestedWeight: optionalAmount(),
+  repRange: optionalText(REP_RANGE),
 }, { error: 'must be an object' });
 
 const clientExercise = z.looseObject({
   name: optionalText(MAX_NAME_LEN),
+  exerciseId: optionalId,
+  isSectionHeader: optionalBoolean,
+  sectionNotes: optionalText(MAX_DESCRIPTION_LEN),
+  supersetLabel: optionalText(SUPERSET_LABEL),
+  programNotes: optionalText(COACH_NOTES),
+  repRange: optionalText(REP_RANGE),
+  setType: optionalText(50),
   sets: z.array(clientSet, { error: 'must be a list' }).max(100, 'must have 100 sets or fewer').nullable().optional(),
 }, { error: 'must be an object' });
 
@@ -76,5 +89,8 @@ const clientWorkout = z.looseObject({
 export const clientProgramBody = z.looseObject({
   name: optionalText(MAX_NAME_LEN),
   description: optionalText(MAX_DESCRIPTION_LEN),
+  programType: optionalText(50),
+  startWeekday: z.number({ error: 'must be a weekday number (0–6)' }).int('must be a weekday number (0–6)')
+    .min(0, 'must be a weekday number (0–6)').max(6, 'must be a weekday number (0–6)').nullable().optional(),
   workouts: z.array(clientWorkout, { error: 'must be a list' }).max(400, 'must have 400 workouts or fewer').nullable().optional(),
 });

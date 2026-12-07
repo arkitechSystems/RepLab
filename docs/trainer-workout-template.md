@@ -59,6 +59,21 @@ Where the app's options live (keep the template's lists equal to these):
   (`{ templateId } | { copyOf } | { rest: true }` per day). **Importer: no change needed** (not
   built yet; it already plans Week × Day 1–7 with rest days as `isRest` templates).
 
+- **Trainer website: Create a Program for a client (2026-12-06)** — `/trainer/clients/:clientId/
+  create-program` (Pro / Elite, own clients only; `server/routes/trainer.js`) is the first web page
+  that mimics the sheet: program name, description, program type (Start C5–C7), weeks + optional
+  "Day 1 is"; distinct workouts as exercise cards (library exercise via autocomplete or a custom
+  name, section headers + notes, superset letter → `A1`, `A2`…, coach notes, sets with Type / Goal
+  Wt / Goal Reps / Rep Range — the Workout N sheets); and a Week N × Day 1–7 schedule (workout or
+  Rest — the Schedule sheet). The browser expands the schedule into one workout copy per day and
+  posts it to `POST /trainer/api/clients/:clientId/programs` (body: `schemas/staff.js`
+  `clientProgramBody`), which writes `programs.program_type` / `program_details.startWeekday`,
+  `templates` (rest days = `isRest`, last week padded to 7) and every `template_exercises` column
+  above. Option lists for the page live in `server/workoutOptions.js` (`SET_TYPE_OPTIONS`,
+  `PROGRAM_TYPE_OPTIONS`) — **add them to the sync list**: change them together with
+  `ExerciseCard.jsx` `SET_TYPES`, `Workouts.jsx` `TYPE_DISPLAY` and the generator. The importer
+  (still not built) can post the same body.
+
 ## Decisions (2026-10-11)
 
 | # | Question | Decision |
