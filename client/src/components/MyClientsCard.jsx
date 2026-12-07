@@ -1,9 +1,10 @@
 // Profile's entry to My Clients — shown only to trainers (users.role), not
 // behind any feature flag. Shows how many clients and waiting requests.
+// Trainer Central look (components/trainerUi.jsx): dark rounded card, red
+// icon tile, mono eyebrow.
 import { useNavigate } from 'react-router-dom';
 import { useIsTrainer, useMyClientsSummary } from '../hooks/useMyClients';
-
-const RED = '#ef4444';
+import { TC, TC_ROW, eb, Ico, I, IconTile } from './trainerUi';
 
 export default function MyClientsCard() {
   const isTrainer = useIsTrainer();
@@ -19,37 +20,33 @@ export default function MyClientsCard() {
     <button
       type="button"
       onClick={() => navigate('/my-clients')}
-      className="relative overflow-hidden mb-4 fade-slide-up w-full text-left active:scale-[0.98] transition-transform"
+      className="mb-4 tc-press tc-rise"
       style={{
-        background: 'linear-gradient(160deg, #1e1e1e 0%, #141414 100%)',
-        borderRadius: '2px',
-        boxShadow: '0 12px 40px rgba(0,0,0,0.5), 0 4px 12px rgba(0,0,0,0.3), inset 0 1px 0 rgba(255,255,255,0.05)',
-        animationDelay: '40ms',
+        ...TC_ROW, width: '100%', textAlign: 'left', display: 'flex', alignItems: 'center', gap: 14,
+        padding: 16, cursor: 'pointer', color: '#fff', fontFamily: TC.inter, animationDelay: '40ms',
       }}
     >
-      <div className="h-[3px]" style={{ background: `linear-gradient(90deg, ${RED}, ${RED}40, transparent)` }} />
-      <div className="absolute -top-10 -right-10 w-[250px] h-[250px] pointer-events-none" style={{ background: `radial-gradient(circle, ${RED}15 0%, transparent 60%)`, filter: 'blur(40px)' }} />
-      <div className="relative p-6 flex items-center justify-between gap-3">
-        <div className="min-w-0">
-          <p className="text-[10px] uppercase font-light mb-1" style={{ color: 'rgba(239,68,68,0.85)', letterSpacing: '0.3em' }}>Trainer</p>
-          <h3 className="text-[22px] font-black text-white tracking-tight" style={{ fontFamily: 'system-ui', lineHeight: '0.95' }}>MY CLIENTS</h3>
-          <p className="text-white/45 text-xs mt-2">
-            {line}
-            {loaded && requestCount > 0 && (
-              <span className="text-red-400 font-semibold"> · {requestCount} new request{requestCount === 1 ? '' : 's'}</span>
-            )}
-          </p>
-        </div>
-        <div className="flex items-center gap-2 shrink-0">
+      <IconTile d={I.users} />
+      <div style={{ flex: 1, minWidth: 0 }}>
+        <div style={eb(TC.red, 8.5)}>Trainer</div>
+        <h3 style={{ margin: '5px 0 0', fontFamily: TC.inter, fontSize: 17, fontWeight: 900, letterSpacing: '-0.02em', color: '#fff' }}>MY CLIENTS</h3>
+        <p style={{ margin: '4px 0 0', fontSize: 12, color: TC.mute, lineHeight: 1.4 }}>
+          {line}
           {loaded && requestCount > 0 && (
-            <span className="min-w-[22px] h-[22px] px-1.5 rounded-full bg-wf-red text-white text-[11px] font-bold flex items-center justify-center" aria-label={`${requestCount} new requests`}>
-              {requestCount}
-            </span>
+            <span style={{ color: '#f87171', fontWeight: 600 }}> · {requestCount} new request{requestCount === 1 ? '' : 's'}</span>
           )}
-          <svg className="w-5 h-5 text-white/40" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2} aria-hidden="true">
-            <path strokeLinecap="round" strokeLinejoin="round" d="M8.25 4.5l7.5 7.5-7.5 7.5" />
-          </svg>
-        </div>
+        </p>
+      </div>
+      <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexShrink: 0 }}>
+        {loaded && requestCount > 0 && (
+          <span
+            aria-label={`${requestCount} new requests`}
+            style={{ minWidth: 22, height: 22, padding: '0 6px', borderRadius: 100, background: TC.red, color: '#fff', fontFamily: TC.mono, fontSize: 11, fontWeight: 700, display: 'flex', alignItems: 'center', justifyContent: 'center', boxShadow: '0 0 8px rgba(239,68,68,0.6)' }}
+          >
+            {requestCount}
+          </span>
+        )}
+        <span style={{ color: TC.mute, display: 'flex' }}><Ico d={I.chev} s={15} /></span>
       </div>
     </button>
   );

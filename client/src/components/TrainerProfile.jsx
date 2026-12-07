@@ -1,7 +1,7 @@
 import { useState, useRef } from 'react';
 import { flushSync } from 'react-dom';
 import StickyHeader from './StickyHeader';
-import { TC, TC_SLAB, eb, Ico, I, Grain, Edge, Avatar, Verified, Tag, SecHead } from './trainerUi';
+import { TC, TC_SLAB, TC_ROW, eb, Ico, I, Grain, Edge, Avatar, Verified, Tag, SecHead, Stat, StatDivider, BackLink, pillBtn } from './trainerUi';
 import TrainerRequestButton from './TrainerRequestButton';
 
 // Social icon SVGs
@@ -53,34 +53,15 @@ export default function TrainerProfile({
 
   // Same black "Monolith" look as the Trainer Central directory
   // (components/trainerUi.jsx).
-  const statCell = (value, label, icon) => (
-    <div style={{ flex: 1, textAlign: 'center' }}>
-      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 5, fontFamily: TC.mono, fontSize: 18, fontWeight: 700, color: '#fff' }}>
-        {icon}{value}
-      </div>
-      <div style={{ ...eb(TC.dim, 8), marginTop: 6 }}>{label}</div>
-    </div>
-  );
-  const pillBtn = (primary) => ({
-    flex: 1, height: 46, borderRadius: 100, fontFamily: TC.inter, fontSize: 11, fontWeight: 700,
-    letterSpacing: '0.14em', textTransform: 'uppercase', cursor: 'pointer',
-    background: primary ? '#fff' : 'transparent', color: primary ? '#000' : '#fff',
-    border: primary ? 'none' : `1px solid ${TC.line2}`,
-  });
-  const rowCard = {
-    position: 'relative', overflow: 'hidden', borderRadius: 18,
-    background: 'linear-gradient(180deg, #1a1a1d 0%, #111113 100%)',
-    border: `1px solid ${TC.line}`, boxShadow: 'inset 0 1px 0 rgba(255,255,255,0.06), 0 10px 24px rgba(0,0,0,0.35)',
-  };
+  const statCell = (value, label, icon) => <Stat value={value} label={label} icon={icon} />;
+  const rowCard = TC_ROW;
 
   return (
     <div style={{ background: '#000', minHeight: '100vh', color: '#fff', fontFamily: TC.inter }}>
       <StickyHeader title="TRAINER CENTRAL" titleStyle={{ fontSize: '26.4px' }} />
 
       <div style={{ padding: '0 16px 140px' }}>
-        <button onClick={onBack} style={{ ...eb(TC.mute, 9), display: 'inline-flex', alignItems: 'center', gap: 4, background: 'none', border: 'none', padding: '0 0 14px', cursor: 'pointer' }}>
-          <Ico d={I.back} s={12} />Trainer Central
-        </button>
+        <BackLink label="Trainer Central" onClick={onBack} />
 
         {/* Profile slab */}
         <div className="tc-rise" style={{ position: 'relative', overflow: 'hidden', borderRadius: 22, background: TC_SLAB, border: `1px solid ${TC.line2}`, boxShadow: '0 20px 40px rgba(0,0,0,0.6), inset 0 1px 0 rgba(255,255,255,0.14)' }}>
@@ -128,9 +109,9 @@ export default function TrainerProfile({
           {/* Stats */}
           <div style={{ position: 'relative', display: 'flex', alignItems: 'center', padding: '16px 8px', borderTop: `1px solid ${TC.line}` }}>
             {statCell(stats.years || '—', 'Years')}
-            <div style={{ width: 1, height: 30, background: TC.line }} />
+            <StatDivider />
             {statCell(stats.clients || '—', 'Clients')}
-            <div style={{ width: 1, height: 30, background: TC.line }} />
+            <StatDivider />
             {statCell(stats.rating ? Number(stats.rating).toFixed(1) : '—', `Rating${stats.reviews ? ` (${stats.reviews})` : ''}`, <Ico d={I.star} s={14} fill="#fff" />)}
           </div>
 

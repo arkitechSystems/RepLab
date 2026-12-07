@@ -1,24 +1,52 @@
 // A trainer's client: their workouts, newest first (tap one for every set),
 // and Remove client. Trainers only; the server also checks the client is
-// theirs (403 "Not your client").
+// theirs (403 "Not your client"). Laid out like a Trainer Central trainer
+// profile (components/trainerUi.jsx): profile slab with stats, then rows.
 import { useState } from 'react';
 import { Navigate, useNavigate, useParams } from 'react-router-dom';
 import { format, parseISO } from 'date-fns';
-import StickyHeader from '../components/StickyHeader';
-import NikePanel from '../components/NikePanel';
-import LoadingSpinnerOverlay from '../components/LoadingSpinnerOverlay';
-import { BackButton } from '../components/SessionSetsView';
 import { useToast } from '../context/ToastContext';
 import { useConfirm } from '../context/ConfirmContext';
 import { offlineMessage } from '../queries/edits';
 import { getWorkoutColor } from '../utils/workoutColors';
 import { useIsTrainer, useClientHistory, useMyClientActions } from '../hooks/useMyClients';
+import { failMessage } from './MyClients';
+import {
+  TC, TC_SLAB, TC_ROW, Ico, I, Grain, Edge, Avatar, SecHead, TcPage, Stat, StatDivider, StatusDot,
+  pillBtn, initialsOf, LoadingRows, EmptyBox,
+} from '../components/trainerUi';
 
-const ORANGE = '#f97316';
 const NO_SESSIONS = [];
 
 function dateText(date) {
   try { return format(parseISO(date), 'EEEE, MMM d, yyyy'); } catch { return date; }
+}
+
+function SessionRow({ s, idx, onOpen }) {
+  const color = getWorkoutColor(s.templateName);
+  return (
+    <button
+      type="button"
+      onClick={onOpen}
+      className="tc-press tc-rise"
+      style={{ ...TC_ROW, animationDelay: `${Math.min(idx * 50, 400)}ms`, width: '100%', textAlign: 'left', display: 'flex', alignItems: 'center', gap: 12, padding: 16, cursor: 'pointer', color: '#fff', fontFamily: TC.inter }}
+    >
+      <div style={{ flex: 1, minWidth: 0 }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+          <span className={`w-2 h-2 rounded-full shrink-0 ${color.dot}`} />
+          <span style={{ fontFamily: TC.inter, fontSize: 16, fontWeight: 800, letterSpacing: '-0.015em', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{s.templateName}</span>
+        </div>
+        <div style={{ display: 'inline-flex', alignItems: 'center', gap: 4, fontSize: 11.5, color: TC.mute, marginTop: 7 }}>
+          <Ico d={I.clock} s={12} />{dateText(s.date)}
+        </div>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginTop: 8, flexWrap: 'wrap' }}>
+          <StatusDot color={s.completed ? TC.green : '#f59e0b'}>{s.completed ? 'Completed' : 'In progress'}</StatusDot>
+          <span style={{ fontFamily: TC.mono, fontSize: 11, color: TC.mute }}>· {s.completedSets} of {s.totalSets} sets done</span>
+        </div>
+      </div>
+      <span style={{ color: TC.mute, display: 'flex' }}><Ico d={I.chev} s={15} /></span>
+    </button>
+  );
 }
 
 export default function ClientHistory() {
@@ -59,93 +87,65 @@ export default function ClientHistory() {
   }
 
   return (
-    <div className="pb-24">
-      <BackButton onClick={() => navigate(-1)} label="My Clients" />
-      <StickyHeader title={client ? name : 'CLIENT'} subtitle={client?.username ? `@${client.username}` : undefined} />
+    <TcPage title="MY CLIENTS" backLabel="My Clients" onBack={() => navigate(-1)}>
+      {query.isPending ? (
+        <>
+          <div style={{ height: 230, borderRadius: 22, background: TC_SLAB, border: `1px solid ${TC.line2}` }} />
+          <SecHead label="Workout history" />
+          <LoadingRows label="Loading this client's workouts" count={4} />
+        </>
+      ) : query.failed ? (
+        <EmptyBox
+          title="Couldn't load this client's workouts"
+          message={failMessage(query.error)}
+          action="Try again"
+          onAction={() => query.refetch()}
+        />
+      ) : (
+        <>
+          {/* Client slab — same as the trainer profile's. */}
+          <div className="tc-rise" style={{ position: 'relative', overflow: 'hidden', borderRadius: 22, background: TC_SLAB, border: `1px solid ${TC.line2}`, boxShadow: '0 20px 40px rgba(0,0,0,0.6), inset 0 1px 0 rgba(255,255,255,0.14)' }}>
+            <Grain r={22} /><Edge /><span className="tc-shine" />
+            <div style={{ position: 'absolute', top: -80, left: '50%', transform: 'translateX(-50%)', width: 300, height: 300, background: 'radial-gradient(closest-side, rgba(239,68,68,0.18), transparent)', pointerEvents: 'none' }} />
+            <div style={{ position: 'relative', padding: '24px 20px 18px', display: 'flex', flexDirection: 'column', alignItems: 'center', textAlign: 'center' }}>
+              <Avatar t={{ name, initials: initialsOf(name) }} size={96} ring spin />
+              <h2 style={{ fontFamily: TC.inter, fontSize: 24, fontWeight: 900, letterSpacing: '-0.025em', color: '#fff', margin: '14px 0 0' }}>{name}</h2>
+              {client?.username && <div style={{ fontSize: 13, color: TC.mute, marginTop: 5 }}>@{client.username}</div>}
+            </div>
+            <div style={{ position: 'relative', display: 'flex', alignItems: 'center', padding: '16px 8px', borderTop: `1px solid ${TC.line}` }}>
+              <Stat value={completed} label="Completed" />
+              <StatDivider />
+              <Stat value={sessions.length} label="Logged" />
+            </div>
+          </div>
 
-      <div className="px-4">
-        {query.isPending ? (
-          <div className="space-y-2 relative">
-            {[...Array(5)].map((_, i) => <div key={i} className="glass-skeleton rounded-sm h-16" />)}
-            <LoadingSpinnerOverlay />
-          </div>
-        ) : query.failed ? (
-          <div className="text-center py-8">
-            <p className="text-red-400 mb-3">{offlineMessage(query.error, query.error?.message || "Couldn't load this client's workouts")}</p>
-            <button onClick={() => query.refetch()} className="text-wf-cyan text-sm">Tap to retry</button>
-          </div>
-        ) : (
-          <>
-            <div className="grid grid-cols-2 gap-3 mb-4 fade-slide-up">
-              {[
-                { label: 'Completed', color: '#22c55e', value: completed },
-                { label: 'Logged', color: ORANGE, value: sessions.length },
-              ].map((s) => (
-                <div key={s.label} className="px-4 py-4 relative overflow-hidden" style={{ background: 'linear-gradient(160deg, #1e1e1e 0%, #141414 100%)', borderRadius: '2px', boxShadow: '0 12px 40px rgba(0,0,0,0.5), inset 0 1px 0 rgba(255,255,255,0.05)' }}>
-                  <div style={{ position: 'absolute', top: 0, left: 0, right: 0, height: '3px', background: `linear-gradient(90deg, ${s.color}, ${s.color}40 60%, transparent)` }} />
-                  <p className="text-[9px] uppercase font-bold mt-1 mb-2" style={{ color: s.color, letterSpacing: '0.25em' }}>{s.label}</p>
-                  <p className="font-black text-white tabular-nums" style={{ fontFamily: 'system-ui', fontSize: '28px', lineHeight: '1' }}>{s.value}</p>
-                </div>
+          <SecHead label="Workout history" right={sessions.length ? `${sessions.length}` : null} />
+          {sessions.length === 0 ? (
+            <EmptyBox
+              icon={I.list}
+              title="No workouts logged yet"
+              message={`Workouts ${client?.name?.split(' ')[0] || 'they'} log in RepLab show up here.`}
+            />
+          ) : (
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+              {sessions.map((s, idx) => (
+                <SessionRow key={s.id} s={s} idx={idx} onOpen={() => navigate(`/my-clients/${clientId}/sessions/${s.id}`)} />
               ))}
             </div>
+          )}
 
-            <NikePanel accent={ORANGE} eyebrow="Sessions" title="WORKOUT HISTORY">
-              {sessions.length === 0 ? (
-                <div className="pt-3 border-t border-white/10 text-center py-10">
-                  <p className="text-white/60 text-sm">No workouts logged yet</p>
-                  <p className="text-white/40 text-xs mt-1">Workouts {client?.name?.split(' ')[0] || 'they'} log in RepLab show up here.</p>
-                </div>
-              ) : (
-                <div className="pt-3 border-t border-white/10 space-y-2">
-                  {sessions.map((s, idx) => {
-                    const color = getWorkoutColor(s.templateName);
-                    return (
-                      <button
-                        key={s.id}
-                        type="button"
-                        onClick={() => navigate(`/my-clients/${clientId}/sessions/${s.id}`)}
-                        style={{ animationDelay: `${Math.min(idx * 40, 400)}ms`, borderRadius: '2px', background: 'rgba(255,255,255,0.04)' }}
-                        className={`w-full text-left p-3 active:scale-[0.98] transition-transform fade-slide-up border-l-[3px] ${color.border}`}
-                      >
-                        <div className="flex items-center justify-between gap-3">
-                          <div className="min-w-0">
-                            <div className="flex items-center gap-2">
-                              <div className={`w-2 h-2 rounded-full shrink-0 ${color.dot}`} />
-                              <h4 className="text-sm font-semibold text-white truncate">{s.templateName}</h4>
-                            </div>
-                            <p className="text-white/40 text-xs mt-0.5 ml-4">
-                              {dateText(s.date)}
-                            </p>
-                            <p className="text-xs mt-0.5 ml-4">
-                              <span className={s.completed ? 'text-green-400' : 'text-amber-400'}>{s.completed ? 'Completed' : 'In progress'}</span>
-                              <span className="text-white/35"> · {s.completedSets} of {s.totalSets} sets done</span>
-                            </p>
-                          </div>
-                          <svg className="w-4 h-4 text-white/40 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2} aria-hidden="true">
-                            <path strokeLinecap="round" strokeLinejoin="round" d="M8.25 4.5l7.5 7.5-7.5 7.5" />
-                          </svg>
-                        </div>
-                      </button>
-                    );
-                  })}
-                </div>
-              )}
-            </NikePanel>
-
-            {client && (
-              <button
-                type="button"
-                onClick={onRemove}
-                disabled={removing}
-                className="w-full active:scale-[0.97] transition-all text-red-400 text-[11px] font-bold uppercase py-3.5 mb-4 disabled:opacity-50"
-                style={{ letterSpacing: '0.15em', borderRadius: '2px', background: 'rgba(239,68,68,0.08)', border: '1px solid rgba(239,68,68,0.25)' }}
-              >
-                {removing ? 'Removing…' : 'Remove client'}
-              </button>
-            )}
-          </>
-        )}
-      </div>
-    </div>
+          {client && (
+            <button
+              type="button"
+              onClick={onRemove}
+              disabled={removing}
+              style={{ ...pillBtn(false, true), width: '100%', marginTop: 22, opacity: removing ? 0.6 : 1 }}
+            >
+              {removing ? 'Removing…' : 'Remove client'}
+            </button>
+          )}
+        </>
+      )}
+    </TcPage>
   );
 }

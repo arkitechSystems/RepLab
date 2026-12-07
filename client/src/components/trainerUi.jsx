@@ -1,6 +1,8 @@
-// Shared look for the Trainer Central pages (directory + trainer profile):
-// black "Monolith" tokens, monogram avatar, verified badge, tags, rating and
-// section headings. Change here to restyle both pages together.
+// Shared look for the Trainer Central pages (directory + trainer profile)
+// and the trainer's My Clients screens: black "Monolith" tokens, monogram
+// avatar, verified badge, tags, rating, section headings, cards, pills and
+// empty/loading states. Change here to restyle them all together.
+import StickyHeader from './StickyHeader';
 
 export const TC = {
   red: '#ef4444', green: '#22c55e',
@@ -34,6 +36,7 @@ export const I = {
   flame: <path d="M12 21a6 6 0 006-6c0-3.5-2.5-5.5-3.5-8.5-.5 2-1.5 3-3 3.5.5-2.5 0-5-2.5-7 0 3.5-3 5.5-3 10a6 6 0 006 8z" />,
   list: <path d="M8 6h12M8 12h12M8 18h12M4 6h.01M4 12h.01M4 18h.01" />,
   eye: <><path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12z" /><circle cx="12" cy="12" r="2.8" /></>,
+  users: <><circle cx="9" cy="8" r="3.5" /><path d="M2.5 20c0-3.6 2.9-6 6.5-6s6.5 2.4 6.5 6M16 4.8a3.5 3.5 0 010 6.4M18.5 14.4c1.9.8 3 2.8 3 5.6" /></>,
   shield: <><path d="M12 3l7.5 3v5.5c0 4.5-3.2 8.2-7.5 9.5-4.3-1.3-7.5-5-7.5-9.5V6z" /><path d="M8.8 12l2.2 2.2 4.2-4.4" /></>,
 };
 
@@ -93,3 +96,109 @@ export const SecHead = ({ label, right }) => (
     {right && <span style={eb(TC.dim, 8.5)}>{right}</span>}
   </div>
 );
+
+// ---- Shared page pieces (Trainer Central, trainer profile, My Clients) ----
+
+// List/content card: dark gradient, hairline border, soft drop shadow.
+export const TC_ROW = {
+  position: 'relative', overflow: 'hidden', borderRadius: 18,
+  background: 'linear-gradient(180deg, #1a1a1d 0%, #111113 100%)',
+  border: `1px solid ${TC.line}`, boxShadow: 'inset 0 1px 0 rgba(255,255,255,0.06), 0 10px 24px rgba(0,0,0,0.35)',
+};
+
+// Big pill button (46px): white primary, outlined secondary, or red-outlined danger.
+export const pillBtn = (primary, danger) => ({
+  flex: 1, height: 46, borderRadius: 100, fontFamily: TC.inter, fontSize: 11, fontWeight: 700,
+  letterSpacing: '0.14em', textTransform: 'uppercase', cursor: 'pointer',
+  background: primary ? '#fff' : danger ? 'rgba(239,68,68,0.08)' : 'transparent',
+  color: primary ? '#000' : danger ? '#f87171' : '#fff',
+  border: primary ? 'none' : `1px solid ${danger ? 'rgba(239,68,68,0.4)' : TC.line2}`,
+});
+
+// Small pill (32px) — the same size as the list card's Add button
+// (TrainerRequestButton compact). primary = white, otherwise outlined.
+export const smallPill = (primary) => ({
+  height: 32, padding: '0 12px', borderRadius: 100, flexShrink: 0,
+  display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: 5,
+  background: primary ? '#fff' : 'rgba(255,255,255,0.05)', color: primary ? '#000' : 'rgba(255,255,255,0.8)',
+  border: `1px solid ${primary ? '#fff' : TC.line2}`,
+  fontFamily: TC.inter, fontSize: 11.5, fontWeight: 700, whiteSpace: 'nowrap', cursor: 'pointer',
+});
+
+// Mono uppercase "‹ Back" link under the page header.
+export const BackLink = ({ label, onClick }) => (
+  <button type="button" onClick={onClick} style={{ ...eb(TC.mute, 9), display: 'inline-flex', alignItems: 'center', gap: 4, background: 'none', border: 'none', padding: '0 0 14px', cursor: 'pointer' }}>
+    <Ico d={I.back} s={12} />{label}
+  </button>
+);
+
+// Black page with the big sticky title and an optional back link.
+export function TcPage({ title, subtitle, backLabel, onBack, children }) {
+  return (
+    <div style={{ background: '#000', minHeight: '100vh', color: '#fff', fontFamily: TC.inter }}>
+      <StickyHeader title={title} subtitle={subtitle} titleStyle={{ fontSize: '26.4px' }} />
+      <div style={{ padding: '0 16px 140px' }}>
+        {onBack && <BackLink label={backLabel} onClick={onBack} />}
+        {children}
+      </div>
+    </div>
+  );
+}
+
+// Initials for the monogram Avatar when a person has no `initials` field.
+export function initialsOf(name) {
+  const parts = String(name || '').trim().split(/\s+/).filter(Boolean);
+  if (!parts.length) return '?';
+  return ((parts[0][0] || '') + (parts.length > 1 ? parts[parts.length - 1][0] : '')).toUpperCase();
+}
+
+// Number + mono label, for the stats strip at the bottom of a profile slab.
+export const Stat = ({ value, label, icon }) => (
+  <div style={{ flex: 1, textAlign: 'center' }}>
+    <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 5, fontFamily: TC.mono, fontSize: 18, fontWeight: 700, color: '#fff' }}>
+      {icon}{value}
+    </div>
+    <div style={{ ...eb(TC.dim, 8), marginTop: 6 }}>{label}</div>
+  </div>
+);
+export const StatDivider = () => <div style={{ width: 1, height: 30, background: TC.line }} />;
+
+// Dot + mono label ("Taking clients", "Completed", "Done").
+export const StatusDot = ({ color = TC.green, textColor = 'rgba(255,255,255,0.65)', s = 7.5, children }) => (
+  <span style={{ ...eb(textColor, s), display: 'inline-flex', alignItems: 'center', gap: 5, whiteSpace: 'nowrap' }}>
+    <span style={{ width: 5, height: 5, borderRadius: '50%', background: color, flexShrink: 0 }} />
+    {children}
+  </span>
+);
+
+// 44px red icon tile (Apply card, community counter, My Clients card).
+export const IconTile = ({ d }) => (
+  <span style={{ width: 44, height: 44, borderRadius: 13, flexShrink: 0, background: 'rgba(239,68,68,0.12)', border: '1px solid rgba(239,68,68,0.4)', display: 'flex', alignItems: 'center', justifyContent: 'center', color: TC.red }}>
+    <Ico d={d} s={19} />
+  </span>
+);
+
+// Placeholder rows while a list loads.
+export function LoadingRows({ label = 'Loading', count = 3, height = 82 }) {
+  return (
+    <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }} aria-busy="true" aria-label={label}>
+      {Array.from({ length: count }).map((_, i) => (
+        <div key={i} style={{ height, borderRadius: 18, background: 'linear-gradient(180deg, #1a1a1d 0%, #111113 100%)', border: `1px solid ${TC.line}`, opacity: Math.max(0.2, 1 - i * 0.25) }} />
+      ))}
+    </div>
+  );
+}
+
+// Dashed empty / error box with an optional action button.
+export function EmptyBox({ icon, title, message, action, onAction }) {
+  return (
+    <div style={{ textAlign: 'center', padding: '34px 20px', borderRadius: 18, border: '1.5px dashed rgba(255,255,255,0.12)' }}>
+      {icon && <div style={{ display: 'flex', justifyContent: 'center', marginBottom: 12 }}><Ico d={icon} s={26} c={TC.dim} /></div>}
+      {title && <div style={{ fontFamily: TC.inter, fontSize: 16, fontWeight: 800, color: '#fff' }}>{title}</div>}
+      {message && <div style={{ fontSize: 12.5, color: TC.mute, marginTop: 6, lineHeight: 1.45 }}>{message}</div>}
+      {action && (
+        <button type="button" onClick={onAction} style={{ marginTop: 16, height: 42, padding: '0 18px', borderRadius: 100, background: 'transparent', color: '#fff', border: `1px solid ${TC.line2}`, fontSize: 12, fontWeight: 600 }}>{action}</button>
+      )}
+    </div>
+  );
+}

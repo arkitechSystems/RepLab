@@ -11,7 +11,7 @@ import { useState } from 'react';
 import StickyHeader from '../components/StickyHeader';
 import { useTrainers } from '../hooks/useTrainers';
 import TrainerRequestButton from '../components/TrainerRequestButton';
-import { TC, TC_SLAB, eb, FILTERS, Ico, I, Grain, Edge, Avatar, Verified, Tag, Rating, SecHead } from '../components/trainerUi';
+import { TC, TC_SLAB, eb, FILTERS, Ico, I, Grain, Edge, Avatar, Verified, Tag, Rating, SecHead, BackLink, LoadingRows, EmptyBox } from '../components/trainerUi';
 
 // Featured section (hand-picked trainers row, or the "coming soon" card) is
 // switched off for now (2026-12-05, Will). Set to true to bring it back; the
@@ -155,29 +155,15 @@ function TrainerRow({ t, idx, q, onOpen }) {
   );
 }
 
-// Placeholder rows while the list loads.
-function LoadingRows() {
-  return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }} aria-busy="true" aria-label="Loading trainers">
-      {[0, 1, 2].map((i) => (
-        <div key={i} style={{ height: 82, borderRadius: 18, background: 'linear-gradient(180deg, #1a1a1d 0%, #111113 100%)', border: `1px solid ${TC.line}`, opacity: 1 - i * 0.25 }} />
-      ))}
-    </div>
-  );
-}
-
 // Couldn't load and nothing saved on the device to show.
 function LoadError({ offline, onRetry }) {
   return (
-    <div style={{ textAlign: 'center', padding: '34px 20px', borderRadius: 18, border: '1.5px dashed rgba(255,255,255,0.12)' }}>
-      <div style={{ fontFamily: TC.inter, fontSize: 16, fontWeight: 800 }}>
-        {offline ? "You're offline" : "Couldn't load trainers"}
-      </div>
-      <div style={{ fontSize: 12.5, color: TC.mute, marginTop: 6 }}>
-        {offline ? 'Trainer Central needs a connection the first time.' : 'Check your connection and try again.'}
-      </div>
-      <button onClick={onRetry} style={{ marginTop: 16, height: 42, padding: '0 18px', borderRadius: 100, background: 'transparent', color: '#fff', border: `1px solid ${TC.line2}`, fontSize: 12, fontWeight: 600 }}>Try again</button>
-    </div>
+    <EmptyBox
+      title={offline ? "You're offline" : "Couldn't load trainers"}
+      message={offline ? 'Trainer Central needs a connection the first time.' : 'Check your connection and try again.'}
+      action="Try again"
+      onAction={onRetry}
+    />
   );
 }
 
@@ -219,11 +205,7 @@ export default function TrainerCentral({ onOpen, onBack, showApply = true, onApp
     <div style={{ background: '#000', minHeight: '100vh', color: '#fff', fontFamily: TC.inter }}>
       <StickyHeader title="TRAINER CENTRAL" titleStyle={{ fontSize: '26.4px' }} />
       <div style={{ padding: '0 16px 140px' }}>
-        {onBack && (
-          <button onClick={onBack} style={{ ...eb(TC.mute, 9), display: 'inline-flex', alignItems: 'center', gap: 4, background: 'none', border: 'none', padding: '0 0 14px', cursor: 'pointer' }}>
-            <Ico d={I.back} s={12} />All Workouts
-          </button>
-        )}
+        {onBack && <BackLink label="All Workouts" onClick={onBack} />}
         <SearchBar q={q} setQ={setQ} />
         <Chips f={f} setF={setF} />
 
@@ -243,7 +225,7 @@ export default function TrainerCentral({ onOpen, onBack, showApply = true, onApp
           right={searching || loading || error ? null : `${approved.length} approved`}
         />
 
-        {loading ? <LoadingRows /> : error ? (
+        {loading ? <LoadingRows label="Loading trainers" /> : error ? (
           <LoadError offline={!!error?.isConnectionError} onRetry={() => refetch()} />
         ) : list.length ? (
           <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
