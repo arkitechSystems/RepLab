@@ -33,6 +33,10 @@ export const keys = {
   sharingAccepted: () => pathKey('/sharing/accepted'),
   trainers: () => pathKey('/trainers'),
   trainerRequests: () => pathKey('/trainers/requests'),
+  // A trainer's own clients (My Clients screens, hooks/useMyClients).
+  myClients: () => pathKey('/trainers/clients'),
+  myClient: (clientId) => pathKey(`/trainers/clients/${clientId}`),
+  myClientSession: (clientId, sessionId) => pathKey(`/trainers/clients/${clientId}/sessions/${sessionId}`),
 };
 
 // Applied to every fresh load (queries/edits: edits still waiting to sync are

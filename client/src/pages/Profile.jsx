@@ -6,6 +6,7 @@ import { useConfirm } from '../context/ConfirmContext';
 import { api, setApiToken, setAuthTokens, getApiToken } from '../api';
 import { getPendingSaveCount } from '../queries/queryClient';
 import { loadPathOrSaved } from '../queries/data';
+import MyClientsCard from '../components/MyClientsCard';
 import { offlineMessage } from '../queries/edits';
 import { useToast } from '../context/ToastContext';
 import StickyHeader from '../components/StickyHeader';
@@ -717,6 +718,9 @@ export default function Profile() {
             </div>
           </div>
         </div>
+
+        {/* Trainers only (users.role): My Clients — their clients and every workout they log. */}
+        <MyClientsCard />
 
         {/* Personal Records ticker — moved here from Workouts page (was above the Tutorial card). */}
         {(() => {

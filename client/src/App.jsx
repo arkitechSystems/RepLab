@@ -65,6 +65,9 @@ const EditWorkout = lazyWithRetry(() => import('./pages/EditWorkout'));
 const CreateProgram = lazyWithRetry(() => import('./pages/CreateProgram'));
 const History = lazyWithRetry(() => import('./pages/History'));
 const SessionDetail = lazyWithRetry(() => import('./pages/SessionDetail'));
+const MyClients = lazyWithRetry(() => import('./pages/MyClients'));
+const ClientHistory = lazyWithRetry(() => import('./pages/ClientHistory'));
+const ClientSessionDetail = lazyWithRetry(() => import('./pages/ClientSessionDetail'));
 const SessionSummary = lazyWithRetry(() => import('./pages/SessionSummary'));
 const Profile = lazyWithRetry(() => import('./pages/Profile'));
 const Utilities = lazyWithRetry(() => import('./pages/Utilities'));
@@ -332,6 +335,10 @@ export default function App() {
         <Route path="/clientworkouts/edit/:id" element={<EditWorkout />} />
         <Route path="/history" element={<History />} />
         <Route path="/history/:id" element={<SessionDetail />} />
+        {/* Trainers' My Clients (Profile > My Clients; trainers only, not feature-flagged). */}
+        <Route path="/my-clients" element={<MyClients />} />
+        <Route path="/my-clients/:clientId" element={<ClientHistory />} />
+        <Route path="/my-clients/:clientId/sessions/:sessionId" element={<ClientSessionDetail />} />
         <Route path="/summary/:id" element={<SessionSummary />} />
         <Route path="/utilities" element={<Utilities />} />
         <Route path="/pre-gym" element={<FeaturedGate><PreGymProgram /></FeaturedGate>} />
