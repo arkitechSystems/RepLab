@@ -4,6 +4,8 @@ import { api } from '../api';
 import StickyHeader from '../components/StickyHeader';
 import HelpButton from '../components/HelpButton';
 import { beepCountdown, beepPhaseChange, beepComplete, initAudio } from '../utils/sounds';
+import { NIKE_PANEL, NikeIntroPanel, TimerBackButton } from '../components/timerUi';
+import Stopwatch from '../components/Stopwatch';
 import { useToast } from '../context/ToastContext';
 import { MUSCLE_GROUPS, classifyExercise } from '../utils/muscleGroup';
 import { searchExercises, searchExerciseList, CLOSEST_MATCHES_LABEL } from '../utils/exerciseSearch';
@@ -405,23 +407,13 @@ function HIITTimer({ onClose }) {
   const overallPct = Math.round((completedSets / totalSets) * 100);
 
   if (setup) {
-    const NIKE_PANEL = {
-      background: 'linear-gradient(160deg, #1e1e1e 0%, #141414 100%)',
-      borderRadius: '2px',
-      boxShadow: '0 12px 40px rgba(0,0,0,0.5), 0 4px 12px rgba(0,0,0,0.3), inset 0 1px 0 rgba(255,255,255,0.05)',
-    };
     const stepperBtn = "w-11 h-11 flex items-center justify-center text-white text-lg font-bold active:scale-90 transition-transform";
     const stepperBtnStyle = { background: 'rgba(255,255,255,0.06)', border: '1px solid rgba(255,255,255,0.08)', borderRadius: '2px' };
     return (
       <div className="fixed inset-x-0 top-[40px] bottom-0 z-50 bg-black flex flex-col safe-bottom">
         {/* Header */}
         <div className="px-4 pt-3 pb-2 flex items-center justify-between">
-          <button onClick={onClose} className="inline-flex items-center gap-1 text-sm text-wf-gray-400 active:text-white transition-colors">
-            <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
-              <path strokeLinecap="round" strokeLinejoin="round" d="M15.75 19.5L8.25 12l7.5-7.5" />
-            </svg>
-            Back
-          </button>
+          <TimerBackButton onClick={onClose} />
           <button
             onClick={() => setSoundEnabled(!soundEnabled)}
             className={`w-10 h-10 rounded-[2px] flex items-center justify-center transition-all active:scale-90 ${soundEnabled ? 'bg-white/10 text-white' : 'bg-white/5 text-wf-gray-600'}`}
@@ -440,23 +432,11 @@ function HIITTimer({ onClose }) {
         </div>
 
         <div className="flex-1 overflow-y-auto px-4 pt-1 pb-6">
-          {/* Nike intro panel — red accent matching the rest of the app's
-              CTAs. */}
-          <div className="relative overflow-hidden mb-4 fade-slide-up" style={NIKE_PANEL}>
-            <div className="h-[3px]" style={{ background: 'linear-gradient(90deg, #ef4444, rgba(239,68,68,0.25), transparent)' }} />
-            <div className="absolute -top-10 -right-10 w-[280px] h-[280px] pointer-events-none" style={{ background: 'radial-gradient(circle, rgba(239,68,68,0.10) 0%, transparent 60%)', filter: 'blur(40px)' }} />
-            <div className="relative p-6">
-              <p className="text-[10px] uppercase font-light mb-1" style={{ color: 'rgba(239,68,68,0.85)', letterSpacing: '0.4em' }}>
-                Interval Timer
-              </p>
-              <h1 className="text-[28px] font-black text-white tracking-tight" style={{ fontFamily: 'system-ui', lineHeight: '0.95', letterSpacing: '-0.02em' }}>
-                HIIT TIMER
-              </h1>
-              <p className="text-[12px] text-white/40 font-light mt-2 leading-relaxed">
-                Set your sets, work seconds, and rest seconds. Tap start when you're ready.
-              </p>
-            </div>
-          </div>
+          <NikeIntroPanel
+            eyebrow="Interval Timer"
+            title="HIIT TIMER"
+            description="Set your sets, work seconds, and rest seconds. Tap start when you're ready."
+          />
 
           {/* Settings panel */}
           <div className="p-5 mb-4 fade-slide-up" style={{ ...NIKE_PANEL, animationDelay: '60ms' }}>
@@ -1164,6 +1144,7 @@ export default function Utilities() {
   const navigate = useNavigate();
   const showToast = useToast();
   const [showHIIT, setShowHIIT] = useState(false);
+  const [showStopwatch, setShowStopwatch] = useState(false);
   const [showPRs, setShowPRs] = useState(false);
   const [show1RM, setShow1RM] = useState(false);
 
@@ -1195,11 +1176,18 @@ export default function Utilities() {
 
         {/* TIMERS */}
         <UtilSection label="Timers" />
-        <UtilityRow
-          color="#22c55e" onClick={() => setShowHIIT(true)}
-          title="HIIT Timer" subtitle="Interval timer for conditioning"
-          icon={<svg className="w-6 h-6" fill="none" viewBox="0 0 24 24" stroke="#4ade80" strokeWidth={1.7}><path strokeLinecap="round" strokeLinejoin="round" d="M12 6v6h4.5m4.5 0a9 9 0 11-18 0 9 9 0 0118 0z" /></svg>}
-        />
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+          <UtilityRow
+            color="#22c55e" onClick={() => setShowHIIT(true)}
+            title="HIIT Timer" subtitle="Interval timer for conditioning"
+            icon={<svg className="w-6 h-6" fill="none" viewBox="0 0 24 24" stroke="#4ade80" strokeWidth={1.7}><path strokeLinecap="round" strokeLinejoin="round" d="M12 6v6h4.5m4.5 0a9 9 0 11-18 0 9 9 0 0118 0z" /></svg>}
+          />
+          <UtilityRow
+            color="#f97316" onClick={() => setShowStopwatch(true)}
+            title="Stopwatch" subtitle="Laps & split times"
+            icon={<svg className="w-6 h-6" fill="none" viewBox="0 0 24 24" stroke="#fb923c" strokeWidth={1.7}><path strokeLinecap="round" strokeLinejoin="round" d="M10 2.25h4M12 2.25V6m6.364 1.886l1.06-1.06M12 10.5v3.75M19.5 14.25a7.5 7.5 0 11-15 0 7.5 7.5 0 0115 0z" /></svg>}
+          />
+        </div>
 
         {/* CALCULATORS */}
         <UtilSection label="Calculators" />
@@ -1280,6 +1268,7 @@ export default function Utilities() {
         </div>
       )}
       {showHIIT && <HIITTimer onClose={() => setShowHIIT(false)} />}
+      {showStopwatch && <Stopwatch onClose={() => setShowStopwatch(false)} />}
       {show1RM && <OneRepMaxEstimator onClose={() => setShow1RM(false)} />}
     </div>
   );

@@ -581,6 +581,19 @@ export const HELP_FAQ = [
     action: { label: 'Show me', to: '/utilities' },
   },
   {
+    id: 'stopwatch',
+    category: 'Tools',
+    question: 'Is there a stopwatch?',
+    alternates: ['stopwatch with laps', 'lap timer', 'time my run', 'split times'],
+    keywords: ['stopwatch', 'lap', 'laps', 'split', 'splits'],
+    answer:
+      'Yes. Open Utilities → Stopwatch.\n' +
+      'Tap Start to run it and Stop to pause; tap Start again to keep going.\n' +
+      'Tap Lap while it runs to record a split. Your fastest lap shows in green and your slowest in red.\n' +
+      'Tap Reset while it is stopped to clear it.',
+    action: { label: 'Show me', to: '/utilities' },
+  },
+  {
     id: 'units',
     category: 'Tools',
     question: 'Can I use kilograms instead of pounds?',
