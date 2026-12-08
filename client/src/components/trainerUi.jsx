@@ -133,9 +133,12 @@ export const BackLink = ({ label, onClick }) => (
 );
 
 // Black page with the big sticky title and an optional back link.
-export function TcPage({ title, subtitle, backLabel, onBack, children }) {
+// overlay: inside a full-screen scrolling overlay (e.g. the Stopwatch) it
+// fills the overlay instead of the viewport (the bottom nav still floats on
+// top, so keep enough bottom room to scroll the last rows clear of it).
+export function TcPage({ title, subtitle, backLabel, onBack, overlay, children }) {
   return (
-    <div style={{ background: '#000', minHeight: '100vh', color: '#fff', fontFamily: TC.inter }}>
+    <div style={{ background: '#000', minHeight: overlay ? '100%' : '100vh', color: '#fff', fontFamily: TC.inter }}>
       <StickyHeader title={title} subtitle={subtitle} titleStyle={{ fontSize: '26.4px' }} />
       <div style={{ padding: '0 16px 140px' }}>
         {onBack && <BackLink label={backLabel} onClick={onBack} />}
