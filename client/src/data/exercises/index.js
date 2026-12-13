@@ -28,6 +28,7 @@ import dumbbellLateralRaise from './dumbbellLateralRaise.js';
 import bulgarianSplitSquat from './bulgarianSplitSquat.js';
 import cableTricepPushdown from './cableTricepPushdown.js';
 import oneArmLatPullIn from './oneArmLatPullIn.js';
+import hackSquat from './hackSquat.js';
 
 // slug → exercise data
 const EXERCISES = {
@@ -43,6 +44,7 @@ const EXERCISES = {
   'bulgarian-split-squat': bulgarianSplitSquat,
   'cable-tricep-pushdown': cableTricepPushdown,
   '1-arm-lat-pull-in': oneArmLatPullIn,
+  'hack-squat': hackSquat,
 };
 
 /** URL-safe slug from any string (used for the fallback path) */
