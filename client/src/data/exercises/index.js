@@ -3,7 +3,8 @@
  *
  * HOW TO ADD A NEW EXERCISE:
  * 1. Create a new file in this folder (e.g. flatBenchPress.js)
- * 2. Copy the structure from inclineBenchPress.js
+ * 2. Copy the structure from inclineBenchPress.js (Will, 2026-12-13: skip
+ *    commonMistakes on new exercises — the section is hidden anyway)
  * 3. Import and add it to EXERCISES below
  * 4. The dynamic route /exercises/:slug already handles it.
  *
@@ -29,6 +30,11 @@ import bulgarianSplitSquat from './bulgarianSplitSquat.js';
 import cableTricepPushdown from './cableTricepPushdown.js';
 import oneArmLatPullIn from './oneArmLatPullIn.js';
 import hackSquat from './hackSquat.js';
+import barbellShrug from './barbellShrug.js';
+import ezBarCurl from './ezBarCurl.js';
+import seatedCableRow from './seatedCableRow.js';
+import seatedUnderhandCableRow from './seatedUnderhandCableRow.js';
+import wideGripPullUps from './wideGripPullUps.js';
 
 // slug → exercise data
 const EXERCISES = {
@@ -45,6 +51,11 @@ const EXERCISES = {
   'cable-tricep-pushdown': cableTricepPushdown,
   '1-arm-lat-pull-in': oneArmLatPullIn,
   'hack-squat': hackSquat,
+  'barbell-shrug': barbellShrug,
+  'ez-bar-curl': ezBarCurl,
+  'seated-cable-row': seatedCableRow,
+  'seated-underhand-cable-row': seatedUnderhandCableRow,
+  'wide-grip-pull-ups': wideGripPullUps,
 };
 
 /** URL-safe slug from any string (used for the fallback path) */
