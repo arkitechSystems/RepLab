@@ -34,6 +34,17 @@ Create/Edit Workout), the Trainer Central upload importer, and the future Traine
 the app. When you change workout/exercise/program fields or options in any of them, update all of
 them — see `docs/trainer-workout-template.md`.
 
+## Rule: bookmark every CDN video for Will
+
+Will tracks which exercises still need his own recording through the bookmarks (Saved exercises)
+on his account: username `Wmartin` (id 37, exact case — id 58 `wmartin` is a different account).
+Whenever you link a RepLab CDN video (`replab-media.onrender.com`) to an exercise, also bookmark that
+exercise for him by running, from `server/`:
+`node --env-file=.env --env-file=.env.production-db scripts/bookmark-cdn-videos.js` (add `--dry-run`
+to preview). It is idempotent and never removes a bookmark. It writes to production, which is
+covered by Will's OK for the video link itself. The admin Exercise Library's
+"Needs CDN Video" filter shows what is left to record.
+
 ## Keep in sync: help FAQ
 
 The in-app Help chat (`client/src/components/HelpChat.jsx`, opened from the "?" header icons,

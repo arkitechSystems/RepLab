@@ -5109,6 +5109,23 @@ const REVIEW_OPTIONS = [
 ];
 const REVIEW_COLORS = { checked: '#22c55e', good_enough: '#a3e635', needs_ai: '#60a5fa', needs_video: '#f59e0b', remove_video: '#ef4444' };
 
+// A CDN video (Will's own recordings on replab-media) is stored in
+// exercises.video_id as a full URL; a YouTube video is a bare video ID.
+function videoKind(videoId) {
+  if (!videoId) return 'none';
+  return /^https?:\/\//i.test(videoId) ? 'cdn' : 'youtube';
+}
+function videoStatusHtml(videoId, id) {
+  const kind = videoKind(videoId);
+  if (kind === 'none') return '<span style="color:#ef4444;font-weight:600;">No video</span>';
+  if (kind === 'cdn') {
+    const file = String(videoId).split('/').pop();
+    return '<div><span style="color:#38bdf8;font-weight:700;">&#9679; CDN video</span><br><a href="' + escAttr(videoId) + '" target="_blank" rel="noopener" id="url-' + id + '" style="color:rgba(255,255,255,0.3);font-size:10px;font-family:monospace;text-decoration:none;word-break:break-all;" title="' + escAttr(videoId) + '">' + escAttr(file) + '</a></div>';
+  }
+  return '<div><span style="color:#22c55e;font-weight:600;">&#10003; YouTube</span><br><a href="https://www.youtube.com/watch?v=' + escAttr(videoId) + '" target="_blank" id="url-' + id + '" style="color:rgba(255,255,255,0.3);font-size:10px;font-family:monospace;text-decoration:none;word-break:break-all;" title="Click to open">youtube.com/watch?v=' + escAttr(videoId) + '</a></div>';
+}
+const escAttr = (v) => String(v).replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;');
+
 // GET /admin/exercise-library — View all exercises and video mappings.
 // Query string:
 //   ?filter=master  -> only created_by IS NULL
@@ -5151,15 +5168,18 @@ router.get('/exercise-library', adminAuth, async (req, res) => {
     const totalExercises = exercises.length;
     const mappedCount = exercises.filter(e => e.video_id).length;
     const unmappedCount = totalExercises - mappedCount;
+    const cdnCount = exercises.filter(e => videoKind(e.video_id) === 'cdn').length;
+    const youtubeOnlyCount = mappedCount - cdnCount;
 
     const exerciseRows = exercises.map(e => {
       const videoId = e.video_id;
+      const kind = videoKind(videoId);
       const ownerLabel = e.ownerEmail
         ? `${e.ownerFirst ? e.ownerFirst + ' · ' : ''}${e.ownerEmail}`
         : '';
       const kindFilter = e.isCustom ? 'custom' : 'master';
       return `
-        <div class="ex-row" data-exercise-row data-id="${e.id}" data-name="${e.name.toLowerCase()}" data-muscle="${(e.muscle || '').toLowerCase()}" data-has-video="${videoId ? 'yes' : 'no'}" data-video-id="${(videoId || '').toLowerCase()}" data-kind="${kindFilter}" data-is-custom="${e.isCustom ? '1' : '0'}" data-review="${e.videoReview}">
+        <div class="ex-row" data-exercise-row data-id="${e.id}" data-name="${e.name.toLowerCase()}" data-muscle="${(e.muscle || '').toLowerCase()}" data-has-video="${videoId ? 'yes' : 'no'}" data-video-kind="${kind}" data-video-id="${(videoId || '').toLowerCase()}" data-kind="${kindFilter}" data-is-custom="${e.isCustom ? '1' : '0'}" data-review="${e.videoReview}">
           <input
             type="checkbox"
             class="ex-merge-check"
@@ -5186,10 +5206,7 @@ router.get('/exercise-library', adminAuth, async (req, res) => {
             <div style="font-size:11px;color:rgba(255,255,255,0.4);margin-top:2px;padding-left:6px;">${e.muscle || 'Unknown'}${ownerLabel ? ` · <span style="color:rgba(168,85,247,0.7);">owner: ${ownerLabel}</span>` : ''}</div>
           </div>
           <div class="video-status" style="flex-shrink:0;margin-right:12px;">
-            ${videoId
-              ? `<div><span style="color:#22c55e;font-weight:600;">&#10003; Mapped</span><br><a href="https://www.youtube.com/watch?v=${videoId}" target="_blank" id="url-${e.id}" style="color:rgba(255,255,255,0.3);font-size:10px;font-family:monospace;text-decoration:none;word-break:break-all;" title="Click to open">youtube.com/watch?v=${videoId}</a></div>`
-              : `<span style="color:#ef4444;font-weight:600;">No video</span>`
-            }
+            ${videoStatusHtml(videoId, e.id)}
           </div>
           <div class="linked-by-cell" style="flex-shrink:0;margin-right:12px;min-width:130px;">
             <div style="font-size:9px;text-transform:uppercase;letter-spacing:1px;color:rgba(255,255,255,0.35);font-weight:600;margin-bottom:2px;">Linked By</div>
@@ -5219,8 +5236,8 @@ router.get('/exercise-library', adminAuth, async (req, res) => {
             <input
               type="text"
               id="video-${e.id}"
-              value="${videoId}"
-              placeholder="YouTube video ID"
+              value="${escAttr(videoId)}"
+              placeholder="YouTube ID or CDN URL"
               style="width:180px;padding:6px 10px;border-radius:8px;border:1px solid rgba(255,255,255,0.1);background:rgba(255,255,255,0.04);color:#fff;font-size:12px;font-family:monospace;"
               aria-label="YouTube video ID"
             />
@@ -5230,7 +5247,9 @@ router.get('/exercise-library', adminAuth, async (req, res) => {
             >
               Save
             </button>
-            ${videoId
+            ${kind === 'cdn'
+              ? `<a href="${escAttr(videoId)}" target="_blank" rel="noopener" style="color:#22c55e;font-size:11px;font-weight:600;text-decoration:none;white-space:nowrap;" title="${escAttr(videoId)}">&#9654; Watch</a>`
+              : videoId
               ? `<a href="https://www.youtube.com/watch?v=${videoId}" target="_blank" class="video-link" data-video-id="${videoId}" style="color:#22c55e;font-size:11px;font-weight:600;text-decoration:none;cursor:pointer;white-space:nowrap;" title="https://www.youtube.com/watch?v=${videoId}">&#9654; Watch</a>`
               : ''
             }
@@ -5272,6 +5291,11 @@ router.get('/exercise-library', adminAuth, async (req, res) => {
           <div style="font-size:11px;text-transform:uppercase;letter-spacing:1.5px;color:rgba(255,255,255,0.4);font-weight:600;">Mapped Videos</div>
           <div style="font-size:28px;font-weight:800;margin-top:4px;color:#22c55e;">${mappedCount}</div>
         </div>
+        <div class="glass" style="padding:16px 20px;border-radius:12px;flex:1;min-width:140px;border-color:rgba(56,189,248,0.25);">
+          <div style="font-size:11px;text-transform:uppercase;letter-spacing:1.5px;color:rgba(255,255,255,0.4);font-weight:600;">CDN Videos</div>
+          <div style="font-size:28px;font-weight:800;margin-top:4px;color:#38bdf8;">${cdnCount}<span style="font-size:13px;font-weight:600;color:rgba(255,255,255,0.4);"> of ${totalExercises}</span></div>
+          <div style="font-size:11px;color:rgba(255,255,255,0.4);margin-top:2px;">${youtubeOnlyCount} YouTube only &middot; ${unmappedCount} none</div>
+        </div>
         <div class="glass" style="padding:16px 20px;border-radius:12px;flex:1;min-width:140px;border-color:rgba(239,68,68,0.2);">
           <div style="font-size:11px;text-transform:uppercase;letter-spacing:1.5px;color:rgba(255,255,255,0.4);font-weight:600;">Unmapped</div>
           <div style="font-size:28px;font-weight:800;margin-top:4px;color:#ef4444;">${unmappedCount}</div>
@@ -5303,13 +5327,16 @@ router.get('/exercise-library', adminAuth, async (req, res) => {
         </select>
       </div>
 
-      <!-- Video-status filter: All / Has Video / No Video. "No Video" is the
-           workflow for finding exercises that still need a YouTube link. -->
+      <!-- Video-status filter: All / Has Video / No Video / CDN Video / Needs CDN
+           Video. "No Video" finds exercises that need any link; "Needs CDN
+           Video" (YouTube only + none) is what Will still has to record. -->
       <div style="display:flex;gap:8px;margin-top:12px;align-items:center;flex-wrap:wrap;" role="group" aria-label="Filter by video status">
         <span style="font-size:10px;text-transform:uppercase;letter-spacing:1.5px;color:rgba(255,255,255,0.4);font-weight:600;margin-right:4px;">Video:</span>
         <button type="button" class="video-filter-btn" data-video-filter="all" aria-pressed="true" onclick="setVideoFilter('all')" style="padding:8px 14px;border-radius:8px;border:1px solid rgba(168,85,247,0.5);background:rgba(168,85,247,0.18);color:#c084fc;font-size:12px;font-weight:700;cursor:pointer;text-transform:uppercase;letter-spacing:0.5px;">All</button>
         <button type="button" class="video-filter-btn" data-video-filter="mapped" aria-pressed="false" onclick="setVideoFilter('mapped')" style="padding:8px 14px;border-radius:8px;border:1px solid rgba(255,255,255,0.1);background:rgba(255,255,255,0.03);color:rgba(255,255,255,0.7);font-size:12px;font-weight:700;cursor:pointer;text-transform:uppercase;letter-spacing:0.5px;">&#10003; Has Video</button>
         <button type="button" class="video-filter-btn" data-video-filter="unmapped" aria-pressed="false" onclick="setVideoFilter('unmapped')" style="padding:8px 14px;border-radius:8px;border:1px solid rgba(255,255,255,0.1);background:rgba(255,255,255,0.03);color:rgba(255,255,255,0.7);font-size:12px;font-weight:700;cursor:pointer;text-transform:uppercase;letter-spacing:0.5px;">&#10007; No Video</button>
+        <button type="button" class="video-filter-btn" data-video-filter="cdn" aria-pressed="false" onclick="setVideoFilter('cdn')" style="padding:8px 14px;border-radius:8px;border:1px solid rgba(255,255,255,0.1);background:rgba(255,255,255,0.03);color:rgba(255,255,255,0.7);font-size:12px;font-weight:700;cursor:pointer;text-transform:uppercase;letter-spacing:0.5px;">&#9679; CDN Video</button>
+        <button type="button" class="video-filter-btn" data-video-filter="needs_cdn" aria-pressed="false" onclick="setVideoFilter('needs_cdn')" title="YouTube only or no video — still needs Will's own recording" style="padding:8px 14px;border-radius:8px;border:1px solid rgba(255,255,255,0.1);background:rgba(255,255,255,0.03);color:rgba(255,255,255,0.7);font-size:12px;font-weight:700;cursor:pointer;text-transform:uppercase;letter-spacing:0.5px;">Needs CDN Video</button>
         <span style="font-size:10px;text-transform:uppercase;letter-spacing:1.5px;color:rgba(255,255,255,0.4);font-weight:600;margin:0 4px 0 16px;">Review:</span>
         <select id="ex-review-filter" aria-label="Filter by review status" style="padding:8px 12px;border-radius:8px;border:1px solid rgba(255,255,255,0.1);background:#111;color:#fff;font-size:12px;font-family:inherit;outline:none;">
           <option value="all" style="background:#111;">All</option>
@@ -5405,13 +5432,19 @@ router.get('/exercise-library', adminAuth, async (req, res) => {
               const row = input.closest('[data-exercise-row]');
               const status = row?.querySelector('.video-status');
               if (status) {
+                var isCdn = videoId.toLowerCase().indexOf('http') === 0;
                 if (videoId) {
-                  status.innerHTML = '<div><span style="color:#22c55e;font-weight:600;">&#10003; Mapped</span><br><a href="https://www.youtube.com/watch?v=' + videoId + '" target="_blank" style="color:rgba(255,255,255,0.3);font-size:10px;font-family:monospace;text-decoration:none;">youtube.com/watch?v=' + videoId + '</a></div>';
+                  var safe = videoId.replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;');
+                  status.innerHTML = isCdn
+                    ? '<div><span style="color:#38bdf8;font-weight:700;">&#9679; CDN video</span><br><a href="' + safe + '" target="_blank" rel="noopener" style="color:rgba(255,255,255,0.3);font-size:10px;font-family:monospace;text-decoration:none;word-break:break-all;">' + safe.split('/').pop() + '</a></div>'
+                    : '<div><span style="color:#22c55e;font-weight:600;">&#10003; YouTube</span><br><a href="https://www.youtube.com/watch?v=' + safe + '" target="_blank" style="color:rgba(255,255,255,0.3);font-size:10px;font-family:monospace;text-decoration:none;">youtube.com/watch?v=' + safe + '</a></div>';
                   row.dataset.hasVideo = 'yes';
+                  row.dataset.videoKind = isCdn ? 'cdn' : 'youtube';
                   row.dataset.videoId = videoId.toLowerCase();
                 } else {
                   status.innerHTML = '<span style="color:#ef4444;font-weight:600;">No video</span>';
                   row.dataset.hasVideo = 'no';
+                  row.dataset.videoKind = 'none';
                   row.dataset.videoId = '';
                 }
               }
@@ -5667,7 +5700,7 @@ router.get('/exercise-library', adminAuth, async (req, res) => {
           renderMergeBar();
         }
 
-        // Video-status filter is a 3-way toggle (all / mapped / unmapped).
+        // Video-status filter (all / mapped / unmapped / cdn / needs_cdn).
         // setVideoFilter is exposed on window so the inline onclick handlers
         // can find it; it also restyles the buttons to mark the active one.
         var videoFilter = 'all';
@@ -5734,6 +5767,8 @@ router.get('/exercise-library', adminAuth, async (req, res) => {
               let matchVideo = true;
               if (videoFilter === 'mapped') matchVideo = r.dataset.hasVideo === 'yes';
               else if (videoFilter === 'unmapped') matchVideo = r.dataset.hasVideo === 'no';
+              else if (videoFilter === 'cdn') matchVideo = r.dataset.videoKind === 'cdn';
+              else if (videoFilter === 'needs_cdn') matchVideo = r.dataset.videoKind !== 'cdn';
               const review = r.dataset.review || '';
               const rf = reviewFilter.value;
               const matchReview = rf === 'all'
