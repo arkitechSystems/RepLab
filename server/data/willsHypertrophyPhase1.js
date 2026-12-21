@@ -140,7 +140,7 @@ export const DAYS = [
       { name: 'Seated Cable Row', step: '10×10', technique: 'ten_by_ten', how: HOW.tenByTen, sets: tenByTen() },
       { name: 'Cable Straight-Arm Pulldown', step: 'Pause', technique: 'pause_reps', how: HOW.pause, sets: sets(3, 12) },
       { name: 'Chest-Supported Row', step: '5s Ecc', technique: 'eccentric_5s', how: HOW.eccentric, sets: sets(3, 8) },
-      { name: 'Wide-Grip Cable Pulldowns', step: 'Finisher', technique: 'finisher', how: HOW.finisher(), sets: finisher() },
+      { name: 'Lat Pulldown', step: 'Finisher', technique: 'finisher', how: HOW.finisher(), sets: finisher() },
       { name: 'Cable Woodchopper', step: 'Abs', technique: 'abs', how: 'Obliques: 12 reps each side. Rotate through your torso, not your arms.', notes: 'Beginners: Russian Twists.', sets: sets(3, 12) },
     ],
   },
@@ -156,7 +156,7 @@ export const DAYS = [
       { name: 'Seated Adduction Machine', step: 'Abd / Add', technique: 'superset', superset: 'A2', how: '2 × 12, alternating with abduction.', sets: sets(2, 12) },
       { name: 'Standing Calf Raise', step: 'Calves', technique: 'calves', how: 'Three sets of 8. Pause for a second at the bottom stretch and squeeze hard at the top.', sets: sets(3, 8) },
       { name: 'Leg Curl', step: 'Finisher', technique: 'finisher', how: HOW.finisher(HOW.thirty), sets: finisher() },
-      { name: 'Assault Bike', step: 'Cardio', technique: 'cardio', how: 'Assault Bike: 15 minutes at an easy, steady pace (you can still talk) to flush out leg soreness.', sets: [{ r: 15, type: 'straight' }] },
+      { name: 'Assault/Air Bike', step: 'Cardio', technique: 'cardio', how: 'Assault Bike: 15 minutes at an easy, steady pace (you can still talk) to flush out leg soreness.', sets: [{ r: 15, type: 'straight' }] },
     ],
   },
 ];
