@@ -1,0 +1,59 @@
+import { describe, it, expect } from 'vitest';
+import { featuredDayKey, buildDay, buildFeaturedProgram, goalCellsFor, restPauseTarget } from './featuredProgram';
+
+const bench = {
+  name: 'Barbell Bench Press', technique: 'rest_pause', setType: 'rest_pause',
+  sets: [
+    { setNumber: 4, plannedReps: 8, setType: 'straight', setLabel: '1' },
+    { setNumber: 5, plannedReps: 0, setType: 'rest_pause', setLabel: '2A', targetText: 'Fail' },
+    { setNumber: 6, plannedReps: 0, setType: 'rest_pause', setLabel: '2B' },
+  ],
+};
+const abd = { name: 'Seated Abduction Machine', supersetLabel: 'A1', sets: [{ setNumber: 1, plannedReps: 12 }] };
+const add = { name: 'Seated Adduction Machine', supersetLabel: 'A2', sets: [{ setNumber: 1, plannedReps: 12 }] };
+const finisher = { name: 'Leg Extension', technique: 'finisher', sets: [
+  { setNumber: 1, plannedReps: 0, targetText: 'AMRAP' },
+  { setNumber: 2, plannedReps: 0, targetText: 'Match Set 1', setTimerSeconds: 120 },
+] };
+
+describe('featured program helpers', () => {
+  it('maps group ids to day keys', () => {
+    expect(featuredDayKey('wills_hypertrophy_bis_traps_rd')).toBe('bis-traps-rd');
+    expect(featuredDayKey('other')).toBeNull();
+  });
+
+  it('turns rest-pause rows into A rows (header) and B rows (no check, locked weight)', () => {
+    const day = buildDay({ id: 9, name: 'Chest (Week 1)', exercises: [bench] });
+    const [s1, a, b] = day.exercises[0].sets;
+    expect(day.name).toBe('Chest');
+    expect(s1.groupHeader).toBeUndefined();
+    expect(a.groupHeader).toBe('Rest-pause');
+    expect(b).toMatchObject({ subRow: true, weightLocked: true, restLineBefore: 'Rest 10 seconds' });
+  });
+
+  it('puts a superset pair on one screen', () => {
+    const day = buildDay({ id: 9, name: 'Quads (Week 1)', exercises: [bench, abd, add, finisher] });
+    expect(day.steps.map((s) => s.map((e) => e.name))).toEqual([
+      ['Barbell Bench Press'], ['Seated Abduction Machine', 'Seated Adduction Machine'], ['Leg Extension'],
+    ]);
+  });
+
+  it('goal cells: Fail, reps still owed on the B row, finisher matches Set 1', () => {
+    const ex = buildDay({ id: 1, name: 'x', exercises: [bench] }).exercises[0];
+    expect(restPauseTarget(ex)).toBe(8);
+    expect(goalCellsFor(ex, [{}, { reps: 6 }, {}], 8)).toEqual({ 0: { reps: 8 }, 1: { reps: 'Fail' }, 2: { reps: 2, weight: 'same' } });
+    expect(goalCellsFor(ex, [{}, { reps: '' }, {}], 8)[2].reps).toBe('—');
+    const fin = buildDay({ id: 1, name: 'x', exercises: [finisher] }).exercises[0];
+    expect(goalCellsFor(fin, [{ reps: 23 }, {}])).toEqual({ 0: { reps: 'AMRAP' }, 1: { reps: 23 } });
+  });
+
+  it('builds weeks from the featured program templates and counts complete weeks', () => {
+    const programs = [{ id: 3, name: "Will's Hypertrophy Program", isFeatured: true, userId: null, programDetails: { totalWeeks: 8 } }];
+    const keys = ['chest', 'bis_traps_rd', 'quads', 'tris_shoulders', 'back', 'hams'];
+    const templates = keys.map((k, i) => ({ id: i + 1, programId: 3, sortOrder: i, groupId: `wills_hypertrophy_${k}`, name: `${k} (Week 1)`, exercises: [bench] }));
+    templates.push({ id: 99, programId: 3, sortOrder: 6, isRest: true, name: 'Rest (Week 1)', exercises: [] });
+    const built = buildFeaturedProgram(programs, templates);
+    expect(built.program).toMatchObject({ totalWeeks: 8, builtWeeks: 1 });
+    expect(Object.keys(built.weeks[1])).toEqual(['chest', 'bis-traps-rd', 'quads', 'tris-shoulders', 'back', 'hams']);
+  });
+});

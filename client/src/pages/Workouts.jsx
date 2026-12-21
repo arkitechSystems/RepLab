@@ -1,4 +1,5 @@
 import { useState, useEffect, useMemo, useCallback, useRef } from 'react';
+import { featuredDayKey } from '../utils/featuredProgram';
 import { flushSync } from 'react-dom';
 import { useNavigate, useLocation } from 'react-router-dom';
 import { api, markShowingCached, clearShowingCached } from '../api';
@@ -1572,15 +1573,7 @@ export default function Workouts() {
       if (hasAnyScheduled && upcomingFeatured.length > 0) {
         const next = upcomingFeatured[0];
         const nextTmpl = tmpls.find(t => t.id === next.templateId);
-        const groupToDay = {
-          wills_hypertrophy_chest_a: 'chest', wills_hypertrophy_chest_b: 'chest',
-          wills_hypertrophy_bis_rds_a: 'bis-rds', wills_hypertrophy_bis_rds_b: 'bis-rds',
-          wills_hypertrophy_quads_a: 'quads', wills_hypertrophy_quads_b: 'quads',
-          wills_hypertrophy_tris_shoulders_a: 'tris-shoulders', wills_hypertrophy_tris_shoulders_b: 'tris-shoulders',
-          wills_hypertrophy_back_traps_a: 'back-traps', wills_hypertrophy_back_traps_b: 'back-traps',
-          wills_hypertrophy_glutes_hams_a: 'glutes-hams', wills_hypertrophy_glutes_hams_b: 'glutes-hams',
-        };
-        const dayKey = nextTmpl ? (groupToDay[nextTmpl.groupId] || null) : null;
+        const dayKey = nextTmpl ? featuredDayKey(nextTmpl.groupId) : null;
         const week = nextTmpl ? Math.floor((nextTmpl.sortOrder || 0) / 7) + 1 : 1;
         setFeaturedEnrollment({ enrolled: true, nextTemplateId: next.templateId, nextDate: next.date, nextDay: dayKey, nextWeek: week });
       } else if (hasAnyScheduled) {
@@ -2144,15 +2137,7 @@ export default function Workouts() {
       const prog = programs.find(p => p.id === tmpl.programId);
       if (prog && prog.isFeatured) {
         // Featured Workout Flow — find the day key from the template's group_id
-        const groupToDay = {
-          wills_hypertrophy_chest_a: 'chest', wills_hypertrophy_chest_b: 'chest',
-          wills_hypertrophy_bis_rds_a: 'bis-rds', wills_hypertrophy_bis_rds_b: 'bis-rds',
-          wills_hypertrophy_quads_a: 'quads', wills_hypertrophy_quads_b: 'quads',
-          wills_hypertrophy_tris_shoulders_a: 'tris-shoulders', wills_hypertrophy_tris_shoulders_b: 'tris-shoulders',
-          wills_hypertrophy_back_traps_a: 'back-traps', wills_hypertrophy_back_traps_b: 'back-traps',
-          wills_hypertrophy_glutes_hams_a: 'glutes-hams', wills_hypertrophy_glutes_hams_b: 'glutes-hams',
-        };
-        const dayKey = groupToDay[tmpl.groupId] || null;
+        const dayKey = featuredDayKey(tmpl.groupId);
         const week = Math.floor((tmpl.sortOrder || 0) / 7) + 1;
         navigate('/featured-session', { state: { week, day: dayKey, templateId, date } });
         return;

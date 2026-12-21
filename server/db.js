@@ -150,9 +150,11 @@ export async function copyTemplateToMyWorkouts(client, userId, templateId) {
   await client.query(
     `INSERT INTO template_exercises
        (template_id, exercise_id, name, set_number, planned_reps, suggested_weight, sort_order, set_type,
-        rep_range, exercise_description, is_section_header, section_notes, video_url, program_notes, superset_label)
+        rep_range, exercise_description, is_section_header, section_notes, video_url, program_notes, superset_label,
+        rest_seconds, set_label, target_text, set_timer_seconds, technique)
      SELECT $1, exercise_id, name, set_number, planned_reps, suggested_weight, sort_order, set_type,
-            rep_range, exercise_description, is_section_header, section_notes, video_url, program_notes, superset_label
+            rep_range, exercise_description, is_section_header, section_notes, video_url, program_notes, superset_label,
+            rest_seconds, set_label, target_text, set_timer_seconds, technique
      FROM template_exercises WHERE template_id = $2 ORDER BY sort_order, set_number, id`,
     [created.id, templateId]
   );
@@ -1114,6 +1116,7 @@ const db = {
             videoUrl: ex.video_url || '',
             programNotes: ex.program_notes || '',
             ...(ex.superset_label ? { supersetLabel: ex.superset_label } : {}),
+            ...(ex.technique ? { technique: ex.technique } : {}),
             sets: [],
           });
         }
@@ -1122,6 +1125,10 @@ const db = {
           plannedReps: ex.planned_reps,
           suggestedWeight: Number(ex.suggested_weight),
           setType: ex.set_type || 'straight',
+          ...(ex.set_label ? { setLabel: ex.set_label } : {}),
+          ...(ex.target_text ? { targetText: ex.target_text } : {}),
+          ...(ex.rest_seconds != null ? { restSeconds: ex.rest_seconds } : {}),
+          ...(ex.set_timer_seconds != null ? { setTimerSeconds: ex.set_timer_seconds } : {}),
         });
       }
       // Sets can carry their own type (a warm-up first set, a drop set last);

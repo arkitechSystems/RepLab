@@ -1,4 +1,5 @@
 import pool from './dbPool.js';
+import { rebuildWillsHypertrophy } from './willsHypertrophySeed.js';
 import SEED_EXERCISES from './seedExercises.js';
 import { runMigrations } from './migrate.js';
 
@@ -322,151 +323,15 @@ async function migrateCommunitySettingsV2() {
   }
 }
 
+// Will's Hypertrophy Program (Featured): Phase 1 from data/willsHypertrophyPhase1.js
+// (Week 1 built for now). Existing databases are rebuilt with
+// scripts/rebuild-wills-hypertrophy.js instead.
 async function seedWillsHypertrophy() {
-  const client = await pool.connect();
   try {
-    await client.query('BEGIN');
-
-    const { rows: [prog] } = await client.query(
-      "INSERT INTO programs (user_id, name, description, is_featured, program_type) VALUES (NULL, $1, $2, TRUE, 'hypertrophy') RETURNING id",
-      ["Will's Hypertrophy Program", "12 Week Resistance Training Program focused on muscle hypertrophy"]
-    );
-    const programId = prog.id;
-
-    // 6 workout days + 1 rest day per week, repeated for 12 weeks
-    // Each workout day shares a group_id so progressive overload links across weeks
-    // A variants (odd weeks: 1, 3, 5, 7, 9, 11) — no goal weights, only sets and reps
-    const daysA = [
-      {
-        name: 'Chest A', groupId: 'wills_hypertrophy_chest_a',
-        description: 'Chest — bench warm-up, working sets, 10×10 incline, cable flyes, pec deck, max push-ups',
-        exercises: [
-          { name: 'Barbell Bench', setType: 'warm_up', sets: [{r:6,w:0},{r:5,w:0},{r:2,w:0},{r:2,w:0}] },
-          { name: 'Barbell Bench', sets: [{r:10,w:0},{r:10,w:0},{r:10,w:0}] },
-          { name: 'DB Incline Bench Press', sets: [{r:10,w:0},{r:10,w:0},{r:10,w:0},{r:10,w:0},{r:10,w:0},{r:10,w:0},{r:10,w:0},{r:10,w:0},{r:10,w:0},{r:10,w:0}] },
-          { name: 'Straight Arm Kneeling Upper Chest Cable Flyes', sets: [{r:15,w:0},{r:15,w:0},{r:15,w:0}] },
-          { name: 'Pec Deck Flyes', sets: [{r:15,w:0},{r:15,w:0},{r:15,w:0}] },
-          { name: 'Max Push-Ups', sets: [{r:0,w:0}] },
-        ],
-      },
-      {
-        name: 'Bis/RDs A', groupId: 'wills_hypertrophy_bis_rds_a',
-        description: 'Biceps, Rear Delts — supersets, cable work, isolation burnouts',
-        exercises: [
-          { name: 'Cable Warm Up (Rope)', sets: [{r:15,w:0},{r:15,w:0},{r:15,w:0}] },
-          { name: 'Single-Arm Cable Curls', sets: [{r:25,w:0},{r:25,w:0}] },
-          { name: 'Supinated Weighted Pull-Ups', sets: [{r:6,w:0},{r:6,w:0},{r:6,w:0}] },
-          { name: 'Barbell Shrugs', sets: [{r:12,w:0},{r:12,w:0},{r:12,w:0}] },
-          { name: 'Hammer Curls', sets: [{r:12,w:0},{r:12,w:0},{r:12,w:0}] },
-          { name: 'Banded Preacher Curls', sets: [{r:12,w:0},{r:12,w:0},{r:12,w:0}] },
-          { name: 'Wide-Grip Cable Pulldowns', sets: [{r:12,w:0},{r:12,w:0},{r:12,w:0}] },
-        ],
-      },
-      {
-        name: 'Quads A', groupId: 'wills_hypertrophy_quads_a',
-        description: 'Quads, Calves — extensions, squats, leg press, calf work',
-        exercises: [
-          { name: 'Leg Extensions', sets: [{r:12,w:0},{r:12,w:0},{r:10,w:0}] },
-          { name: 'Leg Curls', sets: [{r:12,w:0},{r:12,w:0},{r:10,w:0}] },
-          { name: 'Single Leg Leg Press', sets: [{r:10,w:0},{r:10,w:0},{r:10,w:0}] },
-          { name: 'BB Lunges', sets: [{r:10,w:0},{r:10,w:0},{r:10,w:0}] },
-          { name: 'BB Squats', sets: [{r:10,w:0},{r:10,w:0},{r:10,w:0}] },
-          { name: 'Standing Calf Raises', sets: [{r:15,w:0},{r:15,w:0},{r:15,w:0}] },
-        ],
-      },
-      {
-        name: 'Tris/Shoulders A', groupId: 'wills_hypertrophy_tris_shoulders_a',
-        description: 'Triceps, Shoulders — pressing movements, isolation burnouts',
-        exercises: [
-          { name: 'Seated Shoulder Press (DB)', sets: [{r:10,w:0},{r:10,w:0},{r:8,w:0}] },
-          { name: 'Lateral Raises', sets: [{r:15,w:0},{r:15,w:0},{r:12,w:0}] },
-          { name: 'Cable Tricep Pushdowns', sets: [{r:12,w:0},{r:12,w:0},{r:10,w:0}] },
-          { name: 'Overhead Tricep Extension (rope)', sets: [{r:12,w:0},{r:10,w:0},{r:10,w:0}] },
-          { name: 'Front Raises', sets: [{r:12,w:0},{r:12,w:0},{r:12,w:0}] },
-          { name: 'Close-Grip Bench Press', sets: [{r:10,w:0},{r:8,w:0},{r:8,w:0}] },
-        ],
-      },
-      {
-        name: 'Back/Traps A', groupId: 'wills_hypertrophy_back_traps_a',
-        description: 'Back, Traps — rows, pulldowns, shrugs, rear delt work',
-        exercises: [
-          { name: 'Lat Pulldown', sets: [{r:12,w:0},{r:10,w:0},{r:8,w:0}] },
-          { name: 'Barbell Row', sets: [{r:10,w:0},{r:8,w:0},{r:8,w:0}] },
-          { name: 'Seated Cable Row', sets: [{r:12,w:0},{r:12,w:0},{r:10,w:0}] },
-          { name: 'Face Pulls', sets: [{r:15,w:0},{r:15,w:0},{r:12,w:0}] },
-          { name: 'Barbell Shrugs', sets: [{r:12,w:0},{r:12,w:0},{r:10,w:0}] },
-          { name: 'Rear Delt Fly', sets: [{r:15,w:0},{r:15,w:0},{r:12,w:0}] },
-        ],
-      },
-      {
-        name: 'Glutes/Hams A', groupId: 'wills_hypertrophy_glutes_hams_a',
-        description: 'Glutes, Hamstrings — RDLs, hip thrusts, leg curls, walking lunges',
-        exercises: [
-          { name: 'Romanian Deadlift', sets: [{r:10,w:0},{r:10,w:0},{r:8,w:0}] },
-          { name: 'Hip Thrust', sets: [{r:12,w:0},{r:12,w:0},{r:10,w:0}] },
-          { name: 'Leg Curls', sets: [{r:12,w:0},{r:12,w:0},{r:10,w:0}] },
-          { name: 'DB Walking Lunges', sets: [{r:20,w:0},{r:20,w:0}] },
-          { name: 'Hip Abduction', sets: [{r:15,w:0},{r:15,w:0}] },
-          { name: 'Hip Adduction', sets: [{r:15,w:0},{r:15,w:0}] },
-        ],
-      },
-    ];
-
-    // B variants (even weeks: 2, 4, 6, 8, 10, 12) — placeholders, same exercises for now
-    const daysB = [
-      { name: 'Chest B', groupId: 'wills_hypertrophy_chest_b', description: 'Chest B — alternate chest workout (to be customized)', exercises: [{ name: 'Barbell Bench', sets: [{r:10,w:0},{r:10,w:0},{r:10,w:0}] }] },
-      { name: 'Bis/RDs B', groupId: 'wills_hypertrophy_bis_rds_b', description: 'Biceps, Rear Delts B — alternate (to be customized)', exercises: [{ name: 'Hammer Curls', sets: [{r:12,w:0},{r:12,w:0},{r:12,w:0}] }] },
-      { name: 'Quads B', groupId: 'wills_hypertrophy_quads_b', description: 'Quads B — alternate (to be customized)', exercises: [{ name: 'BB Squats', sets: [{r:10,w:0},{r:10,w:0},{r:10,w:0}] }] },
-      { name: 'Tris/Shoulders B', groupId: 'wills_hypertrophy_tris_shoulders_b', description: 'Tris/Shoulders B — alternate (to be customized)', exercises: [{ name: 'Seated Shoulder Press (DB)', sets: [{r:10,w:0},{r:10,w:0},{r:10,w:0}] }] },
-      { name: 'Back/Traps B', groupId: 'wills_hypertrophy_back_traps_b', description: 'Back/Traps B — alternate (to be customized)', exercises: [{ name: 'Barbell Row', sets: [{r:10,w:0},{r:10,w:0},{r:10,w:0}] }] },
-      { name: 'Glutes/Hams B', groupId: 'wills_hypertrophy_glutes_hams_b', description: 'Glutes/Hams B — alternate (to be customized)', exercises: [{ name: 'Romanian Deadlift', sets: [{r:10,w:0},{r:10,w:0},{r:10,w:0}] }] },
-    ];
-
-    // Create 12 weeks: odd weeks use A variants, even weeks use B variants
-    for (let week = 0; week < 12; week++) {
-      const isOddWeek = week % 2 === 0; // week 0 = Week 1 (odd), week 1 = Week 2 (even), etc.
-      const days = isOddWeek ? daysA : daysB;
-
-      for (let dayIdx = 0; dayIdx < days.length; dayIdx++) {
-        const day = days[dayIdx];
-        const sortOrder = week * 7 + dayIdx;
-        const weekLabel = week > 0 ? ` (Week ${week + 1})` : '';
-        // Display name without A/B suffix — just the body part + week
-        const displayName = day.name.replace(/ [AB]$/, '');
-
-        const { rows: [tmpl] } = await client.query(
-          'INSERT INTO templates (user_id, program_id, name, description, is_rest, sort_order, group_id) VALUES (NULL, $1, $2, $3, FALSE, $4, $5) RETURNING id',
-          [programId, `${displayName}${weekLabel}`, day.description, sortOrder, day.groupId]
-        );
-
-        let exSortOrder = 0;
-        for (const ex of day.exercises) {
-          for (let i = 0; i < ex.sets.length; i++) {
-            await client.query(
-              'INSERT INTO template_exercises (template_id, name, set_number, planned_reps, suggested_weight, sort_order, set_type) VALUES ($1, $2, $3, $4, $5, $6, $7)',
-              [tmpl.id, ex.name, i + 1, ex.sets[i].r, ex.sets[i].w, exSortOrder, ex.setType || 'straight']
-            );
-          }
-          exSortOrder++;
-        }
-      }
-
-      // Rest day at end of each week
-      const restSort = week * 7 + 6;
-      const restLabel = week > 0 ? ` (Week ${week + 1})` : '';
-      await client.query(
-        'INSERT INTO templates (user_id, program_id, name, description, is_rest, sort_order) VALUES (NULL, $1, $2, $3, TRUE, $4)',
-        [programId, `Rest${restLabel}`, 'Recovery Day', restSort]
-      );
-    }
-
-    await client.query('COMMIT');
-    console.log("Seeded Will's Hypertrophy Program (featured, 12 weeks)");
+    await rebuildWillsHypertrophy(pool);
+    console.log("Seeded Will's Hypertrophy Program (featured, Phase 1)");
   } catch (err) {
-    await client.query('ROLLBACK');
     console.error("Failed to seed Will's Hypertrophy Program:", err.message);
-  } finally {
-    client.release();
   }
 }
 

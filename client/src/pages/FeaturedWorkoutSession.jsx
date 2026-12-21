@@ -8,412 +8,118 @@ import { useNavigate, useParams, useLocation } from 'react-router-dom';
 import StickyHeader from '../components/StickyHeader';
 import useFocusTrap from '../hooks/useFocusTrap';
 
-// RepLab exercise video CDN (Render static site, source: replab-videos/)
-const VIDEO_CDN = 'https://replab-media.onrender.com';
+import ExerciseCard from '../components/ExerciseCard';
+import { queryClient } from '../queries/queryClient';
+import { loadPathOrSaved } from '../queries/data';
+import { SAVE_SESSION, COMPLETE_SESSION, sessionScope, startMutation, latestPendingSave } from '../queries/sessionMutations';
+import {
+  buildFeaturedProgram, exerciseSummary, goalCellsFor, restPauseTarget, STEP_LABEL, todayLocal,
+} from '../utils/featuredProgram';
 
-// Daily workout templates
-const WORKOUTS = {
-  'chest': {
-    name: 'Chest',
-    subtitle: 'Chest',
-    description: "This chest workout starts with a barbell bench warm-up progressing to working sets, followed by a 10×10 German Volume Training block on incline DB press, then isolation flyes and a max push-up burnout to finish.",
-    exercises: [
-      {
-        name: 'Barbell Bench (Warm Up)',
-        isSectionHeader: true,
-        sectionNotes: 'Warm up with progressive sets. Pause reps on sets 2 and 3 — hold the bar 1 inch off the chest for 2 seconds before pressing.',
-        setType: 'warm_up',
-        videoUrl: `${VIDEO_CDN}/exercises/ez-bar-curl.mp4`,
-        warmupNotes: "Perform your preferred chest warm-up if you feel like you need to before doing the three warm-up sets of barbell bench, whether that be cardio, push-ups, etc. Performing pull-ups or pull-up isometric holds at the top reinforces proper scapular control by encouraging you to keep your shoulders pulled down and back, protecting the shoulder during the press.",
-        description: "1. First set is 40% of one rep max, 10 reps.\n2. Second set is 60% for 6 reps.\n3. The third set is 70% for 2 reps.",
-        hideGoals: true,
-        sets: [
-          { setNumber: 1, plannedReps: 10, suggestedWeight: 0 },
-          { setNumber: 2, plannedReps: 6, suggestedWeight: 0 },
-          { setNumber: 3, plannedReps: 2, suggestedWeight: 0 },
-        ],
-      },
-      {
-        name: 'Barbell Bench',
-        setType: 'straight',
-        description: "Working sets. Controlled reps with a full range of motion — touch the chest, press to full lockout. Aim for 8-10 reps per set. If you hit 10 on all 3 sets, increase weight next session.",
-        videoUrl: `${VIDEO_CDN}/exercises/ez-bar-curl.mp4`,
-        sets: [
-          { setNumber: 1, plannedReps: 10, suggestedWeight: 0 },
-          { setNumber: 2, plannedReps: 10, suggestedWeight: 0 },
-          { setNumber: 3, plannedReps: 10, suggestedWeight: 0 },
-        ],
-      },
-      {
-        name: 'DB Incline Bench Press',
-        setType: 'straight',
-        description: "10×10 German Volume Training — 10 sets of 10 reps with only 60 seconds rest between sets. Use a weight you could do 20 reps with. This is about volume and time under tension, not max weight. The burn will be intense by set 6.",
-        videoUrl: `${VIDEO_CDN}/exercises/ez-bar-curl.mp4`,
-        sets: [
-          { setNumber: 1, plannedReps: 10, suggestedWeight: 0, restAfter: 60 },
-          { setNumber: 2, plannedReps: 10, suggestedWeight: 0, restAfter: 60 },
-          { setNumber: 3, plannedReps: 10, suggestedWeight: 0, restAfter: 60 },
-          { setNumber: 4, plannedReps: 10, suggestedWeight: 0, restAfter: 60 },
-          { setNumber: 5, plannedReps: 10, suggestedWeight: 0, restAfter: 60 },
-          { setNumber: 6, plannedReps: 10, suggestedWeight: 0, restAfter: 60 },
-          { setNumber: 7, plannedReps: 10, suggestedWeight: 0, restAfter: 60 },
-          { setNumber: 8, plannedReps: 10, suggestedWeight: 0, restAfter: 60 },
-          { setNumber: 9, plannedReps: 10, suggestedWeight: 0, restAfter: 60 },
-          { setNumber: 10, plannedReps: 10, suggestedWeight: 0 },
-        ],
-      },
-      {
-        name: 'Single-Arm Kneeling Upper Chest Cable Flyes',
-        setType: 'straight',
-        description: "Kneel in front of a low cable with arms straight. Bring the handles up and together in front of your upper chest, squeezing at the top. This targets the upper chest fibers that are hard to hit with pressing alone. Keep the arms nearly straight throughout.",
-        videoUrl: `${VIDEO_CDN}/exercises/ez-bar-curl.mp4`,
-        sets: [
-          { setNumber: 1, plannedReps: 15, suggestedWeight: 0 },
-          { setNumber: 2, plannedReps: 15, suggestedWeight: 0 },
-          { setNumber: 3, plannedReps: 15, suggestedWeight: 0 },
-        ],
-      },
-      {
-        name: 'One-Arm Hammer Strength Angled Press',
-        setType: 'straight',
-        description: "Unilateral pressing on the angled Hammer Strength machine. Drive through one arm at a time with full range of motion, squeezing the chest at lockout and controlling the negative. Go to near-failure on each set.",
-        videoUrl: `${VIDEO_CDN}/exercises/ez-bar-curl.mp4`,
-        sets: [
-          { setNumber: 1, plannedReps: 15, suggestedWeight: 0 },
-          { setNumber: 2, plannedReps: 15, suggestedWeight: 0 },
-          { setNumber: 3, plannedReps: 15, suggestedWeight: 0 },
-        ],
-      },
-      {
-        name: 'Max Push-Ups',
-        setType: 'straight',
-        description: "Final burnout. Perform as many push-ups as you can in two minutes.",
-        videoUrl: `${VIDEO_CDN}/exercises/ez-bar-curl.mp4`,
-        hideWeight: true,
-        scoreboardTimer: 120,
-        sets: [
-          { setNumber: 1, plannedReps: 0, suggestedWeight: 0 },
-        ],
-      },
-    ],
-  },
-  'bis-rds': { name: 'Bis/RDs', subtitle: 'Biceps, Rear Delts', description: 'Bicep and rear delt focused session with supersets and isolation work.', exercises: [] },
-  'quads': {
-    name: 'Quads',
-    subtitle: 'Quads',
-    description: 'Quad-focused leg day — leg press warm-up into working sets, a 10×10 hack squat block, DB split squats, and a leg extension drop-set burnout.',
-    exercises: [
-      {
-        name: 'Leg Press (Warm Up)',
-        isSectionHeader: true,
-        setType: 'warm_up',
-        hideGoals: true,
-        videoUrl: `${VIDEO_CDN}/exercises/ez-bar-curl.mp4`,
-        description: "Three progressive warm-up sets to prime the legs.\n1. 2×45s for 15 reps\n2. 4×45s for 8 reps\n3. 6×45s for 4 reps",
-        sets: [
-          { setNumber: 1, plannedReps: 15, suggestedWeight: 0 },
-          { setNumber: 2, plannedReps: 8, suggestedWeight: 0 },
-          { setNumber: 3, plannedReps: 4, suggestedWeight: 0 },
-        ],
-      },
-      {
-        name: 'Leg Press',
-        setType: 'straight',
-        description: "Working sets. Controlled eccentric, full depth without losing lower-back contact with the pad. Target 8 reps per set.",
-        videoUrl: `${VIDEO_CDN}/exercises/ez-bar-curl.mp4`,
-        sets: [
-          { setNumber: 1, plannedReps: 8, suggestedWeight: 0 },
-          { setNumber: 2, plannedReps: 8, suggestedWeight: 0 },
-          { setNumber: 3, plannedReps: 8, suggestedWeight: 0 },
-        ],
-      },
-      {
-        name: 'Hack Squat',
-        setType: 'straight',
-        description: "10×10 — 10 sets of 10 reps with only 60 seconds rest between sets. Pick a weight you could rep 15-20 times fresh; the short rest makes the later sets brutal.",
-        videoUrl: `${VIDEO_CDN}/exercises/ez-bar-curl.mp4`,
-        sets: [
-          { setNumber: 1, plannedReps: 10, suggestedWeight: 0, restAfter: 60 },
-          { setNumber: 2, plannedReps: 10, suggestedWeight: 0, restAfter: 60 },
-          { setNumber: 3, plannedReps: 10, suggestedWeight: 0, restAfter: 60 },
-          { setNumber: 4, plannedReps: 10, suggestedWeight: 0, restAfter: 60 },
-          { setNumber: 5, plannedReps: 10, suggestedWeight: 0, restAfter: 60 },
-          { setNumber: 6, plannedReps: 10, suggestedWeight: 0, restAfter: 60 },
-          { setNumber: 7, plannedReps: 10, suggestedWeight: 0, restAfter: 60 },
-          { setNumber: 8, plannedReps: 10, suggestedWeight: 0, restAfter: 60 },
-          { setNumber: 9, plannedReps: 10, suggestedWeight: 0, restAfter: 60 },
-          { setNumber: 10, plannedReps: 10, suggestedWeight: 0 },
-        ],
-      },
-      {
-        name: 'DB Split Squats',
-        setType: 'straight',
-        description: "DBs held at your sides (on the outside of the body, not goblet). Keep the torso upright and drive through the front heel.",
-        videoUrl: `${VIDEO_CDN}/exercises/ez-bar-curl.mp4`,
-        sets: [
-          { setNumber: 1, plannedReps: 8, suggestedWeight: 25 },
-          { setNumber: 2, plannedReps: 8, suggestedWeight: 25 },
-        ],
-      },
-      {
-        name: 'Leg Extension Burnout',
-        setType: 'straight',
-        description: "Constant-tension drop set — move through only the top 3/4 of the range to keep the quads under load. Drop the weight each set and rep to failure.",
-        videoUrl: `${VIDEO_CDN}/exercises/ez-bar-curl.mp4`,
-        sets: [
-          { setNumber: 1, plannedReps: 0, suggestedWeight: 260 },
-          { setNumber: 2, plannedReps: 0, suggestedWeight: 220 },
-          { setNumber: 3, plannedReps: 0, suggestedWeight: 180 },
-          { setNumber: 4, plannedReps: 0, suggestedWeight: 140 },
-          { setNumber: 5, plannedReps: 0, suggestedWeight: 100 },
-        ],
-      },
-    ],
-  },
-  'tris-shoulders': { name: 'Tris/Shoulders', subtitle: 'Triceps, Shoulders', description: 'Tricep and shoulder session with pressing movements and isolation burnouts.', exercises: [] },
-  'back-traps': { name: 'Back/Traps', subtitle: 'Back, Traps', description: 'Pulling session — rows, pulldowns, shrugs, and rear delt work.', exercises: [] },
-  'glutes-hams': { name: 'Glutes/Hams', subtitle: 'Glutes, Hamstrings', description: 'Posterior chain focused — RDLs, hip thrusts, leg curls, and walking lunges.', exercises: [] },
-};
+// Will's Hypertrophy Program (Featured), Phase 1. The program comes from the
+// database (server/data/willsHypertrophyPhase1.js); only the weeks built so far
+// are playable (Week 1 for now) and the rest show "Coming soon". Sets are saved
+// as real workouts (POST /sessions), so they reach History, Progress and PRs.
 
-// Per-week overrides. Keyed by week number, then day key. Falls back to WORKOUTS[dayKey] when no override exists.
-const WEEK_OVERRIDES = {
-  1: {
-    'back-traps': {
-      name: 'Back/Traps',
-      subtitle: 'Back, Traps',
-      description: 'Pull-focused session — progressive weighted chins into cluster work, a five-movement horizontal-pull sandwich, heavy shrugs with holds, overhead squats, and finisher isolation work.',
-      exercises: [
-        {
-          name: 'Weighted Chins (Warm Up)',
-          isSectionHeader: true,
-          setType: 'warm_up',
-          hideGoals: true,
-          videoUrl: `${VIDEO_CDN}/exercises/ez-bar-curl.mp4`,
-          description: "Progressive warm-up to prime the lats and grip.\n1. Bodyweight × 8\n2. +45 lb × 3\n3. +90 lb × 1",
-          sets: [
-            { setNumber: 1, plannedReps: 8, suggestedWeight: 0 },
-            { setNumber: 2, plannedReps: 3, suggestedWeight: 45 },
-            { setNumber: 3, plannedReps: 1, suggestedWeight: 90 },
-          ],
-        },
-        {
-          name: 'Weighted Chins',
-          setType: 'straight',
-          description: "Cluster sets at +35 lb — inside each working set, do 4, 3, 3, 2, 1 reps with 30 seconds rest between each mini-set. All 13 reps count as one set. 3 working sets total.",
-          videoUrl: `${VIDEO_CDN}/exercises/ez-bar-curl.mp4`,
-          sets: [
-            { setNumber: 1, plannedReps: 13, suggestedWeight: 35 },
-            { setNumber: 2, plannedReps: 13, suggestedWeight: 35 },
-            { setNumber: 3, plannedReps: 13, suggestedWeight: 35 },
-          ],
-        },
-        {
-          name: 'DB Rear Delt Raises / W\'s',
-          setType: 'straight',
-          description: "Horizontal Pull Sandwich — position 1 of 5. Rotate through the full five-movement sandwich in order: RD Raises/W's → Overhand Rows → Underhand Cable Rows → Overhand Rows → RD Raises/W's.",
-          videoUrl: `${VIDEO_CDN}/exercises/ez-bar-curl.mp4`,
-          sets: [
-            { setNumber: 1, plannedReps: 0, suggestedWeight: 0 },
-            { setNumber: 2, plannedReps: 0, suggestedWeight: 0 },
-            { setNumber: 3, plannedReps: 0, suggestedWeight: 0 },
-          ],
-        },
-        {
-          name: 'Overhand Rows',
-          setType: 'straight',
-          description: "Sandwich position 2 of 5.",
-          videoUrl: `${VIDEO_CDN}/exercises/ez-bar-curl.mp4`,
-          sets: [
-            { setNumber: 1, plannedReps: 0, suggestedWeight: 0 },
-            { setNumber: 2, plannedReps: 0, suggestedWeight: 0 },
-            { setNumber: 3, plannedReps: 0, suggestedWeight: 0 },
-          ],
-        },
-        {
-          name: 'Underhand Cable Rows',
-          setType: 'straight',
-          description: "Sandwich position 3 of 5.",
-          videoUrl: `${VIDEO_CDN}/exercises/ez-bar-curl.mp4`,
-          sets: [
-            { setNumber: 1, plannedReps: 0, suggestedWeight: 0 },
-            { setNumber: 2, plannedReps: 0, suggestedWeight: 0 },
-            { setNumber: 3, plannedReps: 0, suggestedWeight: 0 },
-          ],
-        },
-        {
-          name: 'Overhand Rows',
-          setType: 'straight',
-          description: "Sandwich position 4 of 5.",
-          videoUrl: `${VIDEO_CDN}/exercises/ez-bar-curl.mp4`,
-          sets: [
-            { setNumber: 1, plannedReps: 0, suggestedWeight: 0 },
-            { setNumber: 2, plannedReps: 0, suggestedWeight: 0 },
-            { setNumber: 3, plannedReps: 0, suggestedWeight: 0 },
-          ],
-        },
-        {
-          name: 'DB Rear Delt Raises / W\'s',
-          setType: 'straight',
-          description: "Sandwich position 5 of 5.",
-          videoUrl: `${VIDEO_CDN}/exercises/ez-bar-curl.mp4`,
-          sets: [
-            { setNumber: 1, plannedReps: 0, suggestedWeight: 0 },
-            { setNumber: 2, plannedReps: 0, suggestedWeight: 0 },
-            { setNumber: 3, plannedReps: 0, suggestedWeight: 0 },
-          ],
-        },
-        {
-          name: 'BB Shrugs',
-          setType: 'straight',
-          description: "1-second holds at the top of each rep. Set 1: underhand grip. Set 2: overhand grip.",
-          videoUrl: `${VIDEO_CDN}/exercises/ez-bar-curl.mp4`,
-          sets: [
-            { setNumber: 1, plannedReps: 9, suggestedWeight: 225 },
-            { setNumber: 2, plannedReps: 10, suggestedWeight: 225 },
-          ],
-        },
-        {
-          name: 'Overhead Squats',
-          setType: 'straight',
-          description: "Thoracic mobility and overhead stability work. Keep the bar tracking over the mid-foot with arms locked out.",
-          videoUrl: `${VIDEO_CDN}/exercises/ez-bar-curl.mp4`,
-          sets: [
-            { setNumber: 1, plannedReps: 7, suggestedWeight: 95 },
-            { setNumber: 2, plannedReps: 7, suggestedWeight: 95 },
-            { setNumber: 3, plannedReps: 6, suggestedWeight: 95 },
-          ],
-        },
-        {
-          name: 'Straight Arm Pull Downs',
-          setType: 'straight',
-          videoUrl: `${VIDEO_CDN}/exercises/ez-bar-curl.mp4`,
-          sets: [
-            { setNumber: 1, plannedReps: 0, suggestedWeight: 0 },
-            { setNumber: 2, plannedReps: 0, suggestedWeight: 0 },
-            { setNumber: 3, plannedReps: 0, suggestedWeight: 0 },
-          ],
-        },
-        {
-          name: 'DB Hammer Curls',
-          setType: 'straight',
-          videoUrl: `${VIDEO_CDN}/exercises/ez-bar-curl.mp4`,
-          sets: [
-            { setNumber: 1, plannedReps: 0, suggestedWeight: 35 },
-            { setNumber: 2, plannedReps: 0, suggestedWeight: 35 },
-            { setNumber: 3, plannedReps: 0, suggestedWeight: 35 },
-          ],
-        },
-      ],
-    },
-    'glutes-hams': {
-      name: 'Glutes/Hams',
-      subtitle: 'Glutes, Hamstrings',
-      description: 'Posterior chain session — progressive RDL warm-up into working sets, 10×10 lying leg curls, GHD glute-ham raises, hip abductor/adductor isolation, and a DB hip flexor / side plank finisher.',
-      exercises: [
-        {
-          name: 'Barbell Romanian Deadlift (Warm Up)',
-          isSectionHeader: true,
-          setType: 'warm_up',
-          hideGoals: true,
-          videoUrl: `${VIDEO_CDN}/exercises/ez-bar-curl.mp4`,
-          description: "Four progressive warm-up sets with just the bar to prime the hinge.\n1. BW × 6\n2. BW × 3\n3. BW × 1\n4. BW × 1",
-          sets: [
-            { setNumber: 1, plannedReps: 6, suggestedWeight: 0 },
-            { setNumber: 2, plannedReps: 3, suggestedWeight: 0 },
-            { setNumber: 3, plannedReps: 1, suggestedWeight: 0 },
-            { setNumber: 4, plannedReps: 1, suggestedWeight: 0 },
-          ],
-        },
-        {
-          name: 'Barbell Romanian Deadlift',
-          setType: 'straight',
-          description: "Working sets. Hinge at the hips with a neutral spine; keep the bar tracking over the mid-foot and feel the stretch in the hamstrings at the bottom.",
-          videoUrl: `${VIDEO_CDN}/exercises/ez-bar-curl.mp4`,
-          sets: [
-            { setNumber: 1, plannedReps: 10, suggestedWeight: 0 },
-            { setNumber: 2, plannedReps: 0, suggestedWeight: 0 },
-            { setNumber: 3, plannedReps: 0, suggestedWeight: 0 },
-          ],
-        },
-        {
-          name: 'Lying Leg Curls',
-          setType: 'straight',
-          description: "10×10 — 10 sets of 10 reps at 100 lb with only 60 seconds rest between sets.",
-          videoUrl: `${VIDEO_CDN}/exercises/ez-bar-curl.mp4`,
-          sets: [
-            { setNumber: 1, plannedReps: 10, suggestedWeight: 100, restAfter: 60 },
-            { setNumber: 2, plannedReps: 10, suggestedWeight: 100, restAfter: 60 },
-            { setNumber: 3, plannedReps: 10, suggestedWeight: 100, restAfter: 60 },
-            { setNumber: 4, plannedReps: 10, suggestedWeight: 100, restAfter: 60 },
-            { setNumber: 5, plannedReps: 10, suggestedWeight: 100, restAfter: 60 },
-            { setNumber: 6, plannedReps: 10, suggestedWeight: 100, restAfter: 60 },
-            { setNumber: 7, plannedReps: 10, suggestedWeight: 100, restAfter: 60 },
-            { setNumber: 8, plannedReps: 10, suggestedWeight: 100, restAfter: 60 },
-            { setNumber: 9, plannedReps: 10, suggestedWeight: 100, restAfter: 60 },
-            { setNumber: 10, plannedReps: 10, suggestedWeight: 100 },
-          ],
-        },
-        {
-          name: 'GHD Glute Ham Raise',
-          setType: 'straight',
-          videoUrl: `${VIDEO_CDN}/exercises/ez-bar-curl.mp4`,
-          sets: [
-            { setNumber: 1, plannedReps: 10, suggestedWeight: 17.5 },
-            { setNumber: 2, plannedReps: 10, suggestedWeight: 20 },
-            { setNumber: 3, plannedReps: 0, suggestedWeight: 0 },
-          ],
-        },
-        {
-          name: 'Machine Hip Adduction',
-          setType: 'straight',
-          videoUrl: `${VIDEO_CDN}/exercises/ez-bar-curl.mp4`,
-          sets: [
-            { setNumber: 1, plannedReps: 8, suggestedWeight: 80 },
-            { setNumber: 2, plannedReps: 6, suggestedWeight: 80 },
-            { setNumber: 3, plannedReps: 6, suggestedWeight: 80 },
-          ],
-        },
-        {
-          name: 'Machine Hip Abduction',
-          setType: 'straight',
-          videoUrl: `${VIDEO_CDN}/exercises/ez-bar-curl.mp4`,
-          sets: [
-            { setNumber: 1, plannedReps: 8, suggestedWeight: 200 },
-            { setNumber: 2, plannedReps: 8, suggestedWeight: 200 },
-            { setNumber: 3, plannedReps: 8, suggestedWeight: 200 },
-          ],
-        },
-        {
-          name: 'DB Hip Flexors / Side Plank Holds',
-          setType: 'straight',
-          description: "Paired movement — DB hip flexor raises alternated with side plank holds.",
-          videoUrl: `${VIDEO_CDN}/exercises/ez-bar-curl.mp4`,
-          sets: [
-            { setNumber: 1, plannedReps: 10, suggestedWeight: 30 },
-            { setNumber: 2, plannedReps: 10, suggestedWeight: 30 },
-            { setNumber: 3, plannedReps: 10, suggestedWeight: 30 },
-          ],
-        },
-      ],
-    },
-  },
-};
+const XC_MONO = "'JetBrains Mono', ui-monospace, monospace";
+const ink = (a) => `rgba(255,255,255,${a})`;
 
-function resolveWorkout(week, dayKey) {
-  return WEEK_OVERRIDES[week]?.[dayKey] || WORKOUTS[dayKey];
+// Rest between sets, styled to sit under the session card.
+function CardRestTimer({ seconds, startedAt, label, onSkip }) {
+  const [now, setNow] = useState(Date.now());
+  useEffect(() => {
+    const id = setInterval(() => setNow(Date.now()), 250);
+    return () => clearInterval(id);
+  }, [startedAt]);
+  const remaining = Math.max(0, Math.ceil(seconds - (now - startedAt) / 1000));
+  const done = remaining === 0;
+  useEffect(() => {
+    if (done && navigator.vibrate) navigator.vibrate([60, 40, 60]);
+  }, [done]);
+  const pct = Math.min(100, ((now - startedAt) / 1000 / seconds) * 100);
+  return (
+    <div role="timer" aria-live="polite" style={{ position: 'relative', overflow: 'hidden', borderRadius: 14, marginBottom: 12, padding: '10px 12px', display: 'flex', alignItems: 'center', gap: 12,
+      background: 'linear-gradient(180deg,#1a1816 0%,#100f0d 100%)', border: done ? '1px solid rgba(62,168,104,0.55)' : '1px solid rgba(239,68,68,0.35)' }}>
+      <div aria-hidden="true" style={{ position: 'absolute', left: 0, bottom: 0, height: 2, width: `${pct}%`, background: done ? '#3ea868' : '#ef4444', transition: 'width .25s linear' }} />
+      <span style={{ fontFamily: XC_MONO, fontSize: 8.5, letterSpacing: '0.2em', textTransform: 'uppercase', color: done ? '#3ea868' : '#ef4444' }}>{done ? 'Rest done' : 'Rest'}</span>
+      <span style={{ fontFamily: XC_MONO, fontSize: 20, fontWeight: 700, color: '#fff', fontVariantNumeric: 'tabular-nums' }}>
+        {Math.floor(remaining / 60)}:{String(remaining % 60).padStart(2, '0')}
+      </span>
+      <span style={{ flex: 1, minWidth: 0, fontSize: 11.5, color: ink(0.6), whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{done ? 'Go: ' : 'Next: '}{label}</span>
+      <button type="button" onClick={onSkip} style={{ height: 30, padding: '0 10px', borderRadius: 9, background: ink(0.04), border: `1px solid ${ink(0.12)}`, color: ink(0.8), fontFamily: XC_MONO, fontSize: 9, letterSpacing: '0.14em', textTransform: 'uppercase', cursor: 'pointer' }}>
+        {done ? 'Close' : 'Skip'}
+      </button>
+    </div>
+  );
 }
 
-// Program structure: 12 weeks, 6 workouts per week
-const WEEKLY_SCHEDULE = ['chest', 'bis-rds', 'quads', 'tris-shoulders', 'back-traps', 'glutes-hams'];
+// "How This One Works" card, with one square tile per set (a rest-pause set's
+// tile shows its two rows). Long set lists (10 × 10) skip the tiles.
+function HowItWorks({ step }) {
+  const tiles = [];
+  step.forEach((e) => {
+    e.sets.forEach((s) => {
+      if (s.subRow && tiles.length) { tiles[tiles.length - 1].rows += 1; return; }
+      const t = s.setType === 'warm_up' ? 'Warm-up'
+        : s.setType === 'touch_up' ? 'Touch-up'
+          : s.setType === 'rest_pause' ? 'Rest-pause'
+            : 'Straight';
+      tiles.push({ t, rp: s.setType === 'rest_pause', rows: 1 });
+    });
+  });
+  const showTiles = tiles.length > 1 && tiles.length <= 6;
+  const texts = step.map((e) => e.how).filter(Boolean);
+  if (!texts.length && !showTiles) return null;
+  return (
+    <div style={{ background: 'rgba(255,255,255,0.04)', borderRadius: 14, padding: 16, border: '1px solid rgba(255,255,255,0.08)', marginBottom: 16 }}>
+      <p style={{ fontSize: 9, color: 'rgba(239,68,68,0.75)', letterSpacing: 3, textTransform: 'uppercase', fontWeight: 600, margin: '0 0 8px' }}>How This One Works</p>
+      {texts.map((t, i) => (
+        <p key={i} style={{ fontSize: 14, color: 'rgba(255,255,255,0.72)', lineHeight: 1.7, margin: '0 0 12px' }}>{t}</p>
+      ))}
+      {showTiles && (
+        <div style={{ display: 'flex', gap: 6 }}>
+          {tiles.map((it, i) => (
+            <div key={i} style={{ flex: 1, minWidth: 0, padding: '10px 10px 9px', borderRadius: 2, background: 'linear-gradient(160deg, #1e1e1e 0%, #141414 100%)', boxShadow: '0 8px 30px rgba(0,0,0,0.4), inset 0 1px 0 rgba(255,255,255,0.04)', borderTop: it.rp ? '2px solid rgba(239,68,68,0.7)' : '2px solid rgba(255,255,255,0.25)' }}>
+              <div style={{ fontSize: 9, fontWeight: 900, color: it.rp ? 'rgba(239,68,68,0.8)' : 'rgba(255,255,255,0.5)' }}>{String(i + 1).padStart(2, '0')}</div>
+              <div style={{ fontSize: 12.5, fontWeight: 700, color: '#fff', marginTop: 3, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{it.t}</div>
+              <div aria-hidden="true" style={{ display: 'flex', flexDirection: 'column', gap: 3, marginTop: 8 }}>
+                {Array.from({ length: it.rows }).map((_, k) => (
+                  <div key={k} style={{ height: 6, borderRadius: 1, background: it.rp ? (k ? 'rgba(239,68,68,0.45)' : 'rgba(239,68,68,0.85)') : 'rgba(255,255,255,0.55)', width: it.rows === 1 ? '100%' : k ? '35%' : '70%' }} />
+                ))}
+              </div>
+              <div style={{ fontSize: 10.5, fontWeight: 300, color: 'rgba(255,255,255,0.55)', marginTop: 7 }}>{it.rows === 1 ? '1 row to log' : `${it.rows} rows`}</div>
+            </div>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
 
-const PROGRAM = {
-  name: "Will's Hypertrophy Program",
-  description: '12 Week Resistance Training Program focused on muscle hypertrophy',
-  totalWeeks: 12,
-  daysPerWeek: WEEKLY_SCHEDULE,
-};
+// "Up next" card in place of the Next Exercise pill. Red ring + glow once
+// every set on this screen is checked.
+function UpNextCard({ number, title, sub, ready, last, onClick }) {
+  return (
+    <button type="button" onClick={onClick} style={{ width: '100%', position: 'relative', overflow: 'hidden', borderRadius: 18, padding: 14, display: 'flex', alignItems: 'center', gap: 12, cursor: 'pointer', textAlign: 'left', color: '#fff',
+      background: 'linear-gradient(180deg,#1a1816 0%,#100f0d 100%)', border: ready ? '1px solid rgba(239,68,68,0.55)' : `1px solid ${ink(0.08)}`,
+      boxShadow: ready ? '0 0 0 4px rgba(239,68,68,0.08), 0 0 34px rgba(239,68,68,0.28)' : '0 8px 20px rgba(0,0,0,0.35)', transition: 'box-shadow .3s, border-color .3s' }}>
+      <span style={{ width: 44, height: 44, borderRadius: 12, flexShrink: 0, display: 'flex', alignItems: 'center', justifyContent: 'center', fontFamily: XC_MONO, fontSize: 13, fontWeight: 700, background: ink(0.05), border: `1px solid ${ink(0.1)}`, color: ink(0.75) }}>
+        {last ? '✓' : String(number).padStart(2, '0')}
+      </span>
+      <span style={{ flex: 1, minWidth: 0 }}>
+        <span style={{ display: 'block', fontFamily: XC_MONO, fontSize: 8.5, letterSpacing: '0.2em', textTransform: 'uppercase', color: ready ? '#ff9c9c' : ink(0.5) }}>
+          {ready ? 'Ready · tap to continue' : last ? 'Finish' : 'Up next'}
+        </span>
+        <span style={{ display: 'block', fontSize: 16, fontWeight: 700, marginTop: 3 }}>{title}</span>
+        <span style={{ display: 'block', fontFamily: XC_MONO, fontSize: 10, color: ink(0.55), marginTop: 3 }}>{sub}</span>
+      </span>
+      <span style={{ width: 38, height: 38, borderRadius: '50%', flexShrink: 0, display: 'flex', alignItems: 'center', justifyContent: 'center', background: ready ? '#ef4444' : 'transparent', border: ready ? 'none' : `1px solid ${ink(0.25)}` }}>
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2.4} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M8.25 4.5l7.5 7.5-7.5 7.5" /></svg>
+      </span>
+    </button>
+  );
+}
 
-// ============================================================================
 // PREVIOUS (static) ScoreboardTimer — preserved for revert.
 // To revert to this version: delete the animated `ScoreboardTimer` below, then
 // rename this function from `ScoreboardTimerBasic` back to `ScoreboardTimer`.
@@ -945,35 +651,98 @@ export default function FeaturedWorkoutSession() {
     window.scrollTo({ top: 0, behavior: 'instant' });
   }, [location.key]);
 
-  // Restore or reset workout data when switching days
+  // Rest timer between sets: { seconds, startedAt, label }.
+  const [rest, setRest] = useState(null);
+
+  // ── Program data (GET /programs + /templates; the saved copy offline) ──
+  const [programData, setProgramData] = useState(null);
+  const [loadError, setLoadError] = useState(null);
   useEffect(() => {
-    if (!selectedDay) return;
-    const storageKey = `featured-workout-${selectedDay}`;
+    let cancelled = false;
+    Promise.all([loadPathOrSaved('/programs'), loadPathOrSaved('/templates')])
+      .then(([programs, templates]) => {
+        if (cancelled) return;
+        const built = buildFeaturedProgram(programs, templates);
+        if (!built) setLoadError("Will's Hypertrophy Program isn't available yet.");
+        setProgramData(built);
+      })
+      .catch((err) => { if (!cancelled) setLoadError(err?.message || 'Could not load the program.'); });
+    return () => { cancelled = true; };
+  }, []);
+
+  // Shapes the week / day views below use.
+  const PROGRAM = programData?.program || { name: "Will's Hypertrophy Program", description: '', totalWeeks: 8, builtWeeks: 0, daysPerWeek: [] };
+  const WORKOUTS = programData?.weeks?.[1] || {};
+  const WEEKLY_SCHEDULE = PROGRAM.daysPerWeek;
+  const resolveWorkout = (week, dayKey) => programData?.weeks?.[week]?.[dayKey]
+    || { name: WORKOUTS[dayKey]?.name || '', subtitle: WORKOUTS[dayKey]?.subtitle || '', description: 'Coming soon. This week unlocks after Week 1.', exercises: [], steps: [] };
+
+  const workout = selectedDay && selectedWeek ? resolveWorkout(selectedWeek, selectedDay) : null;
+  const baseWorkout = workout;
+  const templateId = workout?.templateId || null;
+  const sessionDate = navState.date || todayLocal();
+
+  // ── Restore this day's progress: unsent save → this phone's backup → server ──
+  const restoredFor = useRef(null);
+  const [notes, setNotes] = useState({});
+  const [extraSets, setExtraSets] = useState({});
+  const backupKey = templateId ? `featured-session:${templateId}:${sessionDate}` : null;
+  useEffect(() => {
+    if (!templateId || !workout) return;
+    const id = `${templateId}:${sessionDate}`;
+    if (restoredFor.current === id) return;
+    restoredFor.current = id;
+    setEntries({});
+    setCompletedSets(new Set());
+    setNotes({});
+    setExtraSets({});
+    setHighlightNext(false);
+    setRest(null);
     try {
-      const saved = JSON.parse(localStorage.getItem(storageKey));
-      if (saved && saved.day === selectedDay) {
+      const saved = JSON.parse(localStorage.getItem(backupKey));
+      if (saved) {
         setEntries(saved.entries || {});
         setCompletedSets(new Set(saved.completedSets || []));
+        setNotes(saved.notes || {});
+        setExtraSets(saved.extraSets || {});
         return;
       }
     } catch {}
-    setEntries({});
-    setCompletedSets(new Set());
-    setHighlightNext(false);
-  }, [selectedDay]);
+    const fromBody = (body) => {
+      const next = {};
+      const done = new Set();
+      const byNameSet = new Map((body.entries || []).map((e) => [`${e.exerciseName}#${e.setNumber}`, e]));
+      for (const ex of workout.exercises) {
+        next[ex.key] = ex.sets.map((s, i) => {
+          const e = byNameSet.get(`${ex.name}#${s.setNumber}`);
+          if (!e) return { weight: '', reps: '' };
+          if (e.isCompleted) done.add(`${ex.key}-${i}`);
+          return {
+            weight: Number(e.weight) ? Number(e.weight) : '',
+            reps: Number(e.reps) ? Number(e.reps) : '',
+            ...(e.cardioMetric ? { cardioMetric: e.cardioMetric, cardioValue: e.cardioValue ?? '' } : {}),
+          };
+        });
+      }
+      setEntries(next);
+      setCompletedSets(done);
+      setNotes(body.notes && typeof body.notes === 'object' ? body.notes : {});
+    };
+    const pending = latestPendingSave(queryClient, templateId, sessionDate);
+    if (pending) { fromBody(pending); return; }
+    loadPathOrSaved(`/sessions/by-template/${templateId}/${sessionDate}`)
+      .then((session) => { if (session && restoredFor.current === id) fromBody(session); })
+      .catch(() => {});
+  }, [templateId, sessionDate, workout, backupKey]);
 
-  // Persist entries and completedSets to localStorage
+  // Keep a backup on this phone so a reload mid-workout keeps every number.
   useEffect(() => {
-    if (!selectedDay) return;
-    const storageKey = `featured-workout-${selectedDay}`;
+    if (!backupKey || restoredFor.current !== `${templateId}:${sessionDate}`) return;
     try {
-      localStorage.setItem(storageKey, JSON.stringify({
-        day: selectedDay,
-        entries,
-        completedSets: [...completedSets],
-      }));
+      localStorage.setItem(backupKey, JSON.stringify({ entries, completedSets: [...completedSets], notes, extraSets }));
     } catch {}
-  }, [entries, completedSets, selectedDay]);
+  }, [entries, completedSets, notes, extraSets, backupKey, templateId, sessionDate]);
+
 
   // Workout timer
   const [timerStarted, setTimerStarted] = useState(false);
@@ -1089,74 +858,195 @@ export default function FeaturedWorkoutSession() {
     try { localStorage.setItem('featured-timer-pos', JSON.stringify(floatPos)); } catch {}
   }
 
-  const workout = selectedDay ? resolveWorkout(selectedWeek, selectedDay) : null;
-  const totalExercises = workout ? workout.exercises.length : 0;
-  const exercise = currentIdx >= 0 && workout && currentIdx < workout.exercises.length ? workout.exercises[currentIdx] : null;
+  // ── Exercises on this day, with any sets the user added ──
+  const exercisesWithExtras = (workout?.exercises || []).map((ex) => {
+    const extra = extraSets[ex.key] || 0;
+    if (!extra) return ex;
+    const last = ex.sets[ex.sets.length - 1];
+    const added = Array.from({ length: extra }, (_, i) => ({
+      setNumber: Math.max(...ex.sets.map((s) => s.setNumber)) + i + 1,
+      plannedReps: last?.subRow ? restPauseTarget(ex) : (last?.plannedReps || 0),
+      suggestedWeight: 0,
+      setType: last?.subRow || last?.setType === 'rest_pause' ? 'straight' : (last?.setType || 'straight'),
+      ...(last?.restSeconds ? { restSeconds: last.restSeconds } : {}),
+      added: true,
+    }));
+    return { ...ex, sets: [...ex.sets, ...added] };
+  });
+  const exByKey = Object.fromEntries(exercisesWithExtras.map((ex) => [ex.key, ex]));
+  // One screen per step (a superset's exercises share a screen).
+  const steps = (workout?.steps || []).map((step) => step.map((ex) => exByKey[ex.key] || ex));
+  const totalExercises = steps.length;
+  const step = currentIdx >= 0 && currentIdx < steps.length ? steps[currentIdx] : null;
+  const exercise = step ? step[0] : null;
+  const stepDone = (st) => !!st && st.every((ex) => ex.sets.every((_, i) => completedSets.has(`${ex.key}-${i}`)));
 
-  // Highlight the Next Exercise button when all sets on the current exercise
-  // are completed. No auto-scroll to it (removed at Will's request 2026-11-02).
+  // Highlight the Up-next card when every set on this screen is checked.
   useEffect(() => {
-    if (!exercise || exercise.sets.length === 0) return;
-    const allDone = exercise.sets.every((_, idx) => completedSets.has(`${exercise.name}-${idx}`));
-    if (allDone) {
-      setHighlightNext(true);
-    } else {
-      setHighlightNext(false);
-    }
-  }, [completedSets, exercise]);
+    setHighlightNext(stepDone(step));
+  }, [completedSets, currentIdx, step?.length]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  function handleChange(setIdx, field, value) {
-    if (!exercise) return;
-    const key = exercise.name;
+  const blankRows = (ex) => ex.sets.map(() => ({ weight: '', reps: '' }));
+
+  // ExerciseCard reports changes by exercise name; on a superset screen the
+  // names differ, so map the name back to this screen's exercise.
+  const exOnScreen = (name) => step?.find((e) => e.name === name) || null;
+
+  function handleChange(name, setIdx, field, value) {
+    const ex = exOnScreen(name);
+    if (!ex) return;
     setEntries((prev) => {
-      const updated = { ...prev };
-      updated[key] = [...(updated[key] || exercise.sets.map(() => ({ weight: '', reps: '' })))];
-      const parsedValue = field === 'setType' ? value : (value === '' ? '' : Math.max(0, Number(value)));
-      updated[key][setIdx] = {
-        ...updated[key][setIdx],
-        [field]: parsedValue,
-      };
-      // Cascade weight changes forward — every subsequent set adopts the new weight
-      // until the user manually changes it again at a later set.
+      const rows = [...(prev[ex.key] || blankRows(ex))];
+      while (rows.length < ex.sets.length) rows.push({ weight: '', reps: '' });
+      const parsed = field === 'setType' || field === 'cardioMetric' ? value : (value === '' ? '' : Math.max(0, Number(value)));
+      rows[setIdx] = { ...rows[setIdx], [field]: parsed };
       if (field === 'weight') {
-        for (let i = setIdx + 1; i < updated[key].length; i++) {
-          updated[key][i] = { ...updated[key][i], weight: parsedValue };
-        }
+        // Weight carries forward to the later sets until changed again; a
+        // rest-pause B row always uses its A row's weight.
+        for (let i = setIdx + 1; i < rows.length; i++) rows[i] = { ...rows[i], weight: parsed };
       }
-      return updated;
+      return { ...prev, [ex.key]: rows };
     });
   }
 
-  function handleToggleComplete(setIdx) {
-    if (!exercise) return;
-    const key = `${exercise.name}-${setIdx}`;
-    const isCurrentlyComplete = completedSets.has(key);
-    // Sequential rule: completed sets must be a contiguous prefix.
-    // - To mark complete: every previous set must already be complete.
-    // - To uncomplete: no later set may still be complete.
-    if (!isCurrentlyComplete) {
-      for (let i = 0; i < setIdx; i++) {
-        if (!completedSets.has(`${exercise.name}-${i}`)) return;
-      }
+  // Sets are checked in order. A rest-pause A row checks its B row with it.
+  function handleToggleComplete(name, setIdx) {
+    const ex = exOnScreen(name);
+    if (!ex || ex.sets[setIdx]?.subRow) return;
+    const k = (i) => `${ex.key}-${i}`;
+    const isDone = completedSets.has(k(setIdx));
+    const groupEnd = (i) => { let j = i; while (ex.sets[j + 1]?.subRow) j++; return j; };
+    if (!isDone) {
+      for (let i = 0; i < setIdx; i++) if (!completedSets.has(k(i))) return;
     } else {
-      for (let i = setIdx + 1; i < exercise.sets.length; i++) {
-        if (completedSets.has(`${exercise.name}-${i}`)) return;
+      for (let i = groupEnd(setIdx) + 1; i < ex.sets.length; i++) if (completedSets.has(k(i))) return;
+    }
+    const next = new Set(completedSets);
+    for (let i = setIdx; i <= groupEnd(setIdx); i++) {
+      if (isDone) next.delete(k(i)); else next.add(k(i));
+    }
+    setCompletedSets(next);
+    if (isDone) return;
+    if (navigator.vibrate) navigator.vibrate(15);
+    // The rest-pause B row's weight is always its A row's.
+    if (ex.sets[setIdx + 1]?.subRow) {
+      setEntries((prev) => {
+        const rows = [...(prev[ex.key] || blankRows(ex))];
+        for (let i = setIdx + 1; i <= groupEnd(setIdx); i++) rows[i] = { ...rows[i], weight: rows[setIdx]?.weight ?? '' };
+        return { ...prev, [ex.key]: rows };
+      });
+    }
+    // Timed rest (10 × 10 = 60 s, pull-ups = 30 s) starts the moment a set is checked.
+    const end = groupEnd(setIdx);
+    const restSeconds = ex.sets[setIdx].restSeconds;
+    if (restSeconds && end < ex.sets.length - 1) {
+      const nextSet = ex.sets[end + 1];
+      setRest({ seconds: restSeconds, startedAt: Date.now(), label: `Set ${nextSet.setLabel || end + 2}` });
+    } else {
+      setRest(null);
+    }
+  }
+
+  function handleAddSet(name) {
+    const ex = exOnScreen(name);
+    if (!ex) return;
+    setExtraSets((prev) => ({ ...prev, [ex.key]: (prev[ex.key] || 0) + 1 }));
+  }
+  function handleDeleteSet(name) {
+    const ex = exOnScreen(name);
+    if (!ex || !(extraSets[ex.key] > 0)) return;
+    const lastIdx = ex.sets.length - 1;
+    setCompletedSets((prev) => { const n = new Set(prev); n.delete(`${ex.key}-${lastIdx}`); return n; });
+    setEntries((prev) => ({ ...prev, [ex.key]: (prev[ex.key] || []).slice(0, lastIdx) }));
+    setExtraSets((prev) => ({ ...prev, [ex.key]: prev[ex.key] - 1 }));
+  }
+
+  // ── Save as a real workout (queued per day; waits offline, sends on reconnect) ──
+  const buildSaveBody = () => {
+    const allEntries = [];
+    for (const ex of exercisesWithExtras) {
+      const rows = entries[ex.key] || [];
+      ex.sets.forEach((s, i) => {
+        const done = completedSets.has(`${ex.key}-${i}`);
+        const src = s.subRow ? { ...rows[i], weight: rows[i - 1]?.weight } : rows[i];
+        allEntries.push({
+          exerciseName: ex.name,
+          setNumber: s.setNumber,
+          weight: Number(src?.weight) || 0,
+          reps: Number(src?.reps) || 0,
+          ...(src?.cardioMetric || (src?.cardioValue !== undefined && src?.cardioValue !== '') ? {
+            cardioMetric: src?.cardioMetric || 'time',
+            cardioValue: Number(src?.cardioValue) || null,
+          } : {}),
+          isCompleted: done,
+          setType: s.setType || ex.setType || 'straight',
+        });
+      });
+    }
+    const workoutData = {
+      name: workout.templateName,
+      program: 'wills_hypertrophy',
+      exercises: exercisesWithExtras.map((ex) => ({
+        name: ex.name,
+        setType: ex.setType,
+        ...(ex.technique ? { technique: ex.technique } : {}),
+        ...(ex.supersetLabel ? { supersetLabel: ex.supersetLabel } : {}),
+        ...(ex.programNotes ? { programNotes: ex.programNotes } : {}),
+        sets: ex.sets.map((s, i) => ({
+          setNumber: s.setNumber,
+          plannedReps: s.plannedReps ?? 0,
+          suggestedWeight: Number((entries[ex.key] || [])[s.subRow ? i - 1 : i]?.weight) || 0,
+          setType: s.setType || ex.setType || 'straight',
+          ...(s.setLabel ? { setLabel: s.setLabel } : {}),
+          ...(s.targetText ? { targetText: s.targetText } : {}),
+          ...(s.restSeconds ? { restSeconds: s.restSeconds } : {}),
+        })),
+      })),
+    };
+    return { templateId: Number(templateId), date: sessionDate, entries: allEntries, notes, workoutData, confirmOverwrite: true };
+  };
+  const hasAnything = completedSets.size > 0
+    || Object.values(entries).some((rows) => (rows || []).some((r) => r && (r.weight !== '' && r.weight != null || r.reps !== '' && r.reps != null)));
+  const saveTimerRef = useRef(null);
+  useEffect(() => {
+    if (!templateId || !hasAnything || restoredFor.current !== `${templateId}:${sessionDate}`) return;
+    clearTimeout(saveTimerRef.current);
+    saveTimerRef.current = setTimeout(() => {
+      startMutation(queryClient, { mutationKey: SAVE_SESSION, scope: sessionScope(templateId, sessionDate) }, { body: buildSaveBody() })
+        .catch((err) => showToast(err?.message || 'Could not save your sets.', 'error'));
+    }, 1200);
+    return () => clearTimeout(saveTimerRef.current);
+  }, [entries, completedSets, notes, extraSets]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  async function completeWorkout() {
+    clearTimeout(saveTimerRef.current);
+    if (templateId) {
+      try {
+        const scope = sessionScope(templateId, sessionDate);
+        await startMutation(queryClient, { mutationKey: SAVE_SESSION, scope }, { body: buildSaveBody() });
+        await startMutation(queryClient, { mutationKey: COMPLETE_SESSION, scope }, { templateId: Number(templateId), date: sessionDate, completed: true });
+      } catch (err) {
+        showToast(err?.message || 'Could not save the workout.', 'error');
       }
     }
-    setCompletedSets((prev) => {
-      const next = new Set(prev);
-      if (next.has(key)) next.delete(key);
-      else {
-        next.add(key);
-        if (navigator.vibrate) navigator.vibrate(15);
-      }
-      return next;
+    clearInterval(timerRef.current);
+    setTimerFloating(false);
+    setRest(null);
+    setShowSummary(true);
+    track('workout_session_completed', {
+      program: 'wills_hypertrophy',
+      week: selectedWeek,
+      day: selectedDay,
+      elapsedSeconds: elapsed,
+      completedSets: completedSets.size,
+      source: 'featured',
     });
   }
 
   function goNext() {
     if (currentIdx < totalExercises - 1) {
       setHighlightNext(false);
+      setRest(null);
       setCurrentIdx(currentIdx + 1);
       window.scrollTo({ top: 0, behavior: 'instant' });
     }
@@ -1167,6 +1057,7 @@ export default function FeaturedWorkoutSession() {
   }
 
   function goPrev() {
+    setRest(null);
     if (currentIdx > 0) {
       setCurrentIdx(currentIdx - 1);
       window.scrollTo({ top: 0, behavior: 'instant' });
@@ -1178,7 +1069,22 @@ export default function FeaturedWorkoutSession() {
 
   const progressPct = totalExercises > 0 ? Math.round(((currentIdx + 1) / totalExercises) * 100) : 0;
 
-  // WEEK LIST VIEW — shows all 12 weeks (Nike style)
+  if (!programData) {
+    return (
+      <div className="min-h-screen bg-black flex flex-col items-center justify-center gap-4 px-6 text-center">
+        {loadError ? (
+          <>
+            <p className="text-sm text-white/60">{loadError}</p>
+            <button onClick={goBack} className="text-wf-red text-sm font-medium">Back</button>
+          </>
+        ) : (
+          <div className="w-8 h-8 rounded-full border-2 border-white/10 border-t-wf-red animate-spin" aria-label="Loading" />
+        )}
+      </div>
+    );
+  }
+
+  // WEEK LIST VIEW — all 8 weeks of Phase 1 (Nike style)
   if (!selectedWeek) {
     return (
       <div className="min-h-screen pb-24" style={{ background: 'linear-gradient(180deg, #1a1a1a 0%, #0d0d0d 40%, #111 70%, #0a0a0a 100%)' }}>
@@ -1219,12 +1125,16 @@ export default function FeaturedWorkoutSession() {
             </p>
             <div className="h-px bg-white/10 my-4" />
             <p className="text-[13px] text-white/50 font-light leading-relaxed">
-              Built as a 2-week cycle that repeats six times across 12 weeks. Weeks one and two will be used as a baseline to set your goal weight and reps for the future weeks. Every cycle after, you'll repeat the same workouts and aim to beat your previous numbers by adding weight or completing more reps.
+              Phase 1 is 8 weeks of the same six workouts: Chest, Biceps / Traps / Rear Delts, Quads, Triceps / Shoulders, Back and Hamstrings, then a rest day. Week 1 sets your baseline. From Week 2 on, each set's goal is your best so far in this program, so you aim to beat it by adding weight or reps.
             </p>
             <button
               onClick={() => {
                 try {
-                  exportProgramPDF({ program: PROGRAM, workouts: WORKOUTS, weeklySchedule: WEEKLY_SCHEDULE });
+                  exportProgramPDF({
+                    program: PROGRAM,
+                    workouts: Object.fromEntries(Object.entries(WORKOUTS).map(([k, w]) => [k, { ...w, exercises: w.exercises.map((e) => ({ ...e, description: e.how })) }])),
+                    weeklySchedule: WEEKLY_SCHEDULE,
+                  });
                 } catch (err) {
                   showToast(err.message || 'Failed to export PDF.', 'error');
                 }
@@ -1250,7 +1160,7 @@ export default function FeaturedWorkoutSession() {
           {/* Week cards — Nike accordion style */}
           <div className="space-y-3">
             {Array.from({ length: PROGRAM.totalWeeks }, (_, i) => i + 1).map((week) => {
-              const weightBonus = Math.floor((week - 1) / 2) * 5;
+              const weightBonus = 0;
               const isExpanded = expandedWeek === week;
               return (
                 <div
@@ -1407,7 +1317,7 @@ export default function FeaturedWorkoutSession() {
 
   // DAY LIST VIEW — shows the 6 workouts for the selected week
   if (selectedWeek && !selectedDay) {
-    const weightBonus = Math.floor((selectedWeek - 1) / 2) * 5;
+    const weightBonus = 0;
     return (
       <div className="min-h-screen pb-24" style={{ background: 'linear-gradient(180deg, #1a1a1a 0%, #0d0d0d 40%, #111 70%, #0a0a0a 100%)' }}>
         {/* Ambient spotlight */}
@@ -1672,390 +1582,172 @@ export default function FeaturedWorkoutSession() {
     );
   }
 
-  // Exercise page
-  if (!exercise) return null;
-  const exEntries = entries[exercise.name] || exercise.sets.map((s) => ({ weight: s.suggestedWeight || '', reps: '' }));
-  // Weeks 1 & 2 act as a baseline cycle: show goal columns even on hide-goals exercises,
-  // but the goal value is derived from what the user enters once the set is completed.
-  const showGoals = !exercise.hideGoals || selectedWeek <= 2;
-  const useDynamicGoals = exercise.hideGoals && selectedWeek <= 2;
+  // Exercise page — session-style card (the real ExerciseCard), then the
+  // Up-next card, then "How This One Works".
+  if (!step) return null;
+  const nextStep = currentIdx < totalExercises - 1 ? steps[currentIdx + 1] : null;
+  const prevStep = currentIdx > 0 ? steps[currentIdx - 1] : null;
+  const stepTitle = (st) => st.map((e) => e.name).join(' + ');
+  const stepLabel = (st) => STEP_LABEL[st[0].technique] || 'Exercise';
+  const thisDone = stepDone(step);
 
   return (
-    <div className="min-h-screen bg-black pb-24" ref={containerRef}>
-      {/* Header */}
-      <div className="px-4 pt-6 mb-2 flex items-center justify-between">
+    <div className="min-h-screen bg-black pb-24 relative" ref={containerRef}>
+      {/* Dot grid */}
+      <div aria-hidden="true" className="fixed inset-0 pointer-events-none" style={{ zIndex: 0, backgroundImage: 'radial-gradient(rgba(255,255,255,0.03) 1px, transparent 1px)', backgroundSize: '28px 28px' }} />
+
+      {/* Top row */}
+      <div className="relative px-4 pt-6 mb-2 flex items-center justify-between" style={{ zIndex: 2 }}>
         <button onClick={goPrev} className="flex items-center gap-1 text-wf-red text-sm font-medium active:opacity-70">
-          <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
+          <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2} aria-hidden="true">
             <path strokeLinecap="round" strokeLinejoin="round" d="M15.75 19.5L8.25 12l7.5-7.5" />
           </svg>
           {currentIdx === 0 ? 'Overview' : 'Previous'}
         </button>
-        <span style={{ fontSize: '11px', color: 'rgba(255,255,255,0.4)', letterSpacing: '1px' }}>
+        <span style={{ fontSize: '11px', color: 'rgba(255,255,255,0.5)', letterSpacing: '1px' }}>
           {currentIdx + 1} / {totalExercises}
         </span>
       </div>
 
-      {/* Sticky exercise header — stays at top when scrolling */}
+      {/* Sticky exercise header */}
       <div className="sticky top-0 z-30 bg-black/90 backdrop-blur-xl" style={{ borderBottom: '1px solid rgba(255,255,255,0.06)' }}>
-        {/* Progress bar */}
         <div className="px-4 pt-2 pb-2">
           <div className="h-1.5 rounded-full bg-white/10 overflow-hidden">
-            <div
-              className="h-full rounded-full transition-all duration-500 ease-out"
-              style={{ width: `${progressPct}%`, background: 'linear-gradient(90deg, #ef4444, #f97316)' }}
-            />
+            <div className="h-full rounded-full transition-all duration-500 ease-out" style={{ width: `${progressPct}%`, background: 'linear-gradient(90deg, #ef4444, #f97316)' }} />
           </div>
         </div>
-        {/* Workout timer — inside sticky header */}
-        {timerStarted && !timerFloating && (
-          <div className={`px-4 pb-2 ${!pinTimer ? 'hidden' : ''}`} id="featured-timer">
-            <div className="rounded-lg overflow-hidden bg-black">
-              <div className="px-3 py-2 flex items-center justify-between">
-                <div className="flex items-center gap-2">
-                  <span className="text-[10px] text-wf-gray-500 uppercase tracking-widest font-semibold">Workout</span>
-                  <span className="bg-black/60 rounded-md px-2.5 py-1">
-                    <span className="text-lg font-mono-stat font-bold text-white tracking-wider" style={{ letterSpacing: '2px' }}>{formatTime(elapsed)}</span>
-                  </span>
-                </div>
-                <div className="flex items-center gap-2">
-                  <button
-                    onClick={(e) => { e.stopPropagation(); setTimerFloating(true); }}
-                    className="p-1.5 rounded-md text-wf-gray-500 active:scale-90 hover:text-white/70 transition-colors"
-                    title="Pop out timer"
-                  >
-                    <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
-                      <path strokeLinecap="round" strokeLinejoin="round" d="M13 5H1v14h18v-6M15 3h6m0 0v6m0-6L10 14" />
-                    </svg>
-                  </button>
-                  <button
-                    onClick={(e) => { e.stopPropagation(); setPinTimer(p => !p); }}
-                    className={`relative w-8 h-[18px] rounded-full transition-all duration-200 ${pinTimer ? '' : 'bg-wf-gray-700'}`}
-                    style={pinTimer ? { background: 'linear-gradient(to right, rgba(239,68,68,0.8), rgba(239,68,68,0.3))' } : {}}
-                    title={pinTimer ? 'Unpin timer' : 'Pin timer'}
-                  >
-                    {pinTimer && (
-                      <svg className="absolute left-[3px] top-[3px] w-[12px] h-[12px] text-white/70" viewBox="0 0 24 24" fill="currentColor">
-                        <path d="M18 8h-1V6c0-2.76-2.24-5-5-5S7 3.24 7 6v2H6c-1.1 0-2 .9-2 2v10c0 1.1.9 2 2 2h12c1.1 0 2-.9 2-2V10c0-1.1-.9-2-2-2zm-6 9c-1.1 0-2-.9-2-2s.9-2 2-2 2 .9 2 2-.9 2-2 2zM9 8V6c0-1.66 1.34-3 3-3s3 1.34 3 3v2H9z"/>
-                      </svg>
-                    )}
-                    <span className={`absolute top-[2px] left-[2px] w-[14px] h-[14px] rounded-full bg-white transition-transform duration-200 ${pinTimer ? 'translate-x-[14px]' : 'translate-x-0'}`} />
-                  </button>
-                </div>
-              </div>
-            </div>
-          </div>
-        )}
-        {/* Navigation arrows + exercise counter */}
+        {/* Day strip — every day follows the same steps */}
+        <ol aria-label={`${workout.name} exercises`} style={{ listStyle: 'none', margin: 0, padding: '2px 16px 8px', display: 'flex', gap: 4 }}>
+          {steps.map((st, i) => {
+            const on = i === currentIdx;
+            const done = stepDone(st);
+            return (
+              <li key={i} aria-current={on ? 'step' : undefined}>
+                <button
+                  type="button"
+                  onClick={() => { setRest(null); setCurrentIdx(i); window.scrollTo({ top: 0, behavior: 'instant' }); }}
+                  style={{ display: 'block', width: '100%', background: 'none', border: 'none', padding: '2px 0', cursor: 'pointer', textAlign: 'center', fontSize: 8, fontWeight: on ? 700 : 500, letterSpacing: '0.12em', textTransform: 'uppercase', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', color: on ? '#ef4444' : done ? 'rgba(255,255,255,0.6)' : 'rgba(255,255,255,0.45)' }}
+                >
+                  {done ? '✓ ' : ''}{stepLabel(st)}
+                </button>
+              </li>
+            );
+          })}
+        </ol>
         <div className="px-4 pb-2 flex items-center justify-between">
-          <button
-            onClick={goPrev}
-            disabled={currentIdx === 0}
-            aria-label="Previous exercise"
-            className={`w-9 h-9 rounded-full flex items-center justify-center active:scale-90 transition-all ${currentIdx === 0 ? 'opacity-20' : ''}`}
-          >
-            <svg className="w-5 h-5" style={{ color: 'rgba(239,68,68,0.7)' }} fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2.5}>
+          <button onClick={goPrev} disabled={currentIdx === 0} aria-label="Previous exercise"
+            className={`w-9 h-9 rounded-full flex items-center justify-center active:scale-90 transition-all ${currentIdx === 0 ? 'opacity-20' : ''}`}>
+            <svg className="w-5 h-5" style={{ color: 'rgba(239,68,68,0.8)' }} fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2.5} aria-hidden="true">
               <path strokeLinecap="round" strokeLinejoin="round" d="M15.75 19.5L8.25 12l7.5-7.5" />
             </svg>
           </button>
-          <div style={{ fontSize: '9px', color: 'rgba(239,68,68,0.6)', letterSpacing: '4px', textTransform: 'uppercase', fontWeight: 700 }}>
+          <div style={{ fontSize: '9px', color: 'rgba(239,68,68,0.8)', letterSpacing: '4px', textTransform: 'uppercase', fontWeight: 700 }}>
             Exercise {currentIdx + 1} of {totalExercises}
           </div>
-          <button
-            onClick={goNext}
-            disabled={currentIdx >= totalExercises - 1}
-            aria-label="Next exercise"
-            className={`w-9 h-9 rounded-full flex items-center justify-center active:scale-90 transition-all ${currentIdx >= totalExercises - 1 ? 'opacity-20' : ''}`}
-          >
-            <svg className="w-5 h-5" style={{ color: 'rgba(239,68,68,0.7)' }} fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2.5}>
+          <button onClick={goNext} disabled={currentIdx >= totalExercises - 1} aria-label="Next exercise"
+            className={`w-9 h-9 rounded-full flex items-center justify-center active:scale-90 transition-all ${currentIdx >= totalExercises - 1 ? 'opacity-20' : ''}`}>
+            <svg className="w-5 h-5" style={{ color: 'rgba(239,68,68,0.8)' }} fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2.5} aria-hidden="true">
               <path strokeLinecap="round" strokeLinejoin="round" d="M8.25 4.5l7.5 7.5-7.5 7.5" />
             </svg>
           </button>
         </div>
-        {/* Exercise name + timer */}
-        <div className="px-4 pb-3">
-          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-            <div>
-              <h2 style={{ fontSize: '20px', fontWeight: 800, color: 'white', lineHeight: 1.2 }}>
-                {exercise.name}
-              </h2>
-              <div style={{ fontSize: '10px', color: 'rgba(255,255,255,0.3)', marginTop: '2px', letterSpacing: '1px', textTransform: 'uppercase' }}>
-                {exercise.sets.length} sets · {exercise.setType?.replace('_', ' ') || 'straight'}
-              </div>
+        <div className="px-4 pb-3" style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12 }}>
+          <div style={{ minWidth: 0 }}>
+            <h2 style={{ fontSize: '20px', fontWeight: 800, color: 'white', lineHeight: 1.2, margin: 0 }}>{stepTitle(step)}</h2>
+            <div style={{ fontSize: '10px', color: 'rgba(255,255,255,0.5)', marginTop: '2px', letterSpacing: '1px', textTransform: 'uppercase' }}>
+              {stepLabel(step)} · {exerciseSummary(exercise)}
             </div>
-            {/* Compact timer when not pinned */}
-            {timerStarted && !pinTimer && !timerFloating && (
-              <div className="flex flex-col items-end gap-0.5 shrink-0">
-                <span style={{ fontSize: '8px', color: 'rgba(255,255,255,0.3)', letterSpacing: '2px', textTransform: 'uppercase', fontWeight: 600 }}>Workout Time</span>
-                <div className="flex items-center gap-1.5">
+          </div>
+          {timerStarted && !timerFloating && (
+            <div className="flex flex-col items-end gap-0.5 shrink-0">
+              <span style={{ fontSize: '8px', color: 'rgba(255,255,255,0.45)', letterSpacing: '2px', textTransform: 'uppercase', fontWeight: 600 }}>Workout Time</span>
+              <div className="flex items-center gap-1.5">
                 <span className="text-sm font-mono-stat font-bold text-wf-gray-400">{formatTime(elapsed)}</span>
-                <button
-                  onClick={(e) => { e.stopPropagation(); setTimerFloating(true); }}
-                  aria-label="Pop out timer"
-                  className="p-1 rounded text-wf-gray-500 active:scale-90"
-                >
-                  <svg className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
+                <button onClick={(e) => { e.stopPropagation(); setTimerFloating(true); }} aria-label="Pop out timer" className="p-1 rounded text-wf-gray-500 active:scale-90">
+                  <svg className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2} aria-hidden="true">
                     <path strokeLinecap="round" strokeLinejoin="round" d="M13 5H1v14h18v-6M15 3h6m0 0v6m0-6L10 14" />
                   </svg>
                 </button>
-                </div>
               </div>
-            )}
-          </div>
+            </div>
+          )}
         </div>
       </div>
 
-      <div className="px-4 pt-2">
-
-        {/* Video — moved above warm-up so users see the motion first */}
-        {exercise.videoUrl && (
-          <VideoLoop key={`${exercise.name}-${currentIdx}`} src={exercise.videoUrl} />
-        )}
-
-        {/* Warm Up */}
-        {exercise.warmupNotes && (
-          <div style={{
-            background: 'rgba(255,255,255,0.04)',
-            borderRadius: '14px',
-            padding: '16px',
-            border: '1px solid rgba(255,255,255,0.08)',
-            marginBottom: '16px',
-          }}>
-            <div style={{ fontSize: '9px', color: 'rgba(239,68,68,0.5)', letterSpacing: '3px', textTransform: 'uppercase', fontWeight: 600, marginBottom: '8px' }}>
-              Warm Up
-            </div>
-            <p style={{ fontSize: '14px', color: 'rgba(255,255,255,0.7)', lineHeight: 1.7 }}>
-              {exercise.warmupNotes}
-            </p>
-          </div>
-        )}
-
-        {/* How to Perform */}
-        {exercise.description && (
-          <div style={{
-            background: 'rgba(255,255,255,0.04)',
-            borderRadius: '14px',
-            padding: '16px',
-            border: '1px solid rgba(255,255,255,0.08)',
-            marginBottom: '16px',
-          }}>
-            <div style={{ fontSize: '9px', color: 'rgba(239,68,68,0.5)', letterSpacing: '3px', textTransform: 'uppercase', fontWeight: 600, marginBottom: '8px' }}>
-              How to Perform
-            </div>
-            <p style={{ fontSize: '14px', color: 'rgba(255,255,255,0.7)', lineHeight: 1.7, whiteSpace: 'pre-line' }}>
-              {exercise.description}
-            </p>
-          </div>
-        )}
-
-        {/* Scoreboard timer — above sets, below video */}
-        {exercise.scoreboardTimer && (
-          <ScoreboardTimer key={`${exercise.name}-${currentIdx}-scoreboard`} duration={exercise.scoreboardTimer} />
-        )}
-
-        {/* Sets */}
-        <div className="exercise-card-light-test glass-card" style={{
-          borderRadius: '14px',
-          border: '2px solid rgba(239,68,68,0.4)',
-          overflow: 'hidden',
-        }}>
-          {/* Column headers */}
-          <div className="px-4 pt-3 pb-2 flex items-center gap-2 text-[9px] uppercase text-wf-gray-400" style={{ letterSpacing: '1px' }}>
-            <div className="w-5 shrink-0" />
-            <div className="w-8 shrink-0 text-center">Set</div>
-            {showGoals && !exercise.hideWeight && <div className="flex-1 text-center">Goal Wt</div>}
-            {!exercise.hideWeight && <div className="flex-1 text-center">{showGoals ? 'Actual Wt' : 'Weight'}</div>}
-            {showGoals && <div className="flex-1 text-center">Goal Reps</div>}
-            <div className="flex-1 text-center">{showGoals ? 'Actual Reps' : 'Reps'}</div>
-          </div>
-
-          {exercise.sets.map((set, idx) => {
-            const entry = exEntries[idx] || {};
-            const isCompleted = completedSets.has(`${exercise.name}-${idx}`);
-            return (
-              <Fragment key={idx}>
-              <div
-                className={`px-4 py-3 flex items-center gap-2 border-t transition-colors duration-200 ${isCompleted ? 'bg-green-500/10' : ''}`}
-                style={{ borderColor: 'rgba(0,0,0,0.08)' }}
-              >
-                {/* Checkmark */}
-                <button
-                  onClick={() => handleToggleComplete(idx)}
-                  aria-label={isCompleted ? 'Mark set incomplete' : 'Mark set complete'}
-                  className={`w-5 h-5 rounded-full border-2 flex items-center justify-center shrink-0 transition-all duration-200 ${
-                    isCompleted ? 'bg-green-500 border-green-500' : 'border-wf-gray-500 bg-transparent'
-                  }`}
-                >
-                  {isCompleted && (
-                    <svg className="w-3 h-3 text-white" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={3}>
-                      <path strokeLinecap="round" strokeLinejoin="round" d="M4.5 12.75l6 6 9-13.5" />
-                    </svg>
-                  )}
-                </button>
-
-                {/* Set number */}
-                <div className="w-8 shrink-0 text-center text-xs text-wf-gray-400 font-medium">{set.setNumber}</div>
-
-                {/* Goal Weight */}
-                {showGoals && !exercise.hideWeight && (
-                  <div className="flex-1">
-                    <div className="w-full rounded-lg px-2 py-2.5 text-center text-sm bg-black/40 border border-white/5" style={{ color: 'rgba(239,68,68,0.6)', fontFamily: 'system-ui', fontWeight: 200, letterSpacing: '-1px' }}>
-                      {useDynamicGoals
-                        ? (isCompleted && entry.weight ? entry.weight : 0)
-                        : (set.suggestedWeight || '—')}
-                    </div>
-                  </div>
-                )}
-
-                {/* Actual Weight */}
-                {!exercise.hideWeight && (
-                  <div className="flex-1">
-                    <input
-                      type="number"
-                      inputMode="decimal"
-                      min="0"
-                      step="0.5"
-                      aria-label={`Set ${idx + 1} weight`}
-                      value={entry.weight ?? ''}
-                      placeholder={set.suggestedWeight ? String(set.suggestedWeight) : '0'}
-                      onChange={(e) => handleChange(idx, 'weight', e.target.value)}
-                      onFocus={(e) => e.target.select()}
-                      className={`w-full lcd-input rounded-lg px-2 py-2.5 text-center text-base focus:outline-none ${isCompleted ? 'completed text-white' : 'text-white'}`}
-                    />
-                  </div>
-                )}
-
-                {/* Goal Reps */}
-                {showGoals && (
-                  <div className="flex-1">
-                    <div className="w-full rounded-lg px-2 py-2.5 text-center text-sm bg-black/40 border border-white/5" style={{ color: 'rgba(239,68,68,0.6)', fontFamily: 'system-ui', fontWeight: 200, letterSpacing: '-1px' }}>
-                      {set.plannedReps || '—'}
-                    </div>
-                  </div>
-                )}
-
-                {/* Actual Reps */}
-                <div className="flex-1">
-                  <input
-                    type="number"
-                    inputMode="numeric"
-                    min="0"
-                    step="1"
-                    aria-label={`Set ${idx + 1} reps`}
-                    value={entry.reps ?? ''}
-                    placeholder={set.plannedReps ? String(set.plannedReps) : '0'}
-                    onChange={(e) => handleChange(idx, 'reps', e.target.value)}
-                    onFocus={(e) => e.target.select()}
-                    className={`w-full lcd-input rounded-lg px-2 py-2.5 text-center text-base focus:outline-none ${isCompleted ? 'completed text-white' : 'text-white'}`}
-                  />
-                </div>
-              </div>
-              {set.restAfter && (
-                <RestTimer duration={set.restAfter} isActive={isCompleted} />
-              )}
-              </Fragment>
-            );
-          })}
+      <div className="relative px-4 pt-2" style={{ zIndex: 1 }}>
+        {/* The sets card — the same card as a regular workout session */}
+        <div className={step.length > 1 ? 'mb-3' : ''}>
+          {step.map((ex, i) => (
+            <ExerciseCard
+              key={ex.key}
+              exercise={ex}
+              exerciseKey={ex.key}
+              entries={entries[ex.key]}
+              completedSets={completedSets}
+              onChange={handleChange}
+              onToggleComplete={handleToggleComplete}
+              onAddSet={handleAddSet}
+              onDeleteSet={extraSets[ex.key] > 0 ? handleDeleteSet : undefined}
+              goalOverrides={goalCellsFor(ex, entries[ex.key], restPauseTarget(ex))}
+              note={notes[ex.key] || ''}
+              onNoteChange={(_name, value) => setNotes((prev) => ({ ...prev, [ex.key]: value }))}
+              exerciseNumber={currentIdx + 1}
+              supersetPosition={step.length > 1 ? (i === 0 ? 'start' : i === step.length - 1 ? 'end' : 'middle') : null}
+              editableAfterCheck={ex.technique === 'ten_by_ten'}
+              demoOpenByDefault
+            />
+          ))}
         </div>
 
+        {/* Rest between sets (10 × 10, pull-ups) */}
+        {rest && (
+          // Sticks above the bottom nav so it stays in view while logging 10 × 10.
+          <div style={{ position: 'sticky', bottom: 'calc(env(safe-area-inset-bottom, 0px) + 84px)', zIndex: 20 }}>
+            <CardRestTimer key={rest.startedAt} seconds={rest.seconds} startedAt={rest.startedAt} label={rest.label} onSkip={() => setRest(null)} />
+          </div>
+        )}
+
+        {/* Finisher: 2 minutes to match Set 1 */}
+        {step.map((ex) => {
+          const timed = ex.sets.find((s) => s.setTimerSeconds);
+          return timed ? <ScoreboardTimer key={`${ex.key}-scoreboard`} duration={timed.setTimerSeconds} /> : null;
+        })}
       </div>
 
-      {/* Bottom navigation */}
-      <div className="px-4 py-6">
-        <div className="flex gap-3 justify-center items-center">
-          {currentIdx > 0 && (
-            <button
-              onClick={goPrev}
-              className="active:bg-white/10 transition-colors"
-              style={{
-                padding: '12px 40px',
-                borderRadius: '100px',
-                border: '1px solid rgba(255,255,255,0.7)',
-                background: 'transparent',
-                color: 'white',
-                fontSize: '11px',
-                fontWeight: 600,
-                letterSpacing: '0.2em',
-                textTransform: 'uppercase',
-                cursor: 'pointer',
-                boxShadow: '0 4px 15px rgba(0,0,0,0.3)',
-              }}
-            >
-              Previous
-            </button>
-          )}
-          {currentIdx < totalExercises - 1 ? (
-            <button
-              ref={nextBtnRef}
-              onClick={goNext}
-              className={`active:bg-white/10 transition-colors ${highlightNext ? 'animate-pulse' : ''}`}
-              style={{
-                padding: '12px 40px',
-                borderRadius: '100px',
-                border: '1px solid rgba(255,255,255,0.7)',
-                background: 'transparent',
-                color: 'white',
-                fontSize: '11px',
-                fontWeight: 600,
-                letterSpacing: '0.2em',
-                textTransform: 'uppercase',
-                cursor: 'pointer',
-                boxShadow: highlightNext ? '0 0 30px rgba(239,68,68,0.6), 0 0 60px rgba(239,68,68,0.3)' : '0 4px 15px rgba(0,0,0,0.3)',
-                transform: highlightNext ? 'scale(1.03)' : undefined,
-              }}
-            >
-              Next Exercise
-            </button>
-          ) : (
-            <button
-              ref={nextBtnRef}
-              onClick={() => {
-                clearInterval(timerRef.current);
-                setTimerFloating(false);
-                setShowSummary(true);
-                track('workout_session_completed', {
-                  program: 'wills_hypertrophy',
-                  week: selectedWeek,
-                  day: selectedDay,
-                  elapsedSeconds: elapsed,
-                  completedSets: completedSets.size,
-                  source: 'featured',
-                });
-              }}
-              className={`active:bg-white/10 transition-colors ${highlightNext ? 'animate-pulse' : ''}`}
-              style={{
-                padding: '12px 40px',
-                borderRadius: '100px',
-                border: '1px solid rgba(255,255,255,0.7)',
-                background: 'transparent',
-                color: 'white',
-                fontSize: '11px',
-                fontWeight: 600,
-                letterSpacing: '0.2em',
-                textTransform: 'uppercase',
-                cursor: 'pointer',
-                boxShadow: highlightNext ? '0 0 30px rgba(239,68,68,0.6), 0 0 60px rgba(239,68,68,0.3)' : '0 4px 15px rgba(0,0,0,0.3)',
-                transform: highlightNext ? 'scale(1.03)' : undefined,
-              }}
-            >
-              Complete Workout
-            </button>
-          )}
-        </div>
+      {/* Back link + Up-next card */}
+      <div className="relative px-4" style={{ zIndex: 1, padding: '20px 16px 24px' }}>
+        {prevStep && (
+          <button type="button" onClick={goPrev} style={{ display: 'flex', alignItems: 'center', gap: 6, background: 'none', border: 'none', padding: '0 2px 10px', color: 'rgba(255,255,255,0.6)', fontSize: 12.5, fontWeight: 500, cursor: 'pointer' }}>
+            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M15.75 19.5L8.25 12l7.5-7.5" /></svg>
+            Back to {stepLabel(prevStep)}
+          </button>
+        )}
+        {nextStep ? (
+          <UpNextCard number={currentIdx + 2} title={stepTitle(nextStep)} sub={exerciseSummary(nextStep[0])} ready={highlightNext && thisDone} onClick={goNext} />
+        ) : (
+          <UpNextCard last title="Complete Workout" sub={`${workout.name} · ${formatTime(elapsed)}`} ready={highlightNext && thisDone} onClick={completeWorkout} />
+        )}
+      </div>
+
+      {/* Explanation sits below the sets and buttons */}
+      <div className="relative px-4" style={{ zIndex: 1, paddingBottom: 40 }}>
+        <HowItWorks step={step} />
       </div>
 
       {/* Workout Summary */}
       {showSummary && workout && (() => {
+        const workout = { ...baseWorkout, exercises: exercisesWithExtras };
         const completedExercises = workout.exercises.filter((ex) => {
-          return ex.sets.some((_, si) => completedSets.has(`${ex.name}-${si}`));
+          return ex.sets.some((_, si) => completedSets.has(`${ex.key}-${si}`));
         });
         const totalSetsCompleted = completedSets.size;
         const totalSetsAvailable = workout.exercises.reduce((s, ex) => s + ex.sets.length, 0);
         // completed sets only — planned values that were typed but never
         // checkmarked don't count toward the share-image volume stat.
         const totalVolume = workout.exercises.reduce((vol, ex) => {
-          const exEntries = entries[ex.name] || [];
+          const exEntries = entries[ex.key] || [];
           return vol + exEntries.reduce((sum, e, i) => {
-            if (!completedSets.has(`${ex.name}-${i}`)) return sum;
+            if (!completedSets.has(`${ex.key}-${i}`)) return sum;
             const w = Number(e.weight) || 0;
             const r = Number(e.reps) || 0;
             return sum + (w > 0 ? w * r : 0);
@@ -2071,7 +1763,7 @@ export default function FeaturedWorkoutSession() {
           totalSets: totalSetsAvailable,
           totalVolume,
           formatTime,
-          getEntryKey: (_list, ex) => ex.name,
+          getEntryKey: (_list, ex) => ex.key,
         };
 
         const openShareMenu = async () => {
@@ -2138,7 +1830,7 @@ export default function FeaturedWorkoutSession() {
             const dateLabel = today.toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
             const name = `${workout.name} - ${dateLabel}`;
             const templateExercises = workout.exercises.filter((ex) => !ex.isSectionHeader).map((ex) => {
-              const exEntries = entries[ex.name] || [];
+              const exEntries = entries[ex.key] || [];
               return {
                 name: ex.name,
                 setType: ex.setType || 'straight',
@@ -2238,7 +1930,7 @@ export default function FeaturedWorkoutSession() {
                       Exercises
                     </p>
                     {workout.exercises.map((ex, i) => {
-                      const exCompleted = ex.sets.filter((_, si) => completedSets.has(`${ex.name}-${si}`)).length;
+                      const exCompleted = ex.sets.filter((_, si) => completedSets.has(`${ex.key}-${si}`)).length;
                       const allDone = exCompleted === ex.sets.length;
                       return (
                         <div key={i} className="flex items-center gap-3" style={{ padding: '10px 0', borderBottom: i < workout.exercises.length - 1 ? '1px solid rgba(255,255,255,0.04)' : 'none' }}>

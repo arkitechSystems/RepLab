@@ -262,7 +262,7 @@ const SUPERSET_CARD_SHAPE = {
   end: 'rounded-b-[18px]',
 };
 
-function ExerciseCard({ exercise, exerciseKey, entries, pbs, onChange, onBlur, readOnly, inputsLocked, onLockedTap, onCompletedSetTap, completedSets, autoFilled, userEdited, onToggleComplete, onAddSet, onDeleteSet, onReorderSets, onSwapExercise, onAddExercise, onDeleteExercise, onMoveUp, onMoveDown, onShowPRs, note, onNoteChange, weightSuggestion, onApplySuggestion, onApplyCalculatedWeight, goalOverrides, onGoalChange, allWorkoutExercises, lastEntries, forceShowDemo, mode = 'session', dataTutorial, showGoalWeight = true, showGoalReps = true, showSetType = true, exerciseNumber, cardioEnabled = false, cardioSelections, onCardioChange, cardTheme = 'light', onEnterFullScreen, fullScreen = false, onOpenSupersetPicker, supersetPosition = null, layoutKey = null }) {
+function ExerciseCard({ exercise, exerciseKey, entries, pbs, onChange, onBlur, readOnly, inputsLocked, onLockedTap, onCompletedSetTap, completedSets, autoFilled, userEdited, onToggleComplete, onAddSet, onDeleteSet, onReorderSets, onSwapExercise, onAddExercise, onDeleteExercise, onMoveUp, onMoveDown, onShowPRs, note, onNoteChange, weightSuggestion, onApplySuggestion, onApplyCalculatedWeight, goalOverrides, onGoalChange, allWorkoutExercises, lastEntries, forceShowDemo, mode = 'session', dataTutorial, showGoalWeight = true, showGoalReps = true, showSetType = true, exerciseNumber, cardioEnabled = false, cardioSelections, onCardioChange, cardTheme = 'light', onEnterFullScreen, fullScreen = false, onOpenSupersetPicker, supersetPosition = null, layoutKey = null, editableAfterCheck = false, demoOpenByDefault = false }) {
   // 'light' = #e8e8e8 card with dark text (default)
   // 'dark'  = transparent card, white text — page bg shows through
   // Card colour follows the page: the session's default black page gets
@@ -303,11 +303,12 @@ function ExerciseCard({ exercise, exerciseKey, entries, pbs, onChange, onBlur, r
   // (scrolling) mode is for advanced users — demo stays collapsed by default.
   // The button still toggles per-exercise; on navigating to the next
   // exercise in full-screen, the effect below re-opens the demo.
-  const [showDemoLocal, setShowDemoLocal] = useState(() => fullScreen && !!videoId);
+  // demoOpenByDefault (guided Featured program) opens it the same way.
+  const [showDemoLocal, setShowDemoLocal] = useState(() => (fullScreen || demoOpenByDefault) && !!videoId);
   useEffect(() => {
-    if (!fullScreen) return;
+    if (!fullScreen && !demoOpenByDefault) return;
     setShowDemoLocal(!!videoId);
-  }, [exerciseKey, fullScreen, videoId]);
+  }, [exerciseKey, fullScreen, demoOpenByDefault, videoId]);
   const showDemo = forceShowDemo || showDemoLocal;
   const [deleteIdx, setDeleteIdx] = useState(null);
   const deleteSetTrapRef = useFocusTrap(deleteIdx !== null);
@@ -956,12 +957,20 @@ function ExerciseCard({ exercise, exerciseKey, entries, pbs, onChange, onBlur, r
           const setKey = `${keyName}-${idx}`;
           const isCompleted = !isTemplate && completedSets?.has(setKey);
           const isAutoFill = !isTemplate && autoFilled?.has(setKey) && !isCompleted;
-          const isActive = !isTemplate && idx === firstIncompleteIdx;
-          const isSwipeable = !isTemplate && !readOnly;
+          // Optional program row fields (Featured program; off for every
+          // other workout): setLabel ('2A'), groupHeader ('Rest-pause'),
+          // restLineBefore ('Rest 10 seconds'), subRow (a rest-pause B row:
+          // no check tile, checked with its A row) and weightLocked.
+          const isSubRow = !!set.subRow;
+          const isActive = !isTemplate && !isSubRow && idx === firstIncompleteIdx;
+          const isSwipeable = !isTemplate && !readOnly && !isSubRow;
           // A checked set's weight, reps and set type are frozen so a PR can't
           // be changed by accident — uncheck the set to edit it.
-          const setLocked = isCompleted && !!onToggleComplete;
-          const setType = entry.setType || exercise.setType || 'straight';
+          const setLocked = isCompleted && !!onToggleComplete && !editableAfterCheck;
+          const weightLocked = setLocked || !!set.weightLocked;
+          // Program rows (set labels) carry their own type: a rest-pause
+          // exercise's straight first set still shows STD.
+          const setType = entry.setType || (set.setLabel ? set.setType : null) || exercise.setType || 'straight';
           const typeChip = setType === 'straight'
             ? { text: 'STD', color: 'rgba(var(--ink),0.65)', bg: 'rgba(var(--ink),0.06)', border: 'rgba(var(--ink),0.14)' }
             : setType === 'warm_up'
@@ -1007,7 +1016,7 @@ function ExerciseCard({ exercise, exerciseKey, entries, pbs, onChange, onBlur, r
                 position: 'relative', display: 'flex', alignItems: 'center', gap: 6, padding: '7px 12px',
                 // Divider drawn as an inset shadow over the opaque row background
                 // (a translucent border would let the swipe panels show through).
-                boxShadow: idx === 0 ? 'none' : 'inset 0 1px 0 rgba(var(--ink),0.06)',
+                boxShadow: (idx === 0 || set.groupHeader || set.restLineBefore) ? 'none' : 'inset 0 1px 0 rgba(var(--ink),0.06)',
                 background: `linear-gradient(${rowTint}, ${rowTint}), var(--row)`,
               }}
               onTouchStart={isSwipeable ? (e) => handleTouchStart(idx, e) : undefined}
@@ -1027,7 +1036,8 @@ function ExerciseCard({ exercise, exerciseKey, entries, pbs, onChange, onBlur, r
               )}
 
               {/* Checkmark — session mode only */}
-              {showCheckCol && (
+              {showCheckCol && isSubRow && <span aria-hidden="true" style={{ flex: '0 0 30px' }} />}
+              {showCheckCol && !isSubRow && (
                 <button
                   type="button"
                   onClick={() => onToggleComplete(exercise.name, idx)}
@@ -1053,7 +1063,7 @@ function ExerciseCard({ exercise, exerciseKey, entries, pbs, onChange, onBlur, r
                   <select> over the column; the chip shows the shorthand. */}
               <div style={{ flex: '0 0 34px', width: 34, position: 'relative', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 3 }}>
                 <span className="xc-mono" style={{ fontSize: 13, fontWeight: 600, color: 'rgba(var(--ink),0.75)', lineHeight: 1 }}>
-                  {isTemplate ? idx + 1 : set.setNumber}
+                  {isTemplate ? idx + 1 : (set.setLabel || set.setNumber)}
                 </span>
                 {showSetType && (
                   <>
@@ -1146,7 +1156,7 @@ function ExerciseCard({ exercise, exerciseKey, entries, pbs, onChange, onBlur, r
                   }}
                   onBlur={() => onBlur?.(exercise.name, idx, 'weight')}
                   data-no-drag=""
-                  onPointerDown={(readOnly || inputsLocked || setLocked || cardioMode) ? undefined : (e) => {
+                  onPointerDown={(readOnly || inputsLocked || weightLocked || cardioMode) ? undefined : (e) => {
                     if (plateCalcLongPressRef.current) clearTimeout(plateCalcLongPressRef.current);
                     longPressStartRef.current = { x: e.clientX, y: e.clientY };
                     plateCalcLongPressRef.current = setTimeout(() => {
@@ -1158,9 +1168,9 @@ function ExerciseCard({ exercise, exerciseKey, entries, pbs, onChange, onBlur, r
                   onPointerCancel={() => { if (plateCalcLongPressRef.current) { clearTimeout(plateCalcLongPressRef.current); plateCalcLongPressRef.current = null; } }}
                   onPointerLeave={() => { if (plateCalcLongPressRef.current) { clearTimeout(plateCalcLongPressRef.current); plateCalcLongPressRef.current = null; } }}
                   onContextMenu={(e) => { e.preventDefault(); e.stopPropagation(); }}
-                  readOnly={readOnly || inputsLocked || setLocked}
+                  readOnly={readOnly || inputsLocked || weightLocked}
                   className="xc-input disabled:opacity-50"
-                  style={inputStyle}
+                  style={set.weightLocked && !isCompleted ? { ...inputStyle, color: 'rgba(var(--ink),0.45)' } : inputStyle}
                   disabled={readOnly}
                 />
               </div>
@@ -1347,6 +1357,20 @@ function ExerciseCard({ exercise, exerciseKey, entries, pbs, onChange, onBlur, r
           // reorder handler (template editing has its own UX, readOnly
           // mode is read-only).
           const dragDisabled = !onReorderSets || readOnly || isTemplate || isCompleted;
+          const preRow = (set.groupHeader || set.restLineBefore) ? (
+            <>
+              {set.groupHeader && (
+                <div style={{ background: 'var(--row)', padding: '9px 12px 1px 48px', boxShadow: 'inset 0 1px 0 rgba(var(--ink),0.06)' }}>
+                  <p className="xc-mono" style={{ fontSize: 7.5, letterSpacing: '0.2em', textTransform: 'uppercase', color: XC_RED, margin: 0 }}>{set.groupHeader}</p>
+                </div>
+              )}
+              {set.restLineBefore && (
+                <div style={{ background: 'var(--row)', padding: '1px 12px 2px 48px' }}>
+                  <p style={{ fontSize: 11.5, lineHeight: 1.4, color: 'rgba(var(--ink),0.78)', margin: 0 }}>{set.restLineBefore}</p>
+                </div>
+              )}
+            </>
+          ) : null;
           // In session mode, wrap with swipe support. Action backgrounds
           // sit behind the row and are revealed as the row is dragged:
           //   • swipe right → green Complete (left edge)
@@ -1354,6 +1378,7 @@ function ExerciseCard({ exercise, exerciseKey, entries, pbs, onChange, onBlur, r
           if (!isTemplate && !readOnly) {
             return (
               <SortableSetRow key={idx} id={idx} disabled={dragDisabled}>
+                {preRow}
                 <div className="relative overflow-hidden">
                   {/* Green Complete — revealed when row is swiped right */}
                   <div
@@ -1390,7 +1415,7 @@ function ExerciseCard({ exercise, exerciseKey, entries, pbs, onChange, onBlur, r
 
           return (
             <SortableSetRow key={idx} id={idx} disabled={dragDisabled}>
-              {rowContent}{cardioCard}
+              {preRow}{rowContent}{cardioCard}
             </SortableSetRow>
           );
         })}

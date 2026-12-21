@@ -84,6 +84,25 @@ describe('buildSessionWorkoutData', () => {
     expect(wd.exercises[2]).not.toHaveProperty('supersetLabel');
   });
 
+  it('carries program notes, video, technique and guided-program row fields', () => {
+    const t = template();
+    t.exercises[1] = {
+      ...t.exercises[1],
+      programNotes: 'Pause 1 inch off the chest',
+      videoUrl: 'https://cdn.example/bench.mp4',
+      technique: 'rest_pause',
+      sets: [
+        { setNumber: 1, plannedReps: 8, suggestedWeight: 0, setType: 'rest_pause', setLabel: '2A', targetText: 'Fail', restSeconds: 10 },
+        { setNumber: 2, plannedReps: 0, suggestedWeight: 0, setType: 'rest_pause', setLabel: '2B', setTimerSeconds: 120 },
+      ],
+    };
+    const ex = buildSessionWorkoutData(t, {}, 999).exercises[1];
+    expect(ex).toMatchObject({ programNotes: 'Pause 1 inch off the chest', videoUrl: 'https://cdn.example/bench.mp4', technique: 'rest_pause' });
+    expect(ex.sets[0]).toMatchObject({ setLabel: '2A', targetText: 'Fail', restSeconds: 10 });
+    expect(ex.sets[1]).toMatchObject({ setLabel: '2B', setTimerSeconds: 120 });
+    expect(buildSessionWorkoutData(template(), {}, USER).exercises[2]).not.toHaveProperty('technique');
+  });
+
   it('builds one blank entry per set', () => {
     expect(blankEntriesFor(template())).toEqual([
       { exerciseName: 'Bench Press', setNumber: 1, weight: 0, reps: 0 },

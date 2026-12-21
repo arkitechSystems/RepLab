@@ -30,6 +30,9 @@ export function buildSessionWorkoutData(tmpl, volumeGoals, userId) {
         setType: exSetType,
         ...(ex.exerciseDescription ? { exerciseDescription: ex.exerciseDescription } : {}),
         ...(ex.supersetLabel ? { supersetLabel: ex.supersetLabel } : {}),
+        ...(ex.programNotes ? { programNotes: ex.programNotes } : {}),
+        ...(ex.videoUrl ? { videoUrl: ex.videoUrl } : {}),
+        ...(ex.technique ? { technique: ex.technique } : {}),
         sets: (ex.sets || []).map((s) => {
           const out = {
             setNumber: s.setNumber,
@@ -37,6 +40,11 @@ export function buildSessionWorkoutData(tmpl, volumeGoals, userId) {
             suggestedWeight: goal ? goal.weight : (s.suggestedWeight ?? 0),
             setType: s.setType || exSetType,
           };
+          // Guided-program row fields (set label, goal text, rest, timer).
+          if (s.setLabel) out.setLabel = s.setLabel;
+          if (s.targetText) out.targetText = s.targetText;
+          if (s.restSeconds != null) out.restSeconds = s.restSeconds;
+          if (s.setTimerSeconds != null) out.setTimerSeconds = s.setTimerSeconds;
           if (s.goalWeight != null) out.goalWeight = s.goalWeight;
           if (s.goalReps != null) out.goalReps = s.goalReps;
           if (ownTemplate) {
