@@ -1186,7 +1186,7 @@ export default function FeaturedWorkoutSession() {
                         WEEK {week}
                       </div>
                       <div className="text-[11px] text-white/25 font-light mt-1">
-                        {PROGRAM.daysPerWeek.map(d => WORKOUTS[d].name).join(' · ')}
+                        {PROGRAM.daysPerWeek.map(d => WORKOUTS[d]?.name).filter(Boolean).join(' · ') || 'Coming soon'}
                       </div>
                     </div>
                     <svg className="w-4 h-4 shrink-0 transition-transform duration-200" style={{ color: 'rgba(255,255,255,0.2)', transform: isExpanded ? 'rotate(90deg)' : 'none' }} fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
