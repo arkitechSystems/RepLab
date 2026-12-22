@@ -1176,16 +1176,21 @@ function ExerciseCard({ exercise, exerciseKey, entries, pbs, onChange, onBlur, r
               </div>
               )}
 
-              {/* Goal reps cell (long-press to edit). Cardio cards show last
-                  session's value with its unit, read-only. */}
+              {/* Goal reps cell (long-press to edit). Cardio cards show the
+                  program's goal (goalOverrides, in minutes) when there is
+                  one, else last session's value with its unit, read-only. */}
               {cardioMode && showGoalReps && (
                 <div className="xc-cell" style={goalCellStyle}>
                   {(() => {
+                    const planned = Number(goalOverrides?.[idx]?.reps);
                     const last = lastEntries?.[idx] || (idx >= (lastEntries?.length || 0) ? lastEntries?.[0] : null);
                     const v = Number(last?.cardioValue);
+                    const text = Number.isFinite(planned) && planned > 0
+                      ? `${planned} ${metricUnit('time', exercise.name)}`
+                      : Number.isFinite(v) && v > 0 ? `${Math.round(v * 100) / 100} ${metricUnit(last.cardioMetric, exercise.name)}` : '—';
                     return (
                       <div className="xc-mono select-none" style={{ ...goalLineStyle, fontSize: 12 }}>
-                        {Number.isFinite(v) && v > 0 ? `${Math.round(v * 100) / 100} ${metricUnit(last.cardioMetric, exercise.name)}` : '—'}
+                        {text}
                       </div>
                     );
                   })()}
