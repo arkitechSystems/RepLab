@@ -53,6 +53,48 @@ function CardRestTimer({ seconds, startedAt, label, onSkip }) {
   );
 }
 
+// 10 × 10: a rest row between two sets, inside the sets card. Waiting (the set
+// above isn't checked) → counting down from `seconds` once it is → "Rest done".
+// `startedAt` is a time, 'skipped', or null; `aboveDone` = the set above is checked.
+function SetRestRow({ seconds, startedAt, aboveDone, onSkip }) {
+  const running = typeof startedAt === 'number';
+  const [now, setNow] = useState(Date.now());
+  useEffect(() => {
+    if (!running) return undefined;
+    const id = setInterval(() => setNow(Date.now()), 250);
+    return () => clearInterval(id);
+  }, [running, startedAt]);
+  const remaining = running ? Math.max(0, Math.ceil(seconds - (now - startedAt) / 1000)) : seconds;
+  // Checked earlier (restored from a save) or skipped counts as done.
+  const done = startedAt === 'skipped' || (aboveDone && !running) || (running && remaining === 0);
+  const active = running && !done;
+  useEffect(() => {
+    if (running && remaining === 0 && navigator.vibrate) navigator.vibrate([60, 40, 60]);
+  }, [running, remaining === 0]);
+  const pct = active ? Math.min(100, ((now - startedAt) / 1000 / seconds) * 100) : done ? 100 : 0;
+  const color = done ? '#3ea868' : active ? '#ef4444' : ink(0.35);
+  const fmt = (s) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
+  return (
+    <div role="timer" aria-live={active ? 'polite' : undefined}
+      style={{ position: 'relative', overflow: 'hidden', display: 'flex', alignItems: 'center', gap: 10, padding: '6px 12px 6px 48px', minHeight: 34,
+        background: active ? 'rgba(239,68,68,0.07)' : 'var(--row)', boxShadow: 'inset 0 1px 0 rgba(var(--ink),0.06)' }}>
+      <div aria-hidden="true" style={{ position: 'absolute', left: 0, bottom: 0, height: 2, width: `${pct}%`, background: color, opacity: active || done ? 1 : 0, transition: 'width .25s linear' }} />
+      <span style={{ fontFamily: XC_MONO, fontSize: 8.5, letterSpacing: '0.2em', textTransform: 'uppercase', color }}>
+        {done ? 'Rest done' : 'Rest'}
+      </span>
+      <span style={{ fontFamily: XC_MONO, fontSize: active ? 16 : 13, fontWeight: 700, color: active ? '#fff' : ink(0.45), fontVariantNumeric: 'tabular-nums' }}>
+        {done ? fmt(seconds) : fmt(remaining)}
+      </span>
+      <span style={{ flex: 1 }} />
+      {active && (
+        <button type="button" onClick={onSkip} style={{ height: 24, padding: '0 9px', borderRadius: 8, background: ink(0.04), border: `1px solid ${ink(0.12)}`, color: ink(0.8), fontFamily: XC_MONO, fontSize: 8.5, letterSpacing: '0.14em', textTransform: 'uppercase', cursor: 'pointer' }}>
+          Skip
+        </button>
+      )}
+    </div>
+  );
+}
+
 // "How This One Works" card, with one square tile per set (a rest-pause set's
 // tile shows its two rows). Long set lists (10 × 10) skip the tiles.
 function HowItWorks({ step }) {
@@ -210,7 +252,7 @@ function ScoreboardTimerBasic({ duration }) {
 //   (9) shimmer band sweeping the progress bar while running
 //  (10) ambient red halo while running, fades on pause
 // ============================================================================
-function ScoreboardTimer({ duration }) {
+function ScoreboardTimer({ duration, startSignal }) {
   const [elapsedMs, setElapsedMs] = useState(0);
   const [running, setRunning] = useState(false);
   const [completed, setCompleted] = useState(false);
@@ -271,6 +313,12 @@ function ScoreboardTimer({ duration }) {
       baseElapsedRef.current = elapsedMs;
     };
   }, [running, duration]);
+
+  // Finisher: checking Set 1 starts the clock (same as tapping Start), unless
+  // it is already running or finished.
+  useEffect(() => {
+    if (startSignal && !running && !completed) setRunning(true);
+  }, [startSignal]);
 
   const handleStart = () => {
     if (elapsedMs >= duration * 1000) {
@@ -653,6 +701,11 @@ export default function FeaturedWorkoutSession() {
 
   // Rest timer between sets: { seconds, startedAt, label }.
   const [rest, setRest] = useState(null);
+  // 10 × 10 rest rows between sets: { '<exKey>-<setIdx>': startedAt | 'skipped' }
+  // for the row above set setIdx (it starts when set setIdx − 1 is checked).
+  const [restRows, setRestRows] = useState({});
+  // Finisher 2-minute clock: { [exKey]: time Set 1 was checked } starts it.
+  const [finisherStarts, setFinisherStarts] = useState({});
 
   // ── Program data (GET /programs + /templates; the saved copy offline) ──
   const [programData, setProgramData] = useState(null);
@@ -698,6 +751,8 @@ export default function FeaturedWorkoutSession() {
     setExtraSets({});
     setHighlightNext(false);
     setRest(null);
+    setRestRows({});
+    setFinisherStarts({});
     try {
       const saved = JSON.parse(localStorage.getItem(backupKey));
       if (saved) {
@@ -926,8 +981,21 @@ export default function FeaturedWorkoutSession() {
       if (isDone) next.delete(k(i)); else next.add(k(i));
     }
     setCompletedSets(next);
+    // 10 × 10: the rest row under this set starts (or resets when unchecked).
+    const restRow = ex.technique === 'ten_by_ten' && ex.sets[setIdx].restSeconds && setIdx < ex.sets.length - 1;
+    if (restRow) {
+      setRestRows((prev) => {
+        const n = { ...prev };
+        if (isDone) delete n[k(setIdx + 1)]; else n[k(setIdx + 1)] = Date.now();
+        return n;
+      });
+    }
     if (isDone) return;
     if (navigator.vibrate) navigator.vibrate(15);
+    // Finisher: Set 1 done → the 2-minute clock for Set 2 starts.
+    if (setIdx === 0 && ex.sets.some((s) => s.setTimerSeconds)) {
+      setFinisherStarts((prev) => ({ ...prev, [ex.key]: Date.now() }));
+    }
     // The rest-pause B row's weight is always its A row's.
     if (ex.sets[setIdx + 1]?.subRow) {
       setEntries((prev) => {
@@ -939,7 +1007,9 @@ export default function FeaturedWorkoutSession() {
     // Timed rest (10 × 10 = 60 s, pull-ups = 30 s) starts the moment a set is checked.
     const end = groupEnd(setIdx);
     const restSeconds = ex.sets[setIdx].restSeconds;
-    if (restSeconds && end < ex.sets.length - 1) {
+    if (restRow) {
+      setRest(null); // shown in the rest row instead
+    } else if (restSeconds && end < ex.sets.length - 1) {
       const nextSet = ex.sets[end + 1];
       setRest({ seconds: restSeconds, startedAt: Date.now(), label: `Set ${nextSet.setLabel || end + 2}` });
     } else {
@@ -947,19 +1017,7 @@ export default function FeaturedWorkoutSession() {
     }
   }
 
-  function handleAddSet(name) {
-    const ex = exOnScreen(name);
-    if (!ex) return;
-    setExtraSets((prev) => ({ ...prev, [ex.key]: (prev[ex.key] || 0) + 1 }));
-  }
-  function handleDeleteSet(name) {
-    const ex = exOnScreen(name);
-    if (!ex || !(extraSets[ex.key] > 0)) return;
-    const lastIdx = ex.sets.length - 1;
-    setCompletedSets((prev) => { const n = new Set(prev); n.delete(`${ex.key}-${lastIdx}`); return n; });
-    setEntries((prev) => ({ ...prev, [ex.key]: (prev[ex.key] || []).slice(0, lastIdx) }));
-    setExtraSets((prev) => ({ ...prev, [ex.key]: prev[ex.key] - 1 }));
-  }
+  // No Add set / Remove set in the Featured workout: the program sets the sets.
 
   // ── Save as a real workout (queued per day; waits offline, sends on reconnect) ──
   const buildSaveBody = () => {
@@ -1686,8 +1744,6 @@ export default function FeaturedWorkoutSession() {
               completedSets={completedSets}
               onChange={handleChange}
               onToggleComplete={handleToggleComplete}
-              onAddSet={handleAddSet}
-              onDeleteSet={extraSets[ex.key] > 0 ? handleDeleteSet : undefined}
               goalOverrides={goalCellsFor(ex, entries[ex.key], restPauseTarget(ex))}
               note={notes[ex.key] || ''}
               onNoteChange={(_name, value) => setNotes((prev) => ({ ...prev, [ex.key]: value }))}
@@ -1695,6 +1751,25 @@ export default function FeaturedWorkoutSession() {
               supersetPosition={step.length > 1 ? (i === 0 ? 'start' : i === step.length - 1 ? 'end' : 'middle') : null}
               editableAfterCheck={ex.technique === 'ten_by_ten'}
               demoOpenByDefault
+              aboveNotes={(() => {
+                // Finisher: the 2-minute clock sits in the card, above Add Notes.
+                const timed = ex.sets.find((s) => s.setTimerSeconds);
+                return timed ? <ScoreboardTimer key={`${ex.key}-scoreboard`} duration={timed.setTimerSeconds} startSignal={finisherStarts[ex.key]} /> : null;
+              })()}
+              renderBeforeSet={ex.technique === 'ten_by_ten' ? (idx) => {
+                const restSeconds = ex.sets[idx - 1]?.restSeconds;
+                if (!idx || !restSeconds) return null;
+                const key = `${ex.key}-${idx}`;
+                return (
+                  <SetRestRow
+                    key={`rest-${key}-${restRows[key] ?? 'wait'}`}
+                    seconds={restSeconds}
+                    startedAt={restRows[key] ?? null}
+                    aboveDone={completedSets.has(`${ex.key}-${idx - 1}`)}
+                    onSkip={() => setRestRows((prev) => ({ ...prev, [key]: 'skipped' }))}
+                  />
+                );
+              } : undefined}
             />
           ))}
         </div>
@@ -1707,11 +1782,6 @@ export default function FeaturedWorkoutSession() {
           </div>
         )}
 
-        {/* Finisher: 2 minutes to match Set 1 */}
-        {step.map((ex) => {
-          const timed = ex.sets.find((s) => s.setTimerSeconds);
-          return timed ? <ScoreboardTimer key={`${ex.key}-scoreboard`} duration={timed.setTimerSeconds} /> : null;
-        })}
       </div>
 
       {/* Back link + Up-next card */}

@@ -262,7 +262,7 @@ const SUPERSET_CARD_SHAPE = {
   end: 'rounded-b-[18px]',
 };
 
-function ExerciseCard({ exercise, exerciseKey, entries, pbs, onChange, onBlur, readOnly, inputsLocked, onLockedTap, onCompletedSetTap, completedSets, autoFilled, userEdited, onToggleComplete, onAddSet, onDeleteSet, onReorderSets, onSwapExercise, onAddExercise, onDeleteExercise, onMoveUp, onMoveDown, onShowPRs, note, onNoteChange, weightSuggestion, onApplySuggestion, onApplyCalculatedWeight, goalOverrides, onGoalChange, allWorkoutExercises, lastEntries, forceShowDemo, mode = 'session', dataTutorial, showGoalWeight = true, showGoalReps = true, showSetType = true, exerciseNumber, cardioEnabled = false, cardioSelections, onCardioChange, cardTheme = 'light', onEnterFullScreen, fullScreen = false, onOpenSupersetPicker, supersetPosition = null, layoutKey = null, editableAfterCheck = false, demoOpenByDefault = false }) {
+function ExerciseCard({ exercise, exerciseKey, entries, pbs, onChange, onBlur, readOnly, inputsLocked, onLockedTap, onCompletedSetTap, completedSets, autoFilled, userEdited, onToggleComplete, onAddSet, onDeleteSet, onReorderSets, onSwapExercise, onAddExercise, onDeleteExercise, onMoveUp, onMoveDown, onShowPRs, note, onNoteChange, weightSuggestion, onApplySuggestion, onApplyCalculatedWeight, goalOverrides, onGoalChange, allWorkoutExercises, lastEntries, forceShowDemo, mode = 'session', dataTutorial, showGoalWeight = true, showGoalReps = true, showSetType = true, exerciseNumber, cardioEnabled = false, cardioSelections, onCardioChange, cardTheme = 'light', onEnterFullScreen, fullScreen = false, onOpenSupersetPicker, supersetPosition = null, layoutKey = null, editableAfterCheck = false, demoOpenByDefault = false, renderBeforeSet, aboveNotes = null }) {
   // 'light' = #e8e8e8 card with dark text (default)
   // 'dark'  = transparent card, white text — page bg shows through
   // Card colour follows the page: the session's default black page gets
@@ -484,14 +484,15 @@ function ExerciseCard({ exercise, exerciseKey, entries, pbs, onChange, onBlur, r
     }
 
     if (swipeActive.current) {
-      const clamped = Math.max(-100, Math.min(100, dx));
+      // No delete handler (Featured workout) → no swipe-left.
+      const clamped = Math.max(onDeleteSet ? -100 : 0, Math.min(100, dx));
       const rowEl = swipeRowRefs.current[touchStartPos.current.idx];
       if (rowEl) {
         rowEl.style.transition = 'none';
         rowEl.style.transform = `translateX(${clamped}px)`;
       }
     }
-  }, [isTemplate]);
+  }, [isTemplate, onDeleteSet]);
 
   const handleTouchEnd = useCallback(() => {
 
@@ -1362,8 +1363,12 @@ function ExerciseCard({ exercise, exerciseKey, entries, pbs, onChange, onBlur, r
           // reorder handler (template editing has its own UX, readOnly
           // mode is read-only).
           const dragDisabled = !onReorderSets || readOnly || isTemplate || isCompleted;
-          const preRow = (set.groupHeader || set.restLineBefore) ? (
+          // renderBeforeSet: the caller's own row above this set (the Featured
+          // 10 × 10 rest timers between sets).
+          const beforeSet = renderBeforeSet?.(idx) || null;
+          const preRow = (beforeSet || set.groupHeader || set.restLineBefore) ? (
             <>
+              {beforeSet}
               {set.groupHeader && (
                 <div style={{ background: 'var(--row)', padding: '9px 12px 1px 48px', boxShadow: 'inset 0 1px 0 rgba(var(--ink),0.06)' }}>
                   <p className="xc-mono" style={{ fontSize: 7.5, letterSpacing: '0.2em', textTransform: 'uppercase', color: XC_RED, margin: 0 }}>{set.groupHeader}</p>
@@ -1398,8 +1403,8 @@ function ExerciseCard({ exercise, exerciseKey, entries, pbs, onChange, onBlur, r
                       <span className="text-[10px] font-bold uppercase tracking-wider">Complete</span>
                     </div>
                   </div>
-                  {/* Red Delete — revealed when row is swiped left */}
-                  <div
+                  {/* Red Delete — revealed when row is swiped left (only when sets can be deleted) */}
+                  {onDeleteSet && <div
                     className="absolute top-[2px] bottom-[2px] right-0 flex items-center justify-end pr-5"
                     style={{ width: 100, background: '#ef4444', pointerEvents: 'none' }}
                     aria-hidden="true"
@@ -1410,7 +1415,7 @@ function ExerciseCard({ exercise, exerciseKey, entries, pbs, onChange, onBlur, r
                       </svg>
                       <span className="text-[10px] font-bold uppercase tracking-wider">Delete</span>
                     </div>
-                  </div>
+                  </div>}
                   {rowContent}
                 </div>
                 {cardioCard}
@@ -1452,6 +1457,9 @@ function ExerciseCard({ exercise, exerciseKey, entries, pbs, onChange, onBlur, r
           <p style={{ fontSize: 11.5, fontStyle: 'italic', lineHeight: 1.5, color: 'rgba(var(--ink),0.7)', margin: 0 }}>{exercise.programNotes}</p>
         </div>
       )}
+
+      {/* Caller's block above the notes (the Featured finisher's 2-minute clock) */}
+      {aboveNotes && <div style={{ padding: '0 12px 10px' }}>{aboveNotes}</div>}
 
       {/* Notes */}
       {!readOnly && onNoteChange && (
