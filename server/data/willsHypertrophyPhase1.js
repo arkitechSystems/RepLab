@@ -52,7 +52,7 @@ const HOW = {
   eccentric:
     '5-second eccentric: lower the weight slowly for a full 5-second count on every rep, then lift it at a normal speed.',
   finisher: (extra = '') =>
-    `Finisher. Set 1: do as many reps as you can (AMRAP).${extra} Set 2: start the 2-minute clock and match your Set 1 reps again, taking short breaks as needed, so you double your total.`,
+    `Finisher. Set 1: do as many reps as you can (AMRAP).${extra} Set 2: start the 2-minute clock and aim for double your Set 1 reps, taking short breaks as needed. For example, 10 reps in Set 1 means aiming for 20 in Set 2.`,
   thirty: ' Use a weight you could lift for about 30 reps when fresh.',
 };
 

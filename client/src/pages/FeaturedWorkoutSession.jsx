@@ -9,11 +9,12 @@ import StickyHeader from '../components/StickyHeader';
 import useFocusTrap from '../hooks/useFocusTrap';
 
 import ExerciseCard from '../components/ExerciseCard';
+import SectionHeaderCard from '../components/SectionHeaderCard';
 import { queryClient } from '../queries/queryClient';
 import { loadPathOrSaved } from '../queries/data';
 import { SAVE_SESSION, COMPLETE_SESSION, sessionScope, startMutation, latestPendingSave } from '../queries/sessionMutations';
 import {
-  buildFeaturedProgram, exerciseSummary, goalCellsFor, restPauseTarget, STEP_LABEL, todayLocal,
+  buildFeaturedProgram, exerciseSummary, finisherGoal, goalCellsFor, restPauseTarget, STEP_LABEL, SECTION_TITLE, todayLocal,
 } from '../utils/featuredProgram';
 
 // Will's Hypertrophy Program (Featured), Phase 1. The program comes from the
@@ -83,7 +84,7 @@ function SetRestRow({ seconds, startedAt, aboveDone, onSkip }) {
         {done ? 'Rest done' : 'Rest'}
       </span>
       <span style={{ fontFamily: XC_MONO, fontSize: active ? 16 : 13, fontWeight: 700, color: active ? '#fff' : ink(0.45), fontVariantNumeric: 'tabular-nums' }}>
-        {done ? fmt(seconds) : fmt(remaining)}
+        {fmt(done ? 0 : remaining)}
       </span>
       <span style={{ flex: 1 }} />
       {active && (
@@ -252,7 +253,7 @@ function ScoreboardTimerBasic({ duration }) {
 //   (9) shimmer band sweeping the progress bar while running
 //  (10) ambient red halo while running, fades on pause
 // ============================================================================
-function ScoreboardTimer({ duration, startSignal }) {
+function ScoreboardTimer({ duration, startSignal, goalReps }) {
   const [elapsedMs, setElapsedMs] = useState(0);
   const [running, setRunning] = useState(false);
   const [completed, setCompleted] = useState(false);
@@ -467,6 +468,13 @@ function ScoreboardTimer({ duration, startSignal }) {
             <p style={{ fontSize: '9px', color: 'rgba(255,255,255,0.3)', letterSpacing: '3px', textTransform: 'uppercase', fontWeight: 600, marginBottom: '16px' }}>
               Countdown
             </p>
+            {/* Finisher goal: double Set 1's reps, once they're entered. */}
+            {goalReps != null && (
+              <p style={{ margin: '0 0 14px', color: '#ef4444', lineHeight: 1 }}>
+                <span className="timer-goal-flash" style={{ fontFamily: XC_MONO, fontSize: 34, fontWeight: 700, fontVariantNumeric: 'tabular-nums' }}>{goalReps}</span>
+                <span style={{ marginLeft: 8, fontSize: 10, fontWeight: 600, letterSpacing: '3px', textTransform: 'uppercase', color: 'rgba(255,255,255,0.5)' }}>Goal reps</span>
+              </p>
+            )}
             {/* (1) Color shift on the number, (6) tick flick on whole-second crossings. */}
             <div
               key={`num-${heartbeat}`}
@@ -983,9 +991,12 @@ export default function FeaturedWorkoutSession() {
     setCompletedSets(next);
     // 10 × 10: the rest row under this set starts (or resets when unchecked).
     const restRow = ex.technique === 'ten_by_ten' && ex.sets[setIdx].restSeconds && setIdx < ex.sets.length - 1;
-    if (restRow) {
+    // Checking a set also ends every rest above it that's still running (0:00).
+    if (ex.technique === 'ten_by_ten') {
       setRestRows((prev) => {
         const n = { ...prev };
+        if (!isDone) for (let i = 1; i <= setIdx; i++) n[k(i)] = 'skipped';
+        if (!restRow) return n;
         if (isDone) delete n[k(setIdx + 1)]; else n[k(setIdx + 1)] = Date.now();
         return n;
       });
@@ -1640,13 +1651,14 @@ export default function FeaturedWorkoutSession() {
     );
   }
 
-  // Exercise page — session-style card (the real ExerciseCard), then the
-  // Up-next card, then "How This One Works".
+  // Exercise page — "How This One Works", then the session-style card (the
+  // real ExerciseCard), then the Up-next card.
   if (!step) return null;
   const nextStep = currentIdx < totalExercises - 1 ? steps[currentIdx + 1] : null;
   const prevStep = currentIdx > 0 ? steps[currentIdx - 1] : null;
   const stepTitle = (st) => st.map((e) => e.name).join(' + ');
   const stepLabel = (st) => STEP_LABEL[st[0].technique] || 'Exercise';
+  const sectionTitle = SECTION_TITLE[step[0].technique];
   const thisDone = stepDone(step);
 
   return (
@@ -1709,6 +1721,12 @@ export default function FeaturedWorkoutSession() {
             </svg>
           </button>
         </div>
+        {/* Same section header as a regular workout session */}
+        {sectionTitle && (
+          <div className="px-4 pb-3">
+            <SectionHeaderCard name={sectionTitle} />
+          </div>
+        )}
         <div className="px-4 pb-3" style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12 }}>
           <div style={{ minWidth: 0 }}>
             <h2 style={{ fontSize: '20px', fontWeight: 800, color: 'white', lineHeight: 1.2, margin: 0 }}>{stepTitle(step)}</h2>
@@ -1733,6 +1751,9 @@ export default function FeaturedWorkoutSession() {
       </div>
 
       <div className="relative px-4 pt-2" style={{ zIndex: 1 }}>
+        {/* Explanation sits between the exercise name and the sets card */}
+        <HowItWorks step={step} />
+
         {/* The sets card — the same card as a regular workout session */}
         <div className={step.length > 1 ? 'mb-3' : ''}>
           {step.map((ex, i) => (
@@ -1754,7 +1775,7 @@ export default function FeaturedWorkoutSession() {
               aboveNotes={(() => {
                 // Finisher: the 2-minute clock sits in the card, above Add Notes.
                 const timed = ex.sets.find((s) => s.setTimerSeconds);
-                return timed ? <ScoreboardTimer key={`${ex.key}-scoreboard`} duration={timed.setTimerSeconds} startSignal={finisherStarts[ex.key]} /> : null;
+                return timed ? <ScoreboardTimer key={`${ex.key}-scoreboard`} duration={timed.setTimerSeconds} startSignal={finisherStarts[ex.key]} goalReps={finisherGoal(entries[ex.key])} /> : null;
               })()}
               renderBeforeSet={ex.technique === 'ten_by_ten' ? (idx) => {
                 const restSeconds = ex.sets[idx - 1]?.restSeconds;
@@ -1797,11 +1818,6 @@ export default function FeaturedWorkoutSession() {
         ) : (
           <UpNextCard last title="Complete Workout" sub={`${workout.name} · ${formatTime(elapsed)}`} ready={highlightNext && thisDone} onClick={completeWorkout} />
         )}
-      </div>
-
-      {/* Explanation sits below the sets and buttons */}
-      <div className="relative px-4" style={{ zIndex: 1, paddingBottom: 40 }}>
-        <HowItWorks step={step} />
       </div>
 
       {/* Workout Summary */}

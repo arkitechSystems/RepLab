@@ -262,6 +262,36 @@ const SUPERSET_CARD_SHAPE = {
   end: 'rounded-b-[18px]',
 };
 
+// Divider band above a set (Featured program): what the set is, a short tag and
+// one line of how-to. Gray for a straight set, red for everything else. Its
+// bottom border stands in for the set row's own top line.
+function SetBand({ set }) {
+  const straight = set.groupHeaderKind === 'straight';
+  return (
+    <div style={{
+      position: 'relative', padding: '10px 12px 10px 16px',
+      background: straight
+        ? 'linear-gradient(90deg, rgba(var(--ink),0.07), rgba(var(--ink),0.015))'
+        : 'linear-gradient(90deg, rgba(239,68,68,0.16), rgba(239,68,68,0.04))',
+      borderTop: '1px solid ' + (straight ? 'rgba(var(--ink),0.10)' : 'rgba(239,68,68,0.30)'),
+      borderBottom: '1px solid ' + (straight ? 'rgba(var(--ink),0.06)' : 'rgba(239,68,68,0.18)'),
+    }}>
+      <span aria-hidden="true" style={{ position: 'absolute', left: 0, top: 0, bottom: 0, width: 3, background: straight ? 'rgba(var(--ink),0.45)' : XC_RED }} />
+      <div style={{ display: 'flex', alignItems: 'baseline', gap: 8 }}>
+        <span className="xc-mono" style={{ fontSize: 9, fontWeight: 700, letterSpacing: '0.2em', textTransform: 'uppercase', color: straight ? 'rgba(var(--ink),0.85)' : 'var(--band-red)' }}>
+          {set.groupHeaderSet ? `Set ${set.groupHeaderSet} · ` : ''}{set.groupHeader}
+        </span>
+        {set.groupHeaderTag && (
+          <span className="xc-mono" style={{ marginLeft: 'auto', fontSize: 8, letterSpacing: '0.12em', textTransform: 'uppercase', color: 'rgba(var(--ink),0.5)' }}>{set.groupHeaderTag}</span>
+        )}
+      </div>
+      {set.groupHeaderBody && (
+        <p style={{ fontSize: 12, lineHeight: 1.45, color: 'rgba(var(--ink),0.78)', margin: '4px 0 0' }}>{set.groupHeaderBody}</p>
+      )}
+    </div>
+  );
+}
+
 function ExerciseCard({ exercise, exerciseKey, entries, pbs, onChange, onBlur, readOnly, inputsLocked, onLockedTap, onCompletedSetTap, completedSets, autoFilled, userEdited, onToggleComplete, onAddSet, onDeleteSet, onReorderSets, onSwapExercise, onAddExercise, onDeleteExercise, onMoveUp, onMoveDown, onShowPRs, note, onNoteChange, weightSuggestion, onApplySuggestion, onApplyCalculatedWeight, goalOverrides, onGoalChange, allWorkoutExercises, lastEntries, forceShowDemo, mode = 'session', dataTutorial, showGoalWeight = true, showGoalReps = true, showSetType = true, exerciseNumber, cardioEnabled = false, cardioSelections, onCardioChange, cardTheme = 'light', onEnterFullScreen, fullScreen = false, onOpenSupersetPicker, supersetPosition = null, layoutKey = null, editableAfterCheck = false, demoOpenByDefault = false, renderBeforeSet, aboveNotes = null }) {
   // 'light' = #e8e8e8 card with dark text (default)
   // 'dark'  = transparent card, white text — page bg shows through
@@ -959,7 +989,7 @@ function ExerciseCard({ exercise, exerciseKey, entries, pbs, onChange, onBlur, r
           const isCompleted = !isTemplate && completedSets?.has(setKey);
           const isAutoFill = !isTemplate && autoFilled?.has(setKey) && !isCompleted;
           // Optional program row fields (Featured program; off for every
-          // other workout): setLabel ('2A'), groupHeader ('Rest-pause'),
+          // other workout): setLabel ('2A'), groupHeader (divider band above the set, see SetBand),
           // restLineBefore ('Rest 10 seconds'), subRow (a rest-pause B row:
           // no check tile, checked with its A row) and weightLocked.
           const isSubRow = !!set.subRow;
@@ -1369,11 +1399,7 @@ function ExerciseCard({ exercise, exerciseKey, entries, pbs, onChange, onBlur, r
           const preRow = (beforeSet || set.groupHeader || set.restLineBefore) ? (
             <>
               {beforeSet}
-              {set.groupHeader && (
-                <div style={{ background: 'var(--row)', padding: '9px 12px 1px 48px', boxShadow: 'inset 0 1px 0 rgba(var(--ink),0.06)' }}>
-                  <p className="xc-mono" style={{ fontSize: 7.5, letterSpacing: '0.2em', textTransform: 'uppercase', color: XC_RED, margin: 0 }}>{set.groupHeader}</p>
-                </div>
-              )}
+              {set.groupHeader && <SetBand set={set} />}
               {set.restLineBefore && (
                 <div style={{ background: 'var(--row)', padding: '1px 12px 2px 48px' }}>
                   <p style={{ fontSize: 11.5, lineHeight: 1.4, color: 'rgba(var(--ink),0.78)', margin: 0 }}>{set.restLineBefore}</p>

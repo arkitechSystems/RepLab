@@ -31,6 +31,21 @@ export const STEP_LABEL = {
   cardio: 'Cardio',
 };
 
+// Section header shown above each exercise in the guided session.
+export const SECTION_TITLE = {
+  warm_up_touch_up: 'Warm Up',
+  rest_pause: 'Rest Pause',
+  working_sets: 'Working Sets',
+  ten_by_ten: '10 Sets of 10',
+  pause_reps: 'Pause Reps',
+  eccentric_5s: '5-Second Eccentric',
+  finisher: 'Finisher',
+  superset: 'Superset',
+  calves: 'Calves',
+  abs: 'Abs',
+  cardio: 'Cardio',
+};
+
 // Short mono line under the Up-next card title.
 export function exerciseSummary(ex) {
   if (ex.summary) return ex.summary;
@@ -41,25 +56,73 @@ export function exerciseSummary(ex) {
     case 'warm_up_touch_up': return `${n} sets · 2 warm-up + touch-up`;
     case 'pause_reps': return `${n} × ${reps} · pause reps`;
     case 'eccentric_5s': return `${n} × ${reps} · 5-second eccentric`;
-    case 'finisher': return 'AMRAP, then 2 min to match it';
+    case 'finisher': return 'AMRAP, then 2 min to double it';
     case 'cardio': return `${reps} min`;
     default: return reps ? `${n} × ${reps}` : `${n} sets`;
   }
 }
 
+// Finisher divider rows, by set.
+const FINISHER_DIVIDERS = ['As many reps as possible', 'Aim for double the reps of the first set'];
+
+// Warm-up card: divider row by set type.
+const WARM_UP_DIVIDERS = { warm_up: 'Warm Up', touch_up: 'Touch-Up Set (Heavy)' };
+
+// "Key Terms" from the program PDF (page 3), word for word except the finisher
+// (Will, 2026-12-25: Set 2 is double Set 1, not a match): the program note at
+// the bottom of each technique's card.
+export const KEY_TERMS = {
+  warm_up_touch_up: 'After your warm-up sets, do 1–2 reps with a weight heavier than your working weight (roughly 85–90% of your 1-rep max), stopping well short of failure. The heavy load primes your nervous system (an effect called post-activation potentiation), so your working weight feels lighter.',
+  rest_pause: 'Take the set to near failure, rest 10–15 seconds, then keep going in mini-sets until you reach the target reps.',
+  ten_by_ten: 'Ten sets of ten with 60 seconds of rest. Pick a weight you can hold for most sets; drop slightly if reps fall off.',
+  pause_reps: 'Hold for 1–2 seconds at the hardest point of every rep. No bouncing.',
+  eccentric_5s: 'Lower the weight slowly for a full 5-second count on every rep.',
+  finisher: 'Set 1: as many reps as possible (AMRAP). Set 2: you have 2 minutes to do double that number.',
+};
+export const THIRTY_REP_MAX_NOTE = '30-rep max: Choose a weight you could lift for about 30 reps when fresh.';
+
+// Key term, then the 30-rep-max term on the finishers that call for it (leg
+// extension, leg curl), then the exercise's own note.
+function programNoteFor(ex) {
+  const thirty = ex.technique === 'finisher' && /about 30 reps/.test(ex.exerciseDescription || '');
+  return [KEY_TERMS[ex.technique], thirty && THIRTY_REP_MAX_NOTE, ex.programNotes].filter(Boolean).join(' ');
+}
+
+// Band above a rest-pause exercise's sets (ExerciseCard's SetBand). `reps` = the
+// straight set's planned reps.
+function restPauseBand(isA, set, reps) {
+  return isA
+    ? {
+      groupHeader: 'Rest-pause', groupHeaderKind: 'rest_pause', groupHeaderSet: set,
+      groupHeaderTag: 'Failure · 10s · failure',
+      groupHeaderBody: 'Go to failure, rest 10 seconds, then go to failure again for a few extra reps.',
+    }
+    : {
+      groupHeader: 'Straight set', groupHeaderKind: 'straight', groupHeaderSet: set,
+      groupHeaderTag: `1 set · ${reps} reps`,
+      groupHeaderBody: `One set of ${reps} reps. Pick a weight where rep ${reps} is hard but clean.`,
+    };
+}
+
 // One template exercise → a guided exercise. Rest-pause rows labelled
-// 'nA' / 'nB' become an A row (with the REST-PAUSE line above it) and a B row
+// 'nA' / 'nB' become an A row and a B row
 // (no check tile, weight copied from A, "Rest 10 seconds" line above it).
+// Each set of a warm-up, rest-pause, pause-reps or finisher exercise gets a
+// divider row (groupHeader) above it naming the kind of set.
 export function toGuidedExercise(ex, idx) {
   const rp = ex.technique === 'rest_pause';
-  const sets = (ex.sets || []).map((s) => {
+  const warmUp = ex.technique === 'warm_up_touch_up';
+  const sets = (ex.sets || []).map((s, i) => {
     const label = s.setLabel || '';
     const isA = rp && /A$/.test(label);
     const isB = rp && /B$/.test(label);
     return {
       ...s,
       suggestedWeight: '', // empty box (—) until the user types a weight
-      ...(isA ? { groupHeader: 'Rest-pause' } : {}),
+      ...(warmUp && WARM_UP_DIVIDERS[s.setType] ? { groupHeader: WARM_UP_DIVIDERS[s.setType] } : {}),
+      ...(ex.technique === 'pause_reps' ? { groupHeader: 'Pause Reps' } : {}),
+      ...(ex.technique === 'finisher' && FINISHER_DIVIDERS[i] ? { groupHeader: FINISHER_DIVIDERS[i] } : {}),
+      ...(rp && !isB ? restPauseBand(isA, parseInt(label, 10) || i + 1, s.plannedReps) : {}),
       ...(isB ? { subRow: true, weightLocked: true, restLineBefore: 'Rest 10 seconds' } : {}),
     };
   });
@@ -68,7 +131,7 @@ export function toGuidedExercise(ex, idx) {
     name: ex.name,
     technique: ex.technique || null,
     how: ex.exerciseDescription || '',
-    programNotes: ex.programNotes || '',
+    programNotes: programNoteFor(ex),
     setType: ex.setType || 'straight',
     supersetLabel: ex.supersetLabel || null,
     summary: ex.repRange || '',
@@ -128,7 +191,7 @@ export function buildFeaturedProgram(programs, templates) {
 // Goal cells for one exercise's sets, from what's been typed so far:
 // { [setIdx]: { weight?, reps? } } for ExerciseCard's goalOverrides.
 //   rest-pause A row 'Fail'; B row = reps still needed to reach the target;
-//   finisher set 2 = Set 1's reps; target text ('AMRAP', 'Max') as-is.
+//   finisher set 2 = double Set 1's reps; target text ('AMRAP', 'Max') as-is.
 export function goalCellsFor(ex, entries = [], target = 8) {
   const out = {};
   ex.sets.forEach((s, i) => {
@@ -138,8 +201,7 @@ export function goalCellsFor(ex, entries = [], target = 8) {
       cell.reps = entries[i - 1]?.reps === '' || entries[i - 1]?.reps == null || !Number.isFinite(aReps) ? '—' : Math.max(0, target - aReps);
       cell.weight = 'same';
     } else if (s.targetText === 'Match Set 1') {
-      const r = Number(entries[0]?.reps);
-      cell.reps = Number.isFinite(r) && r > 0 ? r : 'Set 1';
+      cell.reps = finisherGoal(entries) ?? '2×';
     } else if (s.targetText) {
       cell.reps = s.targetText;
     } else if (s.plannedReps) {
@@ -148,6 +210,12 @@ export function goalCellsFor(ex, entries = [], target = 8) {
     out[i] = cell;
   });
   return out;
+}
+
+// Finisher set 2 goal: double the reps typed for Set 1, or null until there are any.
+export function finisherGoal(entries = []) {
+  const r = Number(entries[0]?.reps);
+  return Number.isFinite(r) && r > 0 ? r * 2 : null;
 }
 
 // Rest-pause target reps for the set (the straight set's planned reps).

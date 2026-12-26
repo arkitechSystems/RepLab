@@ -11,6 +11,7 @@ import {
   SAVE_SESSION, COMPLETE_SESSION, sessionScope, startMutation, latestPendingSave, cancelPendingComplete,
 } from '../queries/sessionMutations';
 import ExerciseCard from '../components/ExerciseCard';
+import SectionHeaderCard from '../components/SectionHeaderCard';
 import { useExercises } from '../hooks/useExercises';
 import { savedExercises, savedFirst } from '../utils/savedExercises';
 import { searchExercises, startsFuzzyGroup, CLOSEST_MATCHES_LABEL } from '../utils/exerciseSearch';
@@ -4121,13 +4122,10 @@ export default function WorkoutSession({ createMode = false }) {
                   edit-or-delete modal. Movement during press cancels so
                   scroll gestures don't trigger an edit. Read-only when
                   structureLocked (completed sessions). */}
-              <div
-                className="overflow-hidden"
+              <SectionHeaderCard
+                name={exercise.name}
+                notes={exercise.sectionNotes}
                 style={{
-                  borderRadius: '2px',
-                  background: 'linear-gradient(160deg, #1e1e1e 0%, #141414 100%)',
-                  boxShadow: '0 8px 24px rgba(0,0,0,0.4), inset 0 1px 0 rgba(255,255,255,0.04)',
-                  position: 'relative',
                   cursor: structureLocked ? 'default' : 'pointer',
                   touchAction: 'manipulation',
                   userSelect: 'none',
@@ -4145,46 +4143,31 @@ export default function WorkoutSession({ createMode = false }) {
                 onPointerCancel={() => { if (sectionLongPressTimerRef.current) { clearTimeout(sectionLongPressTimerRef.current); sectionLongPressTimerRef.current = null; } }}
                 onPointerLeave={() => { if (sectionLongPressTimerRef.current) { clearTimeout(sectionLongPressTimerRef.current); sectionLongPressTimerRef.current = null; } }}
                 onContextMenu={(e) => e.preventDefault()}
-              >
-                {/* Red top accent bar */}
-                <div style={{ height: '3px', background: 'linear-gradient(90deg, #ef4444, rgba(239,68,68,0.4), transparent)' }} />
-                {/* Ambient red spotlight */}
-                <div className="absolute -top-10 -right-10 w-[250px] h-[250px] pointer-events-none" style={{ background: 'radial-gradient(circle, rgba(239,68,68,0.08) 0%, transparent 60%)', filter: 'blur(40px)' }} />
-
-                <div className="relative px-4 py-3">
-                  <div className="flex items-center gap-3">
-                    <span className="text-[9px] uppercase font-light" style={{ color: 'rgba(239,68,68,0.7)', letterSpacing: '0.3em' }}>Section</span>
-                    <span className="text-[16px] font-black text-white uppercase tracking-tight min-w-0 flex-1" style={{ fontFamily: 'system-ui' }}>{exercise.name}</span>
-                    {/* ⋮ — same edit screen as the long-press. Stops the
-                        pointer events so tapping it doesn't also start the
-                        header's long-press timer. */}
-                    {!structureLocked && (
-                      <button
-                        type="button"
-                        aria-label={`Edit section ${exercise.name}`}
-                        className="shrink-0 -mr-2 w-8 h-8 flex items-center justify-center text-white active:scale-90 transition-transform"
-                        onPointerDown={(e) => e.stopPropagation()}
-                        onPointerUp={(e) => e.stopPropagation()}
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          if (sectionLongPressTimerRef.current) { clearTimeout(sectionLongPressTimerRef.current); sectionLongPressTimerRef.current = null; }
-                          setSectionEditing({ idx, name: exercise.name, notes: exercise.sectionNotes || '' });
-                          setSectionDeleteConfirming(false);
-                        }}
-                      >
-                        <svg className="w-5 h-5" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
-                          <circle cx="12" cy="5" r="1.8" />
-                          <circle cx="12" cy="12" r="1.8" />
-                          <circle cx="12" cy="19" r="1.8" />
-                        </svg>
-                      </button>
-                    )}
-                  </div>
-                  {exercise.sectionNotes && (
-                    <p className="text-[11px] font-light mt-2" style={{ color: 'rgba(255,255,255,0.4)', lineHeight: 1.5 }}>{exercise.sectionNotes}</p>
-                  )}
-                </div>
-              </div>
+                /* ⋮ — same edit screen as the long-press. Stops the
+                    pointer events so tapping it doesn't also start the
+                    header's long-press timer. */
+                action={!structureLocked && (
+                  <button
+                    type="button"
+                    aria-label={`Edit section ${exercise.name}`}
+                    className="shrink-0 -mr-2 w-8 h-8 flex items-center justify-center text-white active:scale-90 transition-transform"
+                    onPointerDown={(e) => e.stopPropagation()}
+                    onPointerUp={(e) => e.stopPropagation()}
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      if (sectionLongPressTimerRef.current) { clearTimeout(sectionLongPressTimerRef.current); sectionLongPressTimerRef.current = null; }
+                      setSectionEditing({ idx, name: exercise.name, notes: exercise.sectionNotes || '' });
+                      setSectionDeleteConfirming(false);
+                    }}
+                  >
+                    <svg className="w-5 h-5" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                      <circle cx="12" cy="5" r="1.8" />
+                      <circle cx="12" cy="12" r="1.8" />
+                      <circle cx="12" cy="19" r="1.8" />
+                    </svg>
+                  </button>
+                )}
+              />
             </div>
           ) : (
           <>

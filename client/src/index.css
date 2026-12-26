@@ -786,6 +786,18 @@ input[type="number"] {
   100% { transform: translateY(0) scale(1); }
 }
 
+/* Finisher goal reps above the countdown — slow flash. */
+.timer-goal-flash {
+  animation: timerGoalFlash 1.2s ease-in-out infinite;
+}
+@keyframes timerGoalFlash {
+  0%, 100% { opacity: 1; }
+  50%      { opacity: 0.2; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .timer-goal-flash { animation: none; }
+}
+
 /* Staggered card entrance animation */
 .fade-slide-up {
   opacity: 0;
@@ -1473,13 +1485,13 @@ select:focus-visible {
    cardTheme === 'dark', .xc-light otherwise. --row is an opaque base for
    set rows so the swipe Complete/Delete actions stay hidden underneath. */
 .xc-dark {
-  --ink: 255,255,255; --fg: #fff; --card: linear-gradient(180deg,#1a1816 0%,#100f0d 100%);
+  --ink: 255,255,255; --fg: #fff; --band-red: #ff8a8a; --card: linear-gradient(180deg,#1a1816 0%,#100f0d 100%);
   --well: rgba(0,0,0,0.38); --strip: rgba(0,0,0,0.28); --row: #151311;
   --sh-focus: 0 0 0 4px rgba(239,68,68,0.07), 0 14px 30px rgba(0,0,0,0.5);
   --sh: 0 8px 20px rgba(0,0,0,0.35);
 }
 .xc-light {
-  --ink: 20,18,16; --fg: #141210; --card: linear-gradient(180deg,#ffffff 0%,#fbfaf8 100%);
+  --ink: 20,18,16; --fg: #141210; --band-red: #ef4444; --card: linear-gradient(180deg,#ffffff 0%,#fbfaf8 100%);
   --well: rgba(20,18,16,0.035); --strip: rgba(20,18,16,0.03); --row: #fdfcfb;
   --sh-focus: 0 0 0 4px rgba(239,68,68,0.07), 0 10px 24px rgba(20,18,16,0.10);
   --sh: 0 4px 14px rgba(20,18,16,0.07);

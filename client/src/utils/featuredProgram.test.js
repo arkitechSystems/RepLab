@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { featuredDayKey, buildDay, buildFeaturedProgram, goalCellsFor, restPauseTarget } from './featuredProgram';
+import { featuredDayKey, buildDay, buildFeaturedProgram, goalCellsFor, restPauseTarget, KEY_TERMS, THIRTY_REP_MAX_NOTE } from './featuredProgram';
 
 const bench = {
   name: 'Barbell Bench Press', technique: 'rest_pause', setType: 'rest_pause',
@@ -26,9 +26,37 @@ describe('featured program helpers', () => {
     const day = buildDay({ id: 9, name: 'Chest (Week 1)', exercises: [bench] });
     const [s1, a, b] = day.exercises[0].sets;
     expect(day.name).toBe('Chest');
-    expect(s1.groupHeader).toBeUndefined();
-    expect(a.groupHeader).toBe('Rest-pause');
+    expect(s1).toMatchObject({
+      groupHeader: 'Straight set', groupHeaderKind: 'straight', groupHeaderSet: 1,
+      groupHeaderTag: '1 set · 8 reps', groupHeaderBody: 'One set of 8 reps. Pick a weight where rep 8 is hard but clean.',
+    });
+    expect(a).toMatchObject({
+      groupHeader: 'Rest-pause', groupHeaderKind: 'rest_pause', groupHeaderSet: 2,
+      groupHeaderTag: 'Failure · 10s · failure', groupHeaderBody: 'Go to failure, rest 10 seconds, then go to failure again for a few extra reps.',
+    });
+    expect(b.groupHeader).toBeUndefined();
     expect(b).toMatchObject({ subRow: true, weightLocked: true, restLineBefore: 'Rest 10 seconds' });
+  });
+
+  it('labels the warm-up and touch-up sets and explains the touch-up in the notes', () => {
+    const wu = { name: 'Barbell Bench Press', technique: 'warm_up_touch_up', sets: ['warm_up', 'warm_up', 'touch_up'].map((setType, i) => ({ setNumber: i + 1, plannedReps: 6, setType })) };
+    const [ex] = buildDay({ id: 9, name: 'Chest (Week 1)', exercises: [wu] }).exercises;
+    expect(ex.sets.map((s) => s.groupHeader)).toEqual(['Warm Up', 'Warm Up', 'Touch-Up Set (Heavy)']);
+    expect(ex.programNotes).toBe(KEY_TERMS.warm_up_touch_up);
+  });
+
+  it('puts the PDF key term in the note of each technique card', () => {
+    const make = (technique, extra = {}) => buildDay({ id: 9, name: 'x', exercises: [{ name: 'Lift', technique, sets: [], ...extra }] }).exercises[0].programNotes;
+    for (const [technique, term] of Object.entries(KEY_TERMS)) expect(make(technique)).toBe(term);
+    expect(make('finisher', { exerciseDescription: 'Use a weight you could lift for about 30 reps when fresh.' })).toBe(`${KEY_TERMS.finisher} ${THIRTY_REP_MAX_NOTE}`);
+    expect(make('abs', { programNotes: 'Beginners: Floor Crunches.' })).toBe('Beginners: Floor Crunches.');
+    expect(make('cardio')).toBe('');
+  });
+
+  it('puts a Pause Reps divider row above every pause-reps set', () => {
+    const flye = { name: 'Cable Flye', technique: 'pause_reps', sets: [1, 2, 3].map((n) => ({ setNumber: n, plannedReps: 12 })) };
+    const day = buildDay({ id: 9, name: 'Chest (Week 1)', exercises: [flye] });
+    expect(day.exercises[0].sets.map((s) => s.groupHeader)).toEqual(['Pause Reps', 'Pause Reps', 'Pause Reps']);
   });
 
   it('puts a superset pair on one screen', () => {
@@ -38,13 +66,15 @@ describe('featured program helpers', () => {
     ]);
   });
 
-  it('goal cells: Fail, reps still owed on the B row, finisher matches Set 1', () => {
+  it('goal cells: Fail, reps still owed on the B row, finisher doubles Set 1', () => {
     const ex = buildDay({ id: 1, name: 'x', exercises: [bench] }).exercises[0];
     expect(restPauseTarget(ex)).toBe(8);
     expect(goalCellsFor(ex, [{}, { reps: 6 }, {}], 8)).toEqual({ 0: { reps: 8 }, 1: { reps: 'Fail' }, 2: { reps: 2, weight: 'same' } });
     expect(goalCellsFor(ex, [{}, { reps: '' }, {}], 8)[2].reps).toBe('—');
     const fin = buildDay({ id: 1, name: 'x', exercises: [finisher] }).exercises[0];
-    expect(goalCellsFor(fin, [{ reps: 23 }, {}])).toEqual({ 0: { reps: 'AMRAP' }, 1: { reps: 23 } });
+    expect(goalCellsFor(fin, [{ reps: 23 }, {}])).toEqual({ 0: { reps: 'AMRAP' }, 1: { reps: 46 } });
+    expect(goalCellsFor(fin, [{ reps: '' }, {}])[1].reps).toBe('2×');
+    expect(fin.sets.map((s) => s.groupHeader)).toEqual(['As many reps as possible', 'Aim for double the reps of the first set']);
   });
 
   it('builds weeks from the featured program templates and counts complete weeks', () => {
