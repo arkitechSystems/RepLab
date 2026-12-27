@@ -34,6 +34,14 @@ Create/Edit Workout), the Trainer Central upload importer, and the future Traine
 the app. When you change workout/exercise/program fields or options in any of them, update all of
 them — see `docs/trainer-workout-template.md`.
 
+## Rule: link every CDN video to its exercise
+
+Every time a video is added to the RepLab CDN, link it to its exercise in production (Will's standing
+OK, 2026-12-27; it covers only the video link and the bookmark below). From `server/`:
+`node --env-file=.env --env-file=.env.production-db scripts/link-cdn-video.js <id>-<name>.mp4` to preview,
+then add `--apply`. Check that the exercise name matches the video's title. If the exercise is unclear, or
+it already has a different CDN video, ask Will.
+
 ## Rule: bookmark every CDN video for Will
 
 Will tracks which exercises still need his own recording through the bookmarks (Saved exercises)
