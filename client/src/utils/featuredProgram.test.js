@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { featuredDayKey, buildDay, buildFeaturedProgram, goalCellsFor, restPauseTarget, KEY_TERMS, THIRTY_REP_MAX_NOTE } from './featuredProgram';
+import { featuredDayKey, featuredSessionState, buildDay, buildFeaturedProgram, goalCellsFor, restPauseTarget, KEY_TERMS, THIRTY_REP_MAX_NOTE } from './featuredProgram';
 
 const bench = {
   name: 'Barbell Bench Press', technique: 'rest_pause', setType: 'rest_pause',
@@ -41,7 +41,7 @@ describe('featured program helpers', () => {
   it('labels the warm-up and touch-up sets and explains the touch-up in the notes', () => {
     const wu = { name: 'Barbell Bench Press', technique: 'warm_up_touch_up', sets: ['warm_up', 'warm_up', 'touch_up'].map((setType, i) => ({ setNumber: i + 1, plannedReps: 6, setType })) };
     const [ex] = buildDay({ id: 9, name: 'Chest (Week 1)', exercises: [wu] }).exercises;
-    expect(ex.sets.map((s) => s.groupHeader)).toEqual(['Warm Up', 'Warm Up', 'Touch-Up Set (Heavy)']);
+    expect(ex.sets.map((s) => s.groupHeader)).toEqual(['Warm Up Set', 'Warm Up Set', 'Touch-Up Set (85–90% of 1RM)']);
     expect(ex.programNotes).toBe(KEY_TERMS.warm_up_touch_up);
   });
 
@@ -85,5 +85,20 @@ describe('featured program helpers', () => {
     const built = buildFeaturedProgram(programs, templates);
     expect(built.program).toMatchObject({ totalWeeks: 8, builtWeeks: 1 });
     expect(Object.keys(built.weeks[1])).toEqual(['chest', 'bis-traps-rd', 'quads', 'tris-shoulders', 'back', 'hams']);
+  });
+});
+
+describe('featuredSessionState', () => {
+  const programs = [{ id: 3, isFeatured: true }, { id: 4, isFeatured: false }];
+  const templates = [
+    { id: 10, programId: 3, sortOrder: 8, groupId: 'wills_hypertrophy_bis_traps_rd' },
+    { id: 11, programId: 3, sortOrder: 6, groupId: null, isRest: true },
+    { id: 12, programId: 4, sortOrder: 0, groupId: 'wills_hypertrophy_chest' }, // a copy in someone's own program
+  ];
+  it('opens a scheduled featured day in the guided session, on its own date', () => {
+    expect(featuredSessionState(10, '2026-12-30', templates, programs)).toEqual({ week: 2, day: 'bis-traps-rd', templateId: 10, date: '2026-12-30' });
+  });
+  it('leaves rest days, other programs and unknown workouts to the regular session', () => {
+    for (const id of [11, 12, 99]) expect(featuredSessionState(id, '2026-12-30', templates, programs)).toBeNull();
   });
 });

@@ -34,6 +34,8 @@ run against the same container:
 - `create-workout.spec.js` — Create a Workout on the session screen: the entered weight and reps
   are saved as the workout's goals in My Workouts, a scheduled start shows them as Goal Wt /
   Goal Reps, and an exercise added mid-session stays out of the saved workout.
+- `featured-program.spec.js` — Will's Hypertrophy: Add Program to Calendar, open the day from the calendar in the
+  guided session, log a set, reload, complete it; `/session/...` links to a featured day open the guided session too.
 - `help-chat.spec.js` — the offline Help chat: open it from the Workouts "?", get an answer,
   no-match shows Contact support; it also opens signed out from the Support page.
 - `my-workouts.spec.js` — My Workouts page: month headers, Move into a program lands after the

@@ -1096,6 +1096,7 @@ export default function FeaturedWorkoutSession() {
         await startMutation(queryClient, { mutationKey: COMPLETE_SESSION, scope }, { templateId: Number(templateId), date: sessionDate, completed: true });
       } catch (err) {
         showToast(err?.message || 'Could not save the workout.', 'error');
+        return; // not saved, so don't show it as complete
       }
     }
     clearInterval(timerRef.current);
@@ -1122,7 +1123,9 @@ export default function FeaturedWorkoutSession() {
   }
 
   function goBack() {
-    navigate('/', { state: { openSection: 'featured' } });
+    // Opened from the calendar or a scheduled day: back to where it was opened.
+    if (navState.date && window.history.state?.idx > 0) { navigate(-1); return; }
+    navigate('/app', { state: { openSection: 'featured' } });
   }
 
   function goPrev() {
@@ -1196,6 +1199,18 @@ export default function FeaturedWorkoutSession() {
             <p className="text-[13px] text-white/50 font-light leading-relaxed">
               Phase 1 is 8 weeks of the same six workouts: Chest, Biceps / Traps / Rear Delts, Quads, Triceps / Shoulders, Back and Hamstrings, then a rest day. Week 1 sets your baseline. From Week 2 on, each set's goal is your best so far in this program, so you aim to beat it by adding weight or reps.
             </p>
+            <button
+              onClick={() => navigate('/app', { state: { openSection: 'featured', beginFeatured: true } })}
+              className="active:scale-[0.97] transition-all mt-5 w-full"
+              style={{
+                padding: '12px', borderRadius: '100px', border: 'none',
+                background: 'linear-gradient(135deg, #fff 0%, #e0e0e0 100%)',
+                color: '#000', fontSize: '10px', fontWeight: 700, cursor: 'pointer',
+                letterSpacing: '1.5px', textTransform: 'uppercase',
+              }}
+            >
+              Add Program to Calendar
+            </button>
             <button
               onClick={() => {
                 try {

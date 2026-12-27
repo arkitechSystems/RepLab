@@ -214,9 +214,7 @@ function LibraryFlipCard({ program, programColor, idx, isFlipped, onFlip, onView
                 data-tutorial={idx === 0 ? 'begin-program-btn' : undefined}
                 onClick={(e) => {
                   e.stopPropagation();
-                  if (program.isFeatured) {
-                    navigate('/featured-session');
-                  } else if (program.workoutCount > 0) {
+                  if (program.workoutCount > 0) {
                     openBeginProgram(e, program);
                   }
                 }}
@@ -278,9 +276,7 @@ function LibraryFlipCard({ program, programColor, idx, isFlipped, onFlip, onView
               <button
                 onClick={(e) => {
                   e.stopPropagation();
-                  if (program.isFeatured) {
-                    navigate('/featured-session');
-                  } else if (program.workoutCount > 0) {
+                  if (program.workoutCount > 0) {
                     openBeginProgram(e, program);
                   }
                 }}
@@ -1304,10 +1300,22 @@ export default function Workouts() {
   const [tutorialPointer, setTutorialPointer] = useState(null); // 'create' | null
   const [pointerRect, setPointerRect] = useState(null);
 
+  // "Add Program to Calendar" on the Featured program page: open the start-date
+  // prompt here once the programs have loaded.
+  const [beginFeaturedPending, setBeginFeaturedPending] = useState(false);
+  useEffect(() => {
+    if (!beginFeaturedPending || loading) return;
+    setBeginFeaturedPending(false);
+    const fp = getEnrichedPrograms().find((p) => p.isFeatured);
+    if (fp) openBeginProgram({ stopPropagation() {} }, fp);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [beginFeaturedPending, loading]);
+
   // Open a specific section when navigated to with state (e.g. from FeaturedWorkoutSession back button)
   useEffect(() => {
     if (location.state?.openSection) {
       setSelectedGroup(location.state.openSection);
+      if (location.state.beginFeatured) setBeginFeaturedPending(true);
       // Open a program straight onto its sample calendar (program builder).
       if (location.state.openProgram) {
         const view = location.state.programView;
@@ -2045,9 +2053,8 @@ export default function Workouts() {
   }
 
   const enrichedPrograms = getEnrichedPrograms();
-  // Browse list excludes featured programs — Will's Hypertrophy lives in the
-  // dedicated Featured Workouts card on the homepage instead. Re-include later
-  // by dropping the !isFeatured guard.
+  // Featured programs (Will's Hypertrophy) are listed in Browse only for
+  // accounts that can open Featured Workouts.
   // Client-side ordering pin for the Browse Library. Programs not listed
   // here fall to the bottom and keep their existing sort_order. Match by
   // case-insensitive substring so quote/character variants don't break the
@@ -2068,7 +2075,7 @@ export default function Workouts() {
     return idx === -1 ? Number.MAX_SAFE_INTEGER : idx;
   };
   const browsePrograms = enrichedPrograms
-    .filter((p) => p.userId === null && !p.isFeatured)
+    .filter((p) => p.userId === null && (!p.isFeatured || featuredUnlocked))
     .slice()
     .sort((a, b) => {
       const ra = browseLibraryRank(a);
@@ -4355,7 +4362,7 @@ export default function Workouts() {
                     e.stopPropagation();
                     if (featuredEnrollment.enrolled && featuredEnrollment.nextDay) {
                       // Enrolled with upcoming workouts — go directly to next workout
-                      navigate('/featured-session', { state: { week: featuredEnrollment.nextWeek, day: featuredEnrollment.nextDay } });
+                      navigate('/featured-session', { state: { week: featuredEnrollment.nextWeek, day: featuredEnrollment.nextDay, templateId: featuredEnrollment.nextTemplateId, date: featuredEnrollment.nextDate } });
                     } else if (featuredEnrollment.enrolled && !featuredEnrollment.nextDay) {
                       // All workouts completed — open scheduling modal to restart
                       const fp = enrichedPrograms.find(p => p.isFeatured);
@@ -4476,7 +4483,7 @@ export default function Workouts() {
                   onClick={(e) => {
                     e.stopPropagation();
                     if (featuredEnrollment.enrolled && featuredEnrollment.nextDay) {
-                      navigate('/featured-session', { state: { week: featuredEnrollment.nextWeek, day: featuredEnrollment.nextDay } });
+                      navigate('/featured-session', { state: { week: featuredEnrollment.nextWeek, day: featuredEnrollment.nextDay, templateId: featuredEnrollment.nextTemplateId, date: featuredEnrollment.nextDate } });
                     } else if (featuredEnrollment.enrolled && !featuredEnrollment.nextDay) {
                       const fp = enrichedPrograms.find(p => p.isFeatured);
                       if (fp) openBeginProgram(e, fp);

@@ -13,6 +13,7 @@ import { HelpChatProvider } from './context/HelpChatContext';
 import Layout from './components/Layout';
 import ErrorBoundary from './components/ErrorBoundary';
 import { useFeatureFlag, FF_FEATURED } from './utils/featureFlags';
+import { useFeaturedDay } from './hooks/useFeaturedDay';
 import { initDeepLinks } from './utils/deepLink';
 
 // Stale-chunk recovery: when a new build is deployed, the running tab's
@@ -56,6 +57,9 @@ import WorkoutSession from './pages/WorkoutSession';
 // notes, autofill marks, pending saves) into the next day.
 function KeyedWorkoutSession() {
   const { templateId, date } = useParams();
+  // A day of the Featured program opens in its guided session instead.
+  const featured = useFeaturedDay(templateId, date, useFeatureFlag(FF_FEATURED));
+  if (featured) return <Navigate to="/featured-session" replace state={featured} />;
   return <WorkoutSession key={`${templateId}-${date}`} />;
 }
 

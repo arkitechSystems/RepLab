@@ -16,6 +16,15 @@ export function featuredDayKey(groupId) {
 // Template group_id for a day key (inverse of featuredDayKey).
 export const featuredGroupId = (dayKey) => `wills_hypertrophy_${dayKey.replace(/-/g, '_')}`;
 
+// Navigation state that opens a scheduled workout in the guided session, or null
+// when the workout isn't a training day of the Featured program.
+export function featuredSessionState(templateId, date, templates, programs) {
+  const tmpl = (templates || []).find((t) => t.id === templateId);
+  const day = featuredDayKey(tmpl?.groupId);
+  if (!day || tmpl.isRest || !(programs || []).some((p) => p.id === tmpl.programId && p.isFeatured)) return null;
+  return { week: Math.floor((tmpl.sortOrder || 0) / 7) + 1, day, templateId, date };
+}
+
 // Day-strip label for each exercise technique.
 export const STEP_LABEL = {
   warm_up_touch_up: 'Warm-up',
@@ -66,7 +75,7 @@ export function exerciseSummary(ex) {
 const FINISHER_DIVIDERS = ['As many reps as possible', 'Aim for double the reps of the first set'];
 
 // Warm-up card: divider row by set type.
-const WARM_UP_DIVIDERS = { warm_up: 'Warm Up', touch_up: 'Touch-Up Set (Heavy)' };
+const WARM_UP_DIVIDERS = { warm_up: 'Warm Up Set', touch_up: 'Touch-Up Set (85–90% of 1RM)' };
 
 // "Key Terms" from the program PDF (page 3), word for word except the finisher
 // (Will, 2026-12-25: Set 2 is double Set 1, not a match): the program note at
