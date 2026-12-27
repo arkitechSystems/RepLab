@@ -6,7 +6,7 @@ export function inferMuscle(name) {
   if (!name) return 'Other';
   const n = String(name).toUpperCase();
   if (/\bCALF|CALVES\b/.test(n)) return 'Calves';
-  if (/\bLEG CURL|HAMSTRING|ROMANIAN|RDL\b/.test(n)) return 'Hamstrings';
+  if (/\bLEG CURL|HAMSTRING|NORDIC|ROMANIAN|RDL\b/.test(n)) return 'Hamstrings';
   if (/\bHIP THRUST|\bGLUTE|PULL[- ]THROUGH|PULLTHROUGH|LATERAL BAND WALK\b/.test(n)) return 'Glutes';
   if (/\bSQUAT|LUNGE|LEG EXTENSION|LEG PRESS|GOBLET\b/.test(n)) return 'Quads';
   if (/\bDEADLIFT\b/.test(n)) return 'Hamstrings';

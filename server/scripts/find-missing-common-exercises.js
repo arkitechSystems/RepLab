@@ -94,7 +94,7 @@ const EXPECTED = [
   // === Hamstrings / Posterior chain ===
   { canonical: 'Leg Curl', synonyms: ['Leg Curls'] },
   { canonical: 'Seated Leg Curl' },
-  { canonical: 'Nordic Hamstring Curl' },
+  { canonical: 'GHD Nordic Curl' },
   { canonical: 'Glute-Ham Raise', synonyms: ['GHR'] },
   { canonical: 'Good Morning' },
   { canonical: 'Cable Pull-Through' },

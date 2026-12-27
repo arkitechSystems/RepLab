@@ -149,8 +149,8 @@ export const DAYS = [
     name: 'Hamstrings',
     description: 'Nordic curl warm-up and working sets, 10×10 Romanian deadlifts, abductor / adductor superset, calf raises, a lying leg curl finisher and 15 easy minutes on the assault bike.',
     exercises: [
-      { name: 'Nordic Hamstring Curl', step: 'Warm-up', technique: 'warm_up_touch_up', how: 'Two bodyweight warm-up sets (6 reps, then 3), then a single touch-up rep. Control the way down as slowly as you can.', sets: warmUp([6, 3, 1]) },
-      { name: 'Nordic Hamstring Curl', step: 'Working', technique: 'working_sets', summary: '3 × 10', how: 'Three working sets of 10. Lower yourself as slowly as you can and use your hands to catch yourself at the bottom if you need to.', sets: working([10, 10, 10]) },
+      { name: 'GHD Nordic Curl', step: 'Warm-up', technique: 'warm_up_touch_up', how: 'Two bodyweight warm-up sets (6 reps, then 3), then a single touch-up rep. Control the way down as slowly as you can.', sets: warmUp([6, 3, 1]) },
+      { name: 'GHD Nordic Curl', step: 'Working', technique: 'working_sets', summary: '3 × 10', how: 'Three working sets of 10. Lower yourself as slowly as you can and use your hands to catch yourself at the bottom if you need to.', sets: working([10, 10, 10]) },
       { name: 'Barbell Romanian Deadlift', step: '10×10', technique: 'ten_by_ten', how: HOW.tenByTen, sets: tenByTen() },
       { name: 'Seated Abduction Machine', step: 'Abd / Add', technique: 'superset', superset: 'A1', how: 'Superset: do a set of abduction, then a set of adduction, and repeat. 2 × 12 each way.', sets: sets(2, 12) },
       { name: 'Seated Adduction Machine', step: 'Abd / Add', technique: 'superset', superset: 'A2', how: '2 × 12, alternating with abduction.', sets: sets(2, 12) },

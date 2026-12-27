@@ -110,7 +110,7 @@ const SEED_EXERCISES = [
   { name: 'Leg Curl', muscle: 'Hamstrings', tags: ['curl', 'machine', 'isolation'] },
   { name: 'Leg Curls', muscle: 'Hamstrings', tags: ['curl', 'machine', 'isolation'] },
   { name: 'Hamstring Curl', muscle: 'Hamstrings', tags: ['curl', 'machine', 'isolation'] },
-  { name: 'Nordic Hamstring Curl', muscle: 'Hamstrings', tags: ['curl', 'bodyweight', 'isolation'] },
+  { name: 'GHD Nordic Curl', muscle: 'Hamstrings', tags: ['curl', 'bodyweight', 'isolation'] },
   { name: 'Seated Leg Curl', muscle: 'Hamstrings', tags: ['curl', 'machine', 'isolation', 'seated'] },
   { name: 'Cable Pull-Through', muscle: 'Hamstrings', tags: ['hinge', 'cable', 'compound'] },
 
