@@ -23,7 +23,7 @@ const EXPECTED = [
   { canonical: 'Push-Ups', synonyms: ['Pushups'] },
   { canonical: 'Chest Dips', synonyms: ['Dips'] },
   { canonical: 'Cable Fly', synonyms: ['Cable Crossover'] },
-  { canonical: 'Pec Deck' },
+  { canonical: 'Pec Deck Chest Flyes' },
   { canonical: 'Machine Chest Press' },
 
   // === Compound pull ===

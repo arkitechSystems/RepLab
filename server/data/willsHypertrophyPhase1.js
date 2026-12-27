@@ -78,7 +78,7 @@ export const DAYS = [
       },
       { name: 'Incline Dumbbell Press', step: '10×10', technique: 'ten_by_ten', how: HOW.tenByTen, sets: tenByTen() },
       { name: 'Kneeling Single Arm Cable Flye', step: 'Pause', technique: 'pause_reps', how: `${HOW.pause} Kneel facing away from a low cable and sweep up toward your upper chest.`, sets: sets(3, 12) },
-      { name: 'Pec Deck', step: '5s Ecc', technique: 'eccentric_5s', how: HOW.eccentric, sets: sets(3, 8) },
+      { name: 'Pec Deck Chest Flyes', step: '5s Ecc', technique: 'eccentric_5s', how: HOW.eccentric, sets: sets(3, 8) },
       { name: 'Pushups', step: 'Finisher', technique: 'finisher', how: HOW.finisher(' Bodyweight only.'), sets: finisher() },
       { name: 'Hanging Leg Raise', step: 'Abs', technique: 'abs', how: 'Lower abs. Hang from a bar and raise your legs with control — no swinging.', notes: 'Beginners: Lying Leg Raises.', sets: sets(3, 10) },
     ],

@@ -13,7 +13,7 @@ const EXERCISES = [
   { name: 'Incline Cable Fly', muscle: 'Chest', tags: ['fly', 'incline', 'isolation', 'cable'] },
   { name: 'Chest Dips', muscle: 'Chest', tags: ['press', 'bodyweight', 'compound', 'dip'] },
   { name: 'Machine Chest Press', muscle: 'Chest', tags: ['press', 'horizontal', 'machine', 'compound'] },
-  { name: 'Pec Deck', muscle: 'Chest', tags: ['fly', 'isolation', 'machine'] },
+  { name: 'Pec Deck Chest Flyes', muscle: 'Chest', tags: ['fly', 'isolation', 'machine'] },
   { name: 'Push-Ups', muscle: 'Chest', tags: ['press', 'horizontal', 'bodyweight', 'compound'] },
   { name: 'Close-Grip Push-Ups', muscle: 'Chest', tags: ['press', 'horizontal', 'bodyweight', 'compound', 'triceps'] },
   { name: 'Close-Grip Bench Press', muscle: 'Chest', tags: ['press', 'horizontal', 'barbell', 'compound', 'triceps'] },
