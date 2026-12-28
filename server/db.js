@@ -1832,6 +1832,37 @@ const db = {
     return result;
   },
 
+  // Featured program goals (Week 2 on): the user's best completed result, by
+  // volume (weight × reps), for each exercise + set on the same day (group_id)
+  // of the same program, in any other week, up to `date`. A lower later week
+  // never replaces it. Volume ties go to the heavier weight, then more reps, so
+  // bodyweight sets (weight 0) compare by reps.
+  // Returns: { "Exercise Name": { 1: { weight, reps } } }
+  async getProgramDayBests(userId, templateId, date) {
+    const { rows } = await pool.query(
+      `SELECT DISTINCT ON (se.exercise_name, se.set_number)
+         se.exercise_name, se.set_number, GREATEST(COALESCE(se.weight, 0), 0) AS weight, se.reps
+       FROM templates cur
+       JOIN templates t ON t.program_id = cur.program_id AND t.group_id = cur.group_id AND t.id <> cur.id
+       JOIN sessions s ON s.template_id = t.id
+       JOIN session_entries se ON se.session_id = s.id
+       WHERE cur.id = $2
+         AND s.user_id = $1
+         AND s.date <= $3
+         AND s.completed = TRUE
+         AND se.is_completed = TRUE
+         AND se.reps > 0
+       ORDER BY se.exercise_name, se.set_number,
+                GREATEST(COALESCE(se.weight, 0), 0) * se.reps DESC, se.weight DESC NULLS LAST, se.reps DESC`,
+      [userId, templateId, date]
+    );
+    const result = {};
+    for (const r of rows) {
+      (result[r.exercise_name] ||= {})[r.set_number] = { weight: Number(r.weight), reps: r.reps };
+    }
+    return result;
+  },
+
   // Goal-weight/goal-reps seed for newly-initialized sessions. For each
   // exercise (matched by NAME across ALL the user's completed sessions — not
   // scoped to one template), returns a single { weight, reps } goal equal to

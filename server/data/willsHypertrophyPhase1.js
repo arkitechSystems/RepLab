@@ -12,7 +12,7 @@
 //   r        planned (goal) reps — 0 when the goal is text or worked out live
 //   type     set type (warm_up, touch_up, straight, rest_pause)
 //   label    shown instead of the set number ('2A' / '2B' for rest-pause rows)
-//   target   goal shown instead of a number ('Fail', 'AMRAP', 'Max', 'Match Set 1')
+//   target   goal shown instead of a number ('AMRAP', 'Max', 'Match Set 1')
 //   rest     rest after the set, in seconds (10x10 = 60, pull-ups = 30)
 //   timer    countdown shown with the set (finisher set 2 = 120)
 // A warm-up card and the working card that follows share the exercise name, so
@@ -46,7 +46,7 @@ const HOW = {
   warmUp: (lift) =>
     `Two warm-up sets, then a touch-up. Warm up however your body needs first. Set 1 is light for 12 reps and set 2 is a bit heavier for 6. The touch-up is 1–2 reps with a weight heavier than your working weight (about 85–90% of your 1-rep max), stopping well short of failure. The heavy load primes your nervous system so your working weight on the ${lift} feels lighter.`,
   tenByTen:
-    'Ten sets of ten with exactly 60 seconds of rest. The rest timer starts as soon as you check off a set. Pick a weight you can hold for most of the sets, and drop it slightly if your reps start to fall off. You can still fix the weight or reps on a set after checking it.',
+    'Ten sets of ten with exactly 60 seconds of rest. Your goal weight is 60% of your one-rep max. The rest timer starts as soon as you check off a set. Drop the weight slightly if your reps start to fall off. You can still fix the weight or reps on a set after checking it.',
   pause:
     'Pause reps: hold for 1–2 seconds at the hardest point of every rep. No bouncing — the pause takes away momentum so the muscle does all the work.',
   eccentric:
@@ -70,9 +70,9 @@ export const DAYS = [
         name: 'Barbell Bench Press', step: 'Rest-pause', technique: 'rest_pause', summary: '3 × 8 · sets 2–3 rest-pause', how: RP_HOW,
         sets: [
           { r: 8, type: 'straight', label: '1' },
-          { r: 0, type: 'rest_pause', label: '2A', target: 'Fail' },
+          { r: 8, type: 'rest_pause', label: '2A' },
           { r: 0, type: 'rest_pause', label: '2B' },
-          { r: 0, type: 'rest_pause', label: '3A', target: 'Fail' },
+          { r: 8, type: 'rest_pause', label: '3A' },
           { r: 0, type: 'rest_pause', label: '3B' },
         ],
       },

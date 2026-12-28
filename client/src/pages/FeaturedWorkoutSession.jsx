@@ -798,6 +798,20 @@ export default function FeaturedWorkoutSession() {
       .catch(() => {});
   }, [templateId, sessionDate, workout, backupKey]);
 
+  // Goals from Week 2 on: the best earlier result (by volume) for each set, from
+  // any other week of this program. Week 1 keeps the planned goals.
+  const bestsPath = templateId && selectedWeek > 1 ? `/sessions/program-bests/${templateId}/${sessionDate}` : null;
+  const [bestsFor, setBestsFor] = useState({ path: null, bests: null });
+  useEffect(() => {
+    if (!bestsPath) return undefined;
+    let cancelled = false;
+    loadPathOrSaved(bestsPath)
+      .then((bests) => { if (!cancelled) setBestsFor({ path: bestsPath, bests }); })
+      .catch(() => {}); // the planned goals still show
+    return () => { cancelled = true; };
+  }, [bestsPath]);
+  const programBests = bestsPath && bestsFor.path === bestsPath ? bestsFor.bests : null;
+
   // Keep a backup on this phone so a reload mid-workout keeps every number.
   useEffect(() => {
     if (!backupKey || restoredFor.current !== `${templateId}:${sessionDate}`) return;
@@ -1780,7 +1794,7 @@ export default function FeaturedWorkoutSession() {
               completedSets={completedSets}
               onChange={handleChange}
               onToggleComplete={handleToggleComplete}
-              goalOverrides={goalCellsFor(ex, entries[ex.key], restPauseTarget(ex))}
+              goalOverrides={goalCellsFor(ex, entries[ex.key], restPauseTarget(ex), programBests)}
               note={notes[ex.key] || ''}
               onNoteChange={(_name, value) => setNotes((prev) => ({ ...prev, [ex.key]: value }))}
               exerciseNumber={currentIdx + 1}

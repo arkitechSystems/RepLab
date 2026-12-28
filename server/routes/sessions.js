@@ -182,6 +182,21 @@ router.post('/by-template/:templateId/:date/save-as-workout', authMiddleware, as
   }
 });
 
+// Goals for a Featured program day from Week 2 on: { [exercise]: { [setNumber]:
+// { weight, reps } } }, the caller's best results from the program's other weeks.
+router.get('/program-bests/:templateId/:date', authMiddleware, async (req, res) => {
+  try {
+    const templateId = Number(req.params.templateId);
+    const { date } = req.params;
+    if (!Number.isInteger(templateId) || templateId <= 0) return res.status(400).json({ error: 'Invalid ID' });
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) return res.status(400).json({ error: 'date in YYYY-MM-DD format is required' });
+    res.json(await db.getProgramDayBests(req.userId, templateId, date));
+  } catch (err) {
+    console.error(err);
+    res.status(500).json({ error: 'Internal server error' });
+  }
+});
+
 router.get('/by-template/:templateId/:date', authMiddleware, async (req, res) => {
   try {
     const templateId = Number(req.params.templateId);

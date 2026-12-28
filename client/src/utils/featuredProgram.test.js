@@ -66,15 +66,30 @@ describe('featured program helpers', () => {
     ]);
   });
 
-  it('goal cells: Fail, reps still owed on the B row, finisher doubles Set 1', () => {
+  it('goal cells: 8 on the A row (even if stored as Fail), reps still owed on the B row, finisher doubles Set 1', () => {
     const ex = buildDay({ id: 1, name: 'x', exercises: [bench] }).exercises[0];
     expect(restPauseTarget(ex)).toBe(8);
-    expect(goalCellsFor(ex, [{}, { reps: 6 }, {}], 8)).toEqual({ 0: { reps: 8 }, 1: { reps: 'Fail' }, 2: { reps: 2, weight: 'same' } });
+    expect(goalCellsFor(ex, [{}, { reps: 6 }, {}], 8)).toEqual({ 0: { reps: 8 }, 1: { reps: 8 }, 2: { reps: 2, weight: 'same' } });
     expect(goalCellsFor(ex, [{}, { reps: '' }, {}], 8)[2].reps).toBe('—');
     const fin = buildDay({ id: 1, name: 'x', exercises: [finisher] }).exercises[0];
     expect(goalCellsFor(fin, [{ reps: 23 }, {}])).toEqual({ 0: { reps: 'AMRAP' }, 1: { reps: 46 } });
     expect(goalCellsFor(fin, [{ reps: '' }, {}])[1].reps).toBe('2×');
     expect(fin.sets.map((s) => s.groupHeader)).toEqual(['As many reps as possible', 'Aim for double the reps of the first set']);
+  });
+
+  it('goal cells from Week 2 on: the best earlier result for each set', () => {
+    const ex = buildDay({ id: 1, name: 'x', exercises: [bench] }).exercises[0];
+    const bests = { 'Barbell Bench Press': { 4: { weight: 185, reps: 9 }, 5: { weight: 185, reps: 7 }, 6: { weight: 185, reps: 3 } } };
+    expect(goalCellsFor(ex, [], 8, bests)).toEqual({
+      0: { weight: 185, reps: 9 }, 1: { weight: 185, reps: 7 }, 2: { weight: 'same', reps: 3 },
+    });
+    // A set with no earlier result keeps the planned goal.
+    expect(goalCellsFor(ex, [], 8, { 'Barbell Bench Press': { 4: { weight: 185, reps: 9 } } })[1]).toEqual({ reps: 8 });
+    const fin = buildDay({ id: 1, name: 'x', exercises: [finisher] }).exercises[0];
+    const finBests = { 'Leg Extension': { 1: { weight: 90, reps: 25 }, 2: { weight: 90, reps: 40 } } };
+    expect(goalCellsFor(fin, [{ reps: 26 }, {}], 8, finBests)).toEqual({ 0: { weight: 90, reps: 25 }, 1: { weight: 90, reps: 52 } });
+    // Bodyweight: reps only.
+    expect(goalCellsFor(fin, [], 8, { 'Leg Extension': { 1: { weight: 0, reps: 30 } } })[0]).toEqual({ reps: 30 });
   });
 
   it('builds weeks from the featured program templates and counts complete weeks', () => {

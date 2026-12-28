@@ -78,12 +78,13 @@ const FINISHER_DIVIDERS = ['As many reps as possible', 'Aim for double the reps 
 const WARM_UP_DIVIDERS = { warm_up: 'Warm Up Set', touch_up: 'Touch-Up Set (85–90% of 1RM)' };
 
 // "Key Terms" from the program PDF (page 3), word for word except the finisher
-// (Will, 2026-12-25: Set 2 is double Set 1, not a match): the program note at
+// (Will, 2026-12-25: Set 2 is double Set 1, not a match) and 10x10 (Will,
+// 2026-12-27: goal weight 60% of 1RM): the program note at
 // the bottom of each technique's card.
 export const KEY_TERMS = {
   warm_up_touch_up: 'After your warm-up sets, do 1–2 reps with a weight heavier than your working weight (roughly 85–90% of your 1-rep max), stopping well short of failure. The heavy load primes your nervous system (an effect called post-activation potentiation), so your working weight feels lighter.',
   rest_pause: 'Take the set to near failure, rest 10–15 seconds, then keep going in mini-sets until you reach the target reps.',
-  ten_by_ten: 'Ten sets of ten with 60 seconds of rest. Pick a weight you can hold for most sets; drop slightly if reps fall off.',
+  ten_by_ten: 'Ten sets of ten with 60 seconds of rest. Your goal weight is 60% of your one-rep max; drop slightly if reps fall off.',
   pause_reps: 'Hold for 1–2 seconds at the hardest point of every rep. No bouncing.',
   eccentric_5s: 'Lower the weight slowly for a full 5-second count on every rep.',
   finisher: 'Set 1: as many reps as possible (AMRAP). Set 2: you have 2 minutes to do double that number.',
@@ -115,11 +116,13 @@ function restPauseBand(isA, set, reps) {
 
 // One template exercise → a guided exercise. Rest-pause rows labelled
 // 'nA' / 'nB' become an A row and a B row
-// (no check tile, weight copied from A, "Rest 10 seconds" line above it).
+// (no check tile, weight copied from A, "Rest 10 seconds" line above it). The A
+// row's goal is the straight set's reps (Will, 2026-12-27: 8, not 'Fail').
 // Each set of a warm-up, rest-pause, pause-reps or finisher exercise gets a
 // divider row (groupHeader) above it naming the kind of set.
 export function toGuidedExercise(ex, idx) {
   const rp = ex.technique === 'rest_pause';
+  const rpTarget = rp ? restPauseTarget(ex) : 0;
   const warmUp = ex.technique === 'warm_up_touch_up';
   const sets = (ex.sets || []).map((s, i) => {
     const label = s.setLabel || '';
@@ -132,6 +135,7 @@ export function toGuidedExercise(ex, idx) {
       ...(ex.technique === 'pause_reps' ? { groupHeader: 'Pause Reps' } : {}),
       ...(ex.technique === 'finisher' && FINISHER_DIVIDERS[i] ? { groupHeader: FINISHER_DIVIDERS[i] } : {}),
       ...(rp && !isB ? restPauseBand(isA, parseInt(label, 10) || i + 1, s.plannedReps) : {}),
+      ...(isA ? { plannedReps: rpTarget, targetText: null } : {}),
       ...(isB ? { subRow: true, weightLocked: true, restLineBefore: 'Rest 10 seconds' } : {}),
     };
   });
@@ -199,9 +203,13 @@ export function buildFeaturedProgram(programs, templates) {
 
 // Goal cells for one exercise's sets, from what's been typed so far:
 // { [setIdx]: { weight?, reps? } } for ExerciseCard's goalOverrides.
-//   rest-pause A row 'Fail'; B row = reps still needed to reach the target;
+//   rest-pause A row = the target reps; B row = reps still needed to reach it;
 //   finisher set 2 = double Set 1's reps; target text ('AMRAP', 'Max') as-is.
-export function goalCellsFor(ex, entries = [], target = 8) {
+// `bests` (Week 2 on; GET /sessions/program-bests): { [exercise]: { [setNumber]:
+// { weight, reps } } }, the user's best earlier result by volume for each set.
+// It replaces the planned goal, except that a B row keeps its A row's weight and
+// finisher set 2 stays double Set 1's reps.
+export function goalCellsFor(ex, entries = [], target = 8, bests = null) {
   const out = {};
   ex.sets.forEach((s, i) => {
     const cell = {};
@@ -216,6 +224,11 @@ export function goalCellsFor(ex, entries = [], target = 8) {
     } else if (s.plannedReps) {
       cell.reps = s.plannedReps;
     }
+    const best = s.added ? null : bests?.[ex.name]?.[s.setNumber];
+    if (best) {
+      if (s.targetText !== 'Match Set 1') cell.reps = best.reps;
+      if (!s.subRow && best.weight > 0) cell.weight = best.weight;
+    }
     out[i] = cell;
   });
   return out;
@@ -229,7 +242,7 @@ export function finisherGoal(entries = []) {
 
 // Rest-pause target reps for the set (the straight set's planned reps).
 export function restPauseTarget(ex) {
-  return ex.sets.find((s) => !s.subRow && s.plannedReps)?.plannedReps || 8;
+  return (ex.sets || []).find((s) => !s.subRow && s.plannedReps)?.plannedReps || 8;
 }
 
 // Local YYYY-MM-DD.
