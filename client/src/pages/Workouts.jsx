@@ -1329,7 +1329,8 @@ export default function Workouts() {
         setEditMode(false);
       }
       // Clear the state so it doesn't re-trigger on re-render
-      window.history.replaceState({}, '');
+      // (keep the router's own fields, or Back buttons lose their place)
+      window.history.replaceState({ ...window.history.state, usr: null }, '');
     }
   }, [location.key]);
 

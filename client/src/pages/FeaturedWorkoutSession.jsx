@@ -1,4 +1,4 @@
-import { useState, useRef, useEffect, Fragment } from 'react';
+import { useState, useRef, useEffect, useLayoutEffect, Fragment } from 'react';
 import { api } from '../api';
 import { generateSummaryImage, composeShareText, dataURLtoBlob } from '../utils/workoutSummaryShare';
 import { exportProgramPDF } from '../utils/exportProgramPDF';
@@ -10,9 +10,12 @@ import useFocusTrap from '../hooks/useFocusTrap';
 
 import ExerciseCard from '../components/ExerciseCard';
 import SectionHeaderCard from '../components/SectionHeaderCard';
+import DateConfirmModal from '../components/DateConfirmModal';
+import { BibleVerseOverlay } from './BibleVerses';
+import { pickNextVerse } from '../utils/versePicker';
 import { queryClient } from '../queries/queryClient';
 import { loadPathOrSaved } from '../queries/data';
-import { SAVE_SESSION, COMPLETE_SESSION, sessionScope, startMutation, latestPendingSave, featuredBackupKey } from '../queries/sessionMutations';
+import { SAVE_SESSION, COMPLETE_SESSION, sessionScope, startMutation, latestPendingSave, pendingForDay, cancelPendingComplete, featuredBackupKey } from '../queries/sessionMutations';
 import {
   buildFeaturedProgram, carryWeight, exerciseSummary, finisherGoal, goalCellsFor, nextProgramDay, restoreFromBody, restPauseTarget, STEP_LABEL, SECTION_TITLE, todayLocal,
 } from '../utils/featuredProgram';
@@ -652,6 +655,13 @@ function RestTimer({ duration, isActive }) {
 // exercise. Drives both the fade keyframes and the timeout that advances.
 const INTRO_MS = 3600;
 
+// Workout clock: when it started, kept per workout day so leaving or reloading
+// doesn't restart it. Same key and 4-hour cap as a regular workout session.
+const MAX_TIMER_SECS = 14400;
+const timerKey = (templateId, date) => `wf-timer-${templateId}-${date}`;
+const readTimer = (key) => { try { return Number(localStorage.getItem(key)) || null; } catch { return null; } };
+const writeTimer = (key, at) => { try { if (at) localStorage.setItem(key, String(at)); else localStorage.removeItem(key); } catch {} };
+
 // Minimal, known-working VideoLoop. Keep this simple — prior iterations with
 // proactive play() + source-type-hint + onError overlays fought Chrome's async
 // loading and latched "Video unavailable" before autoplay ever got a chance.
@@ -693,6 +703,11 @@ export default function FeaturedWorkoutSession() {
   const [expandedWeek, setExpandedWeek] = useState(null);
   const [expandedDay, setExpandedDay] = useState(null);
   const [showIntro, setShowIntro] = useState(false);
+  // Opened from a scheduled day (calendar, home, reminder): start the guided
+  // workout right away, as if Start Guided Workout was tapped.
+  const [autoStart, setAutoStart] = useState(!!(navState.day && navState.date));
+  // "Different Date" prompt, as in a regular workout session.
+  const [showDateConfirm, setShowDateConfirm] = useState(false);
   const containerRef = useRef(null);
   const nextBtnRef = useRef(null);
   // Track the deepest view the user was sent to via navigation state
@@ -710,6 +725,7 @@ export default function FeaturedWorkoutSession() {
       setSelectedDay(s.day);
       setSessionDate(s.date || todayLocal());
       setCurrentIdx(-1);
+      setAutoStart(!!s.date);
       arrivedWithDay.current = true;
     }
     window.scrollTo({ top: 0, behavior: 'instant' });
@@ -791,6 +807,11 @@ export default function FeaturedWorkoutSession() {
   // Logged exercises that have since left this workout; kept when it's saved.
   const leftoverRef = useRef(null);
   const [restoring, setRestoring] = useState(false);
+  // The day ('<templateId>:<date>') whose saved sets have finished loading.
+  const [loadedDay, setLoadedDay] = useState(null);
+  // A finished workout is locked until Undo Completion, as in a regular session.
+  const [isCompleted, setIsCompleted] = useState(false);
+  const [timerOrigin, setTimerOrigin] = useState(null);
   // Goes up with every edit the user makes; 0 = nothing changed since the day was
   // opened. Only edits are saved, so opening a workout never writes anything.
   const [editVersion, setEditVersion] = useState(0);
@@ -812,6 +833,20 @@ export default function FeaturedWorkoutSession() {
     setRest(null);
     setRestRows({});
     setFinisherStarts({});
+    setLoadedDay(null);
+    setIsCompleted(false);
+    setTimerStarted(false);
+    setElapsed(0);
+    const completing = pendingForDay(queryClient, COMPLETE_SESSION, templateId, sessionDate);
+    const queuedComplete = completing.length ? !!completing[completing.length - 1].state.variables?.completed : null;
+    // Saved sets are in (or there are none): pick up the clock where it was.
+    const ready = (completed, hasSets) => {
+      const key = timerKey(templateId, sessionDate);
+      const origin = completed ? null : readTimer(key) || (hasSets ? Date.now() : null);
+      if (origin) { writeTimer(key, origin); setTimerOrigin(origin); setTimerStarted(true); }
+      setIsCompleted(!!completed);
+      setLoadedDay(id);
+    };
     const fromBody = (body) => {
       const r = restoreFromBody(workout, body);
       setEntries(r.entries);
@@ -824,16 +859,22 @@ export default function FeaturedWorkoutSession() {
       const unsent = JSON.parse(localStorage.getItem(backupKey))?.body;
       if (unsent) {
         fromBody(unsent);
-        markEdited(); // send it
+        ready(queuedComplete, true);
+        if (!queuedComplete) markEdited(); // send it
         return;
       }
     } catch {}
     const pending = latestPendingSave(queryClient, templateId, sessionDate);
-    if (pending) { fromBody(pending); return; }
+    if (pending) { fromBody(pending); ready(queuedComplete, true); return; }
     setRestoring(true);
     loadPathOrSaved(`/sessions/by-template/${templateId}/${sessionDate}`)
-      .then((session) => { if (session && restoredFor.current === id) fromBody(session); })
-      .catch(() => {})
+      .then((session) => {
+        if (restoredFor.current !== id) return;
+        if (session) fromBody(session);
+        const hasSets = (session?.entries || []).some((e) => Number(e.weight) > 0 || Number(e.reps) > 0 || e.isCompleted);
+        ready(queuedComplete ?? session?.completed, hasSets);
+      })
+      .catch(() => { if (restoredFor.current === id) ready(queuedComplete, false); })
       .finally(() => { if (restoredFor.current === id) setRestoring(false); });
   }, [templateId, sessionDate, workout, backupKey]);
 
@@ -930,9 +971,11 @@ export default function FeaturedWorkoutSession() {
   // Timer tick
   useEffect(() => {
     if (!timerStarted) return;
-    timerRef.current = setInterval(() => setElapsed(e => e + 1), 1000);
+    const tick = () => setElapsed(Math.min(MAX_TIMER_SECS, Math.max(0, Math.floor((Date.now() - timerOrigin) / 1000))));
+    tick();
+    timerRef.current = setInterval(tick, 1000);
     return () => clearInterval(timerRef.current);
-  }, [timerStarted]);
+  }, [timerStarted, timerOrigin]);
 
   function formatTime(secs) {
     const m = Math.floor(secs / 60);
@@ -942,6 +985,9 @@ export default function FeaturedWorkoutSession() {
 
   function startTimer() {
     if (!timerStarted) {
+      const now = Date.now();
+      if (templateId) writeTimer(timerKey(templateId, sessionDate), now);
+      setTimerOrigin(now);
       setTimerStarted(true);
       track('workout_session_started', {
         program: 'wills_hypertrophy',
@@ -1003,7 +1049,7 @@ export default function FeaturedWorkoutSession() {
 
   function handleChange(name, setIdx, field, value) {
     const ex = exOnScreen(name);
-    if (!ex) return;
+    if (!ex || isCompleted) return;
     setEntries((prev) => {
       const rows = [...(prev[ex.key] || blankRows(ex))];
       while (rows.length < ex.sets.length) rows.push({ weight: '', reps: '' });
@@ -1021,6 +1067,7 @@ export default function FeaturedWorkoutSession() {
   function handleToggleComplete(name, setIdx) {
     const ex = exOnScreen(name);
     if (!ex || ex.sets[setIdx]?.subRow) return;
+    if (isCompleted) { showLocked(); return; }
     const k = (i) => `${ex.key}-${i}`;
     const isDone = completedSets.has(k(setIdx));
     const groupEnd = (i) => { let j = i; while (ex.sets[j + 1]?.subRow) j++; return j; };
@@ -1151,23 +1198,63 @@ export default function FeaturedWorkoutSession() {
     return () => document.removeEventListener('visibilitychange', onHide);
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
+  function showLocked() {
+    showToast('Tap Undo Completion at the top to edit this session.');
+  }
+
+  async function undoCompletion() {
+    try {
+      if (!cancelPendingComplete(queryClient, templateId, sessionDate)) {
+        await startMutation(queryClient, { mutationKey: COMPLETE_SESSION, scope: sessionScope(templateId, sessionDate) }, { templateId: Number(templateId), date: sessionDate, completed: false });
+      }
+      setIsCompleted(false);
+    } catch (err) {
+      showToast(err?.message || "Couldn't update your workout. Try again in a moment.", 'error');
+    }
+  }
+
+  const [pendingVerse, setPendingVerse] = useState(null);
+  // Continue, on the Workout Complete card. Replaces this page, so Back from
+  // Progress doesn't start the workout again.
+  function continueToProgress() {
+    navigate('/progress', { replace: true });
+  }
+
   async function completeWorkout() {
+    if (isCompleted) { setShowSummary(true); return; }
+    if (!hasAnything) {
+      showToast('Log at least one set before completing your workout.', 'error');
+      return;
+    }
     clearTimeout(saveTimerRef.current);
     unsentRef.current = null; // the save below has it
+    let queued = false;
     if (templateId) {
       try {
         const scope = sessionScope(templateId, sessionDate);
         await startMutation(queryClient, { mutationKey: SAVE_SESSION, scope }, { body: buildSaveBody() });
-        await startMutation(queryClient, { mutationKey: COMPLETE_SESSION, scope }, { templateId: Number(templateId), date: sessionDate, completed: true });
+        const result = await startMutation(queryClient, { mutationKey: COMPLETE_SESSION, scope }, { templateId: Number(templateId), date: sessionDate, completed: true });
+        queued = result.outcome === 'queued';
       } catch (err) {
         showToast(err?.message || 'Could not save the workout.', 'error');
         return; // not saved, so don't show it as complete
       }
     }
     clearInterval(timerRef.current);
+    writeTimer(timerKey(templateId, sessionDate), null);
+    setIsCompleted(true);
     setTimerFloating(false);
     setRest(null);
+    if (navigator.vibrate) navigator.vibrate([50, 30, 50, 30, 100]);
     setShowSummary(true);
+    if (queued) {
+      showToast("You're offline — workout marked complete on this phone. It'll sync when you're back online.");
+    } else if (localStorage.getItem('wf-bible-verses') !== 'off') {
+      // Every 5th workout: a Bible verse after the summary, as in a regular session.
+      api('/sessions/completed')
+        .then((list) => { if (list?.length > 0 && list.length % 5 === 0) setPendingVerse(pickNextVerse().verse); })
+        .catch(() => {});
+    }
     track('workout_session_completed', {
       program: 'wills_hypertrophy',
       week: selectedWeek,
@@ -1177,6 +1264,39 @@ export default function FeaturedWorkoutSession() {
       source: 'featured',
     });
   }
+
+  // Before paint, so the overview doesn't flash first. A day with no exercises
+  // yet stays on the overview ("Coming Soon").
+  const dayLoaded = !templateId || loadedDay === `${templateId}:${sessionDate}`;
+  useLayoutEffect(() => {
+    if (!autoStart || !programData || !selectedDay || !dayLoaded) return;
+    setAutoStart(false);
+    if (totalExercises > 0) startGuided();
+  }, [autoStart, programData, selectedDay, totalExercises, dayLoaded]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // Start Guided Workout. A finished or already started workout opens straight
+  // away; one scheduled for another day asks first.
+  function startGuided() {
+    if (isCompleted || timerStarted) {
+      setCurrentIdx(0);
+      window.scrollTo({ top: 0, behavior: 'instant' });
+    } else if (arrivedWithDay.current && sessionDate !== todayLocal()) {
+      setShowDateConfirm(true);
+    } else {
+      setShowIntro(true);
+    }
+  }
+
+  // The quote intro, then the first exercise.
+  useEffect(() => {
+    if (!showIntro) return undefined;
+    const t = setTimeout(() => {
+      setShowIntro(false);
+      setCurrentIdx(0);
+      startTimer();
+    }, INTRO_MS);
+    return () => clearTimeout(t);
+  }, [showIntro]);
 
   function goNext() {
     if (currentIdx < totalExercises - 1) {
@@ -1189,7 +1309,7 @@ export default function FeaturedWorkoutSession() {
 
   function goBack() {
     // Opened from the calendar or a scheduled day: back to where it was opened.
-    if (navState.date && window.history.state?.idx > 0) { navigate(-1); return; }
+    if (navState.date && location.key !== 'default') { navigate(-1); return; }
     navigate('/app', { state: { openSection: 'featured' } });
   }
 
@@ -1199,6 +1319,8 @@ export default function FeaturedWorkoutSession() {
       setCurrentIdx(currentIdx - 1);
       window.scrollTo({ top: 0, behavior: 'instant' });
     } else if (currentIdx === 0) {
+      // A scheduled day skipped the overview, so Back leaves the workout.
+      if (arrivedWithDay.current) { goBack(); return; }
       setCurrentIdx(-1);
       window.scrollTo({ top: 0, behavior: 'instant' });
     }
@@ -1577,6 +1699,15 @@ export default function FeaturedWorkoutSession() {
     );
   }
 
+  // Opened from a scheduled day: wait for its saved sets, then start (above).
+  if (autoStart && selectedDay) {
+    return (
+      <div className="min-h-screen bg-black flex items-center justify-center">
+        <div className="w-8 h-8 rounded-full border-2 border-white/10 border-t-wf-red animate-spin" aria-label="Loading" />
+      </div>
+    );
+  }
+
   // EXERCISE OVERVIEW — shows exercise list for the selected day's workout
   if (selectedDay && currentIdx === -1) {
     return (
@@ -1586,16 +1717,21 @@ export default function FeaturedWorkoutSession() {
             label="Start Guided Workout"
             onClick={() => {
               // Left open since an earlier day with nothing logged: it's today's workout.
-              if (!arrivedWithDay.current && !hasAnything) setSessionDate(todayLocal());
-              setShowIntro(true);
-              setTimeout(() => {
-                setShowIntro(false);
-                setCurrentIdx(0);
-                startTimer();
-              }, INTRO_MS);
+              if (!arrivedWithDay.current && !hasAnything && sessionDate !== todayLocal()) {
+                setSessionDate(todayLocal());
+                setShowIntro(true);
+                return;
+              }
+              startGuided();
             }}
           />
         )}
+        <DateConfirmModal
+          open={showDateConfirm}
+          date={sessionDate}
+          onStart={() => { setShowDateConfirm(false); setShowIntro(true); }}
+          onCancel={() => setShowDateConfirm(false)}
+        />
         {/* Intro animation — plays when user taps Start Guided Workout, then fades to first exercise */}
         {showIntro && (
           <>
@@ -1744,7 +1880,7 @@ export default function FeaturedWorkoutSession() {
           <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2} aria-hidden="true">
             <path strokeLinecap="round" strokeLinejoin="round" d="M15.75 19.5L8.25 12l7.5-7.5" />
           </svg>
-          {currentIdx === 0 ? 'Overview' : 'Previous'}
+          {currentIdx > 0 ? 'Previous' : arrivedWithDay.current ? 'Back' : 'Overview'}
         </button>
         <span style={{ fontSize: '11px', color: 'rgba(255,255,255,0.5)', letterSpacing: '1px' }}>
           {currentIdx + 1} / {totalExercises}
@@ -1823,6 +1959,27 @@ export default function FeaturedWorkoutSession() {
       </div>
 
       <div className="relative px-4 pt-2" style={{ zIndex: 1 }}>
+        {isCompleted && (
+          <div className="mb-3 space-y-2">
+            <button
+              onClick={() => setShowSummary(true)}
+              className="w-full px-4 py-3 text-left text-[13px] font-bold uppercase text-white active:scale-[0.98] transition-transform"
+              style={{ letterSpacing: '0.1em', borderRadius: '2px', borderLeft: '3px solid #ef4444', background: 'linear-gradient(160deg, #1e1e1e 0%, #141414 100%)' }}
+            >
+              View Workout Summary
+            </button>
+            <button
+              onClick={undoCompletion}
+              className="w-full p-3.5 text-[13px] font-bold uppercase active:scale-[0.98] transition-transform"
+              style={{ letterSpacing: '0.25em', borderRadius: '2px', border: '1px solid rgba(255,255,255,0.30)', background: 'rgba(255,255,255,0.10)', color: 'rgba(255,255,255,0.85)' }}
+            >
+              Undo Completion
+            </button>
+            <p className="text-[11px] font-light leading-relaxed text-center" style={{ color: 'rgba(255,255,255,0.5)' }}>
+              Tap Undo Completion to edit the sets and reps in this workout.
+            </p>
+          </div>
+        )}
         {/* Explanation sits between the exercise name and the sets card */}
         <HowItWorks step={step} />
 
@@ -1842,7 +1999,9 @@ export default function FeaturedWorkoutSession() {
               onNoteChange={(_name, value) => { setNotes((prev) => ({ ...prev, [ex.key]: value })); markEdited(); }}
               exerciseNumber={currentIdx + 1}
               supersetPosition={step.length > 1 ? (i === 0 ? 'start' : i === step.length - 1 ? 'end' : 'middle') : null}
-              editableAfterCheck={ex.technique === 'ten_by_ten'}
+              editableAfterCheck={ex.technique === 'ten_by_ten' && !isCompleted}
+              inputsLocked={isCompleted}
+              onLockedTap={isCompleted ? showLocked : undefined}
               demoOpenByDefault
               aboveNotes={(() => {
                 // Finisher: the 2-minute clock sits in the card, above Add Notes.
@@ -1888,9 +2047,14 @@ export default function FeaturedWorkoutSession() {
         {nextStep ? (
           <UpNextCard number={currentIdx + 2} title={stepTitle(nextStep)} sub={exerciseSummary(nextStep[0])} ready={highlightNext && thisDone} onClick={goNext} />
         ) : (
-          <UpNextCard last title="Complete Workout" sub={`${workout.name} · ${formatTime(elapsed)}`} ready={highlightNext && thisDone} onClick={completeWorkout} />
+          <UpNextCard last title={isCompleted ? 'View Workout Summary' : 'Complete Workout'} sub={`${workout.name} · ${formatTime(elapsed)}`} ready={highlightNext && thisDone} onClick={completeWorkout} />
         )}
       </div>
+
+      {/* Bible verse — after the summary on every 5th completed workout */}
+      {pendingVerse && !showSummary && (
+        <BibleVerseOverlay verse={pendingVerse} onClose={() => { setPendingVerse(null); continueToProgress(); }} />
+      )}
 
       {/* Workout Summary */}
       {showSummary && workout && (() => {
@@ -2130,17 +2294,11 @@ export default function FeaturedWorkoutSession() {
                     {savingTemplate ? 'Saving…' : savedAsTemplate ? 'Saved as Template \u2713' : 'Save as Template'}
                   </button>
 
-                  {/* Close — Nike pill button */}
+                  {/* Continue — Nike pill button */}
                   <button
                     onClick={() => {
                       setShowSummary(false);
-                      setCurrentIdx(-1);
-                      setSelectedDay(null);
-                      setTimerStarted(false);
-                      setElapsed(0);
-                      setShareImage(null);
-                      setSavedAsTemplate(false);
-                      window.scrollTo({ top: 0, behavior: 'instant' });
+                      if (!pendingVerse) continueToProgress(); // else when the verse closes
                     }}
                     className="active:bg-white/10 transition-colors"
                     style={{
@@ -2158,7 +2316,7 @@ export default function FeaturedWorkoutSession() {
                       boxShadow: '0 4px 15px rgba(0,0,0,0.3)',
                     }}
                   >
-                    Back to Week {selectedWeek}
+                    Continue
                   </button>
                 </div>
               </div>

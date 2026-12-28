@@ -49,10 +49,17 @@ test('Featured program: add to calendar, open the day from it, log and complete 
   const chest = schedule.find((s) => s.date === today());
   const day2 = schedule.find((s) => s.date === plusDays(1));
 
-  // Tapping today's workout on the calendar opens the guided session.
-  await page.getByText(/^Chest \(Week 1\)$/).first().click();
-  await page.waitForURL('**/featured-session');
-  await page.getByRole('button', { name: 'Start Guided Workout' }).click();
+  // Tapping today's workout on the calendar goes straight to the first exercise
+  // (no overview), and Back returns to the calendar.
+  const openFromCalendar = async () => {
+    await page.getByText(/^Chest \(Week 1\)$/).first().click();
+    await page.waitForURL('**/featured-session');
+    await expect(page.getByText('Exercise 1 of', { exact: false })).toBeVisible({ timeout: 15_000 });
+  };
+  await openFromCalendar();
+  await page.getByRole('button', { name: 'Back', exact: true }).click();
+  await page.waitForURL(/\/calendar/);
+  await openFromCalendar();
   await expect(page.getByText('Warm Up Set', { exact: true })).toHaveCount(2);
   await expect(page.getByText('Touch-Up Set (85–90% of 1RM)')).toBeVisible();
 
@@ -68,15 +75,38 @@ test('Featured program: add to calendar, open the day from it, log and complete 
 
   // A reload keeps the numbers.
   await page.reload();
-  await page.getByRole('button', { name: 'Start Guided Workout' }).click();
-  await expect(page.getByLabel('Set 1 weight').first()).toHaveValue('95');
+  await expect(page.getByLabel('Set 1 weight').first()).toHaveValue('95', { timeout: 15_000 });
 
   // Walk to the last step and complete it.
   const finish = page.getByRole('button', { name: /Complete Workout/ });
+  const toLastStep = async () => {
+    await page.locator('ol button').last().click();
+  };
   for (let i = 0; i < 12 && !(await finish.count()); i += 1) {
     await page.getByRole('button', { name: /Up next/i }).click();
   }
   await finish.click();
+  await expect.poll(async () => (await serverSession(request, user, chest.templateId, today())).completed).toBe(true);
+
+  // Continue goes to Progress, and Back from there doesn't reopen the workout.
+  await page.getByRole('button', { name: 'Continue', exact: true }).click();
+  await page.waitForURL('**/progress');
+  await page.goBack();
+  await page.waitForURL(/\/calendar/);
+
+  // Reopened, the finished workout is locked until Undo Completion.
+  await page.goto(`/session/${chest.templateId}/${today()}`);
+  const undo = page.getByRole('button', { name: 'Undo Completion' });
+  await expect(undo).toBeVisible();
+  await check.click({ force: true });
+  await page.waitForTimeout(1500);
+  expect(entry(await serverSession(request, user, chest.templateId, today()), BENCH, 1)).toMatchObject({ weight: 95, isCompleted: true });
+  await undo.click();
+  await expect(undo).toHaveCount(0);
+  await expect.poll(async () => (await serverSession(request, user, chest.templateId, today())).completed).toBe(false);
+  await toLastStep();
+  await finish.click();
+  await expect(page.getByRole('button', { name: 'Continue', exact: true })).toBeVisible();
   await expect.poll(async () => (await serverSession(request, user, chest.templateId, today())).completed).toBe(true);
 
   // With Day 1 done, the pinned button moves on to Day 2.
@@ -88,13 +118,26 @@ test('Featured program: add to calendar, open the day from it, log and complete 
   // lands in the guided session too, on that workout's own date.
   await page.goto(`/session/${day2.templateId}/${day2.date}`);
   await page.waitForURL('**/featured-session');
-  await expect(page.getByRole('button', { name: 'Start Guided Workout' })).toBeVisible();
+  // It's tomorrow's workout, so it asks first (like a regular workout session).
+  const ask = page.getByRole('dialog', { name: 'Different Date' });
+  await expect(ask).toBeVisible();
+  await ask.getByRole('button', { name: 'Cancel' }).click();
+  await expect(ask).toHaveCount(0);
+  await expect(page.getByText('Exercise 1 of', { exact: false })).toHaveCount(0);
+  await page.getByRole('button', { name: 'Start Guided Workout' }).click();
+  await ask.getByRole('button', { name: 'Start Anyway' }).click();
+  await expect(page.getByText('Exercise 1 of', { exact: false })).toBeVisible({ timeout: 15_000 });
+  // Nothing logged: it can't be completed.
+  await toLastStep();
+  await finish.click();
+  await expect(page.getByText('Log at least one set before completing your workout.')).toBeVisible();
+  expect((await serverSession(request, user, day2.templateId, day2.date))?.completed).not.toBe(true);
   expect(await page.evaluate(() => window.history.state.usr)).toMatchObject({ templateId: day2.templateId, date: day2.date });
 });
 
 // Bugs found in the 2026-12-27 audit.
 test('Featured program: logged sets survive other devices, other dates and midnight', async ({ page, request }) => {
-  test.setTimeout(150_000);
+  test.setTimeout(240_000);
   const user = await previewUser(request, 'dfowler11');
   const headers = { authorization: `Bearer ${user.token}` };
   await signIn(page, user);
@@ -102,15 +145,17 @@ test('Featured program: logged sets survive other devices, other dates and midni
   const dayId = (name) => templates.find((t) => t.name === `${name} (Week 1)`).id;
   const [chest, biceps, quads] = ['Chest', 'Biceps / Traps / Rear Delts', 'Quads'].map(dayId);
   const box = (n, what) => page.getByLabel(`Set ${n} ${what}`, { exact: true }).first();
+  const started = () => expect(box(1, 'weight')).toBeVisible({ timeout: 15_000 });
   const start = async () => {
     await page.getByRole('button', { name: 'Start Guided Workout' }).click();
-    await expect(box(1, 'weight')).toBeVisible();
+    await started();
   };
   const open = async (id, date) => {
     await page.goto('/app');
     await page.goto(`/session/${id}/${date}`);
     await page.waitForURL('**/featured-session');
-    await expect(page.getByRole('button', { name: 'Start Guided Workout' })).toBeVisible();
+    if (date !== today()) await page.getByRole('button', { name: 'Start Anyway' }).click();
+    await started(); // a dated day starts by itself
   };
   const jump = (label) => page.locator('ol button', { hasText: label }).first().click();
   const check = async () => {
@@ -127,12 +172,10 @@ test('Featured program: logged sets survive other devices, other dates and midni
   // Logged here, then changed on another device: opening it here shows the new
   // number and doesn't put the old one back.
   await open(chest, today());
-  await start();
   await box(1, 'weight').fill('95', { force: true });
   await expect.poll(() => weightOf(chest, today(), BENCH)).toBe(95);
   await otherDevice(chest, BENCH, 200);
   await open(chest, today());
-  await start();
   await expect(box(1, 'weight')).toHaveValue('200');
   await page.waitForTimeout(1500);
   expect(await weightOf(chest, today(), BENCH)).toBe(200);
@@ -141,17 +184,24 @@ test('Featured program: logged sets survive other devices, other dates and midni
   await open(biceps, today());
   await otherDevice(biceps, 'EZ Bar Curl', 65);
   await open(biceps, today());
-  await start();
   await expect(box(1, 'weight')).toHaveValue('65');
 
   // An edit made just before leaving still reaches the server.
   await box(2, 'weight').fill('70', { force: true });
-  await page.evaluate(() => { window.history.back(); });
+  await page.getByRole('navigation').getByText('Calendar', { exact: true }).click();
+  await page.waitForURL(/\/calendar/);
   await expect.poll(async () => Number(entry(await serverSession(request, user, biceps, today()), 'EZ Bar Curl', 2)?.weight || 0)).toBe(70);
+
+  // Closing the page can cut that send off; the edit is kept on the phone and
+  // sent when the workout is opened again.
+  await open(biceps, today());
+  await box(2, 'weight').fill('75', { force: true });
+  await open(biceps, today()); // loads a new page, dropping this one
+  await expect(box(2, 'weight')).toHaveValue('75');
+  await expect.poll(() => serverSession(request, user, biceps, today()).then((s) => Number(entry(s, 'EZ Bar Curl', 2)?.weight || 0))).toBe(75);
 
   // 10 × 10: editing set 1 leaves the checked sets below it alone.
   await open(quads, today());
-  await start();
   await jump('10×10');
   await box(1, 'weight').fill('100', { force: true });
   await check();
@@ -170,12 +220,13 @@ test('Featured program: logged sets survive other devices, other dates and midni
 
   // After a workout from another date, the next one picked is today's.
   await open(chest, plusDays(-1));
-  await start();
   await jump('Abs');
   await box(1, 'reps').fill('10', { force: true });
   await page.getByRole('button', { name: /Complete Workout/ }).click();
-  await page.getByRole('button', { name: /Back to Week 1/ }).click();
-  await page.getByText('Biceps / Traps / Rear Delts').first().click();
+  await page.getByRole('button', { name: 'Continue', exact: true }).click();
+  await page.waitForURL('**/progress');
+  await page.goto('/featured-session');
+  await page.getByRole('button', { name: /Resume Program.*Biceps/ }).click();
   await start();
   await expect(box(1, 'weight')).toHaveValue('65');
 

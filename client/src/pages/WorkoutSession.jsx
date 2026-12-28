@@ -45,6 +45,7 @@ import CardioCard from '../components/CardioCard';
 import SupersetPickerModal from '../components/SupersetPickerModal';
 import useFocusTrap from '../hooks/useFocusTrap';
 import { BibleVerseOverlay } from './BibleVerses';
+import DateConfirmModal from '../components/DateConfirmModal';
 import { pickNextVerse } from '../utils/versePicker';
 import { friendlyError } from '../utils/errors';
 import RenameWorkoutModal, { RenamePencilButton } from '../components/RenameWorkoutModal';
@@ -357,7 +358,6 @@ export default function WorkoutSession({ createMode = false }) {
   }
   const [pendingVerse, setPendingVerse] = useState(null); // set when this completion hits a 7-workout milestone
   const [showDateConfirm, setShowDateConfirm] = useState(false);
-  const dateConfirmTrapRef = useFocusTrap(showDateConfirm);
   const [tutorialTip, setTutorialTip] = useState(null); // tutorial workout tooltips
   const [tutorialReady, setTutorialReady] = useState(false); // true once element is scrolled + measured
   const tutorialRectRef = useRef(null); // cached rect for current tip target
@@ -3523,42 +3523,12 @@ export default function WorkoutSession({ createMode = false }) {
       )}
 
       {UnsavedModal}
-      {showDateConfirm && createPortal(
-        <div
-          className="fixed inset-0 z-[120] flex items-center justify-center px-5"
-          onClick={() => setShowDateConfirm(false)}
-          role="dialog"
-          aria-modal="true"
-          aria-labelledby="ws-date-confirm-title"
-        >
-          <div className="absolute inset-0 bg-black/70" />
-          <div
-            ref={dateConfirmTrapRef}
-            className="relative w-full max-w-xs bg-wf-gray-900 border border-white/10 rounded-2xl p-5 shadow-2xl"
-            onClick={(e) => e.stopPropagation()}
-          >
-            <h3 id="ws-date-confirm-title" className="text-base font-bold text-white text-center mb-1">Different Date</h3>
-            <p className="text-wf-gray-400 text-sm text-center mb-5">
-              This workout is scheduled for {format(parseDateLocal(date), 'MMMM d, yyyy')}. Are you sure you want to start it now?
-            </p>
-            <div className="flex flex-col gap-2">
-              <button
-                onClick={() => { setShowDateConfirm(false); startTimer(); }}
-                className="w-full btn-create py-3 active:scale-[0.98] transition-all"
-              >
-                Start Anyway
-              </button>
-              <button
-                onClick={() => setShowDateConfirm(false)}
-                className="w-full text-wf-gray-400 font-medium py-2 text-sm active:opacity-70 transition-all"
-              >
-                Cancel
-              </button>
-            </div>
-          </div>
-        </div>,
-        document.body
-      )}
+      <DateConfirmModal
+        open={showDateConfirm}
+        date={date}
+        onStart={() => { setShowDateConfirm(false); startTimer(); }}
+        onCancel={() => setShowDateConfirm(false)}
+      />
 
       {pendingSwap && createPortal(
         <div
