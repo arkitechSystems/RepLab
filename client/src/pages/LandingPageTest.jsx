@@ -584,10 +584,10 @@ export default function LandingPageTest() {
           21px below — both 65% smaller than the original 60px gap, still even. */}
       <div style={{ textAlign: 'center', marginTop: '-39px', padding: '0 16px 21px', fontSize: '12px' }}>
         <span style={{ fontStyle: 'italic', fontWeight: 200, color: '#ffffff', marginRight: '12px' }}>
-          &ldquo;As iron sharpens iron, so one person sharpens another.&rdquo;
+          &ldquo;Whatever you do, work heartily, as for the Lord and not for men.&rdquo;
         </span>
         <span style={{ fontFamily: "'JetBrains Mono', monospace", letterSpacing: '0.25em', textTransform: 'uppercase', color: 'rgba(245,245,242,0.45)' }}>
-          Proverbs 27:17
+          Colossians 3:23 ESV
         </span>
       </div>
 
