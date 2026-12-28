@@ -126,7 +126,7 @@ export const DAYS = [
       { name: 'Seated Adduction Machine', step: 'Pause', technique: 'pause_reps', superset: 'A2', how: HOW.pause('Pause with your legs all the way together.'), sets: sets(2, 12) },
       { name: 'Spanish Squat', step: '5s Ecc', technique: 'eccentric_5s', how: HOW.eccentric, sets: sets(3, 8) },
       { name: 'Leg Extension', step: 'Finisher', technique: 'finisher', how: HOW.finisher(HOW.thirty), sets: finisher() },
-      { name: 'Dragon Flag', step: 'Abs', technique: 'abs', how: 'Lie on a bench and hold on behind your head. Lift your body in one straight line from your shoulders, then lower it slowly without bending at the hips.', notes: 'Beginners: Floor Crunches.', sets: sets(3, 12) },
+      { name: 'Dragon Flag', step: 'Abs', technique: 'abs', how: 'Lie on a bench and hold on behind your head. Lift your body in one straight line from your shoulders, then lower it slowly without bending at the hips.', notes: 'Beginners: Floor Crunches.', sets: sets(3, 5) },
     ],
   },
   {
