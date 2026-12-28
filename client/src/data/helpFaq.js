@@ -470,7 +470,7 @@ export const HELP_FAQ = [
     answer:
       '1. Scroll to the bottom of the workout.\n' +
       '2. Tap Mark Complete.\n' +
-      'You\'ll see your workout summary. Tap Done to go to the Calendar.\n' +
+      'You\'ll see your workout summary. Tap Continue to go to Progress.\n' +
       'Log at least one set first.',
   },
   {

@@ -55,7 +55,7 @@ export const TUTORIAL_TEMPLATE = {
       ],
     },
     {
-      name: 'Lat Pulldown',
+      name: 'Cable Lat Pulldown',
       setType: 'straight',
       sets: [
         { setNumber: 1, plannedReps: 12, suggestedWeight: 0, setType: 'straight' },

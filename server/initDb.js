@@ -365,7 +365,7 @@ async function seedDefaults() {
         name: 'Pull',
         description: 'Back, Rear Delts, Biceps',
         exercises: [
-          { name: 'Lat Pulldown', sets: [{ reps: 12, weight: 120 }, { reps: 10, weight: 140 }, { reps: 8, weight: 160 }] },
+          { name: 'Cable Lat Pulldown', sets: [{ reps: 12, weight: 120 }, { reps: 10, weight: 140 }, { reps: 8, weight: 160 }] },
           { name: 'Barbell Row', sets: [{ reps: 10, weight: 135 }, { reps: 8, weight: 155 }, { reps: 8, weight: 155 }] },
           { name: 'Seated Cable Row', sets: [{ reps: 12, weight: 120 }, { reps: 12, weight: 130 }, { reps: 10, weight: 140 }] },
           { name: 'Face Pulls', sets: [{ reps: 15, weight: 50 }, { reps: 15, weight: 60 }, { reps: 12, weight: 70 }] },
@@ -380,7 +380,7 @@ async function seedDefaults() {
           { name: 'Back Squat', sets: [{ reps: 10, weight: 185 }, { reps: 8, weight: 205 }, { reps: 6, weight: 225 }, { reps: 6, weight: 225 }] },
           { name: 'Romanian Deadlift', sets: [{ reps: 10, weight: 135 }, { reps: 10, weight: 155 }, { reps: 8, weight: 185 }] },
           { name: 'Leg Press', sets: [{ reps: 12, weight: 270 }, { reps: 12, weight: 320 }, { reps: 10, weight: 360 }] },
-          { name: 'Leg Curl', sets: [{ reps: 12, weight: 90 }, { reps: 12, weight: 100 }, { reps: 10, weight: 110 }] },
+          { name: 'Lying Leg Curl', sets: [{ reps: 12, weight: 90 }, { reps: 12, weight: 100 }, { reps: 10, weight: 110 }] },
           { name: 'Leg Extension', sets: [{ reps: 12, weight: 110 }, { reps: 12, weight: 120 }, { reps: 10, weight: 130 }] },
           { name: 'Standing Calf Raise', sets: [{ reps: 15, weight: 140 }, { reps: 15, weight: 160 }, { reps: 12, weight: 180 }] },
         ],
@@ -464,7 +464,7 @@ async function seedBroSplit() {
         exercises: [
           { name: 'Pull-Ups', sets: 4, repRange: '6-10', description: 'Vertical pulling exercise targeting the lats and upper back.' },
           { name: 'Barbell Row', sets: 3, repRange: '6-8', description: 'Heavy horizontal pull that builds mid-back thickness.' },
-          { name: 'Lat Pulldown', sets: 3, repRange: '8-12', description: 'Machine-based pulling movement emphasizing lat activation.' },
+          { name: 'Cable Lat Pulldown', sets: 3, repRange: '8-12', description: 'Machine-based pulling movement emphasizing lat activation.' },
           { name: 'Face Pulls', sets: 3, repRange: '12-15', description: 'Targets rear delts and upper back for shoulder health and posture.' },
         ],
       },

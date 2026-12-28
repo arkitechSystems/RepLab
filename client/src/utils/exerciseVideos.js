@@ -7,7 +7,7 @@ const VIDEO_MAP = {
   'Seated Shoulder Press (DB)':       'FRxZ6wr5bpA',
   'Cable Tricep Pushdown':            'LzwgB15UdO8',
   'Overhead Tricep Extension (rope)': 'NRENeEgaIgA',
-  'Lat Pulldown':                     'iKrKgWR9wbY',
+  'Cable Lat Pulldown':               'iKrKgWR9wbY',
   'Barbell Row':                      'paCfxhgW6bI',
   'Face Pulls':                       '7ZvpXA_mFpQ',
   'Back Squat':                       'R2dMsNhN3DE',

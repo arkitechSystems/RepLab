@@ -1,5 +1,5 @@
 import { test, expect } from '@playwright/test';
-import { PASSWORD, signIn, today, serverSession, entry, setCheckbox } from './helpers.js';
+import { PASSWORD, signIn, today, serverSession, entry, setCheckbox, uncheckSet } from './helpers.js';
 
 const BENCH = 'Barbell Bench Press';
 const plusDays = (n) => {
@@ -20,7 +20,7 @@ async function previewUser(request, username = 'wmartin') {
 }
 
 test('Featured program: add to calendar, open the day from it, log and complete the guided workout', async ({ page, request }) => {
-  test.setTimeout(150_000);
+  test.setTimeout(300_000);
   const user = await previewUser(request);
   const headers = { authorization: `Bearer ${user.token}` };
   await signIn(page, user);
@@ -36,6 +36,19 @@ test('Featured program: add to calendar, open the day from it, log and complete 
   await page.getByRole('button', { name: 'Week 1', exact: true }).click();
   await expect(startProgram).toBeInViewport({ ratio: 1 });
   await page.getByRole('button', { name: 'All Weeks' }).click();
+
+  // Sample calendar, as on every other program's page.
+  const shots = process.env.E2E_SHOTS;
+  await page.getByRole('button', { name: 'Weekly', exact: true }).click();
+  await page.getByRole('button', { name: 'Week 1 · Day 1 · Mon: Chest (Week 1)' }).click();
+  await expect(page.getByRole('dialog').getByText(BENCH).first()).toBeVisible();
+  await page.keyboard.press('Escape');
+  if (await page.getByRole('dialog').count()) await page.mouse.click(5, 5);
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+  if (shots) await page.screenshot({ path: `${shots}/sample-week.png`, fullPage: true });
+  await page.getByRole('button', { name: 'Monthly', exact: true }).click();
+  await expect(page.getByText('Weeks 2–8 are coming soon.')).toBeVisible();
+  await page.getByRole('button', { name: 'List', exact: true }).click();
 
   await page.getByRole('button', { name: 'Add Program to Calendar' }).click();
   // Day 1 is a Monday, so the prompt suggests the next Monday; start today instead.
@@ -82,11 +95,34 @@ test('Featured program: add to calendar, open the day from it, log and complete 
   const toLastStep = async () => {
     await page.locator('ol button').last().click();
   };
-  for (let i = 0; i < 12 && !(await finish.count()); i += 1) {
-    await page.getByRole('button', { name: /Up next/i }).click();
-  }
+  const nextStep = () => page.getByRole('button', { name: /Up next/i }).click();
+  await nextStep();
+  await expect(page.getByText('Pick a weight you feel is your 8-rep max and go until failure.')).toHaveCount(1);
+  if (shots) await page.screenshot({ path: `${shots}/rest-pause.png`, fullPage: true });
+  // 10 × 10: checking a set starts the rest row under it (no Skip button).
+  await nextStep();
+  const rests = page.getByRole('timer');
+  await expect(rests).toHaveCount(9);
+  await setCheckbox(page).first().click({ force: true });
+  await expect(rests.first()).toHaveText(/^Rest0:5\d$/);
+  await expect(page.getByRole('button', { name: 'Skip' })).toHaveCount(0);
+  if (shots) await page.screenshot({ path: `${shots}/ten-by-ten.png`, fullPage: true });
+  await uncheckSet(page);
+  await expect(rests.first()).toHaveText('Rest1:00');
+  await nextStep();
+  if (shots) await page.screenshot({ path: `${shots}/pause.png`, fullPage: true });
+  // 5-Second Eccentric: "every" stands out in the description.
+  await nextStep();
+  await expect(page.locator('strong', { hasText: /^every$/ })).toHaveCSS('text-decoration-line', 'underline');
+  if (shots) await page.screenshot({ path: `${shots}/eccentric.png`, fullPage: true });
+  for (let i = 0; i < 12 && !(await finish.count()); i += 1) await nextStep();
   await finish.click();
   await expect.poll(async () => (await serverSession(request, user, chest.templateId, today())).completed).toBe(true);
+
+  // The same finish screen as a regular workout: sets listed by exercise.
+  await page.getByRole('button', { name: new RegExp(BENCH) }).first().click();
+  await expect(page.getByText('95 lbs × 12 reps')).toBeVisible();
+  if (shots) await page.screenshot({ path: `${shots}/finish.png` });
 
   // Continue goes to Progress, and Back from there doesn't reopen the workout.
   await page.getByRole('button', { name: 'Continue', exact: true }).click();
@@ -108,6 +144,19 @@ test('Featured program: add to calendar, open the day from it, log and complete 
   await finish.click();
   await expect(page.getByRole('button', { name: 'Continue', exact: true })).toBeVisible();
   await expect.poll(async () => (await serverSession(request, user, chest.templateId, today())).completed).toBe(true);
+
+  // One featured workout can be added to any single day from the calendar.
+  const restDay = new Date();
+  restDay.setDate(restDay.getDate() + 6);
+  restDay.setDate(restDay.getDate() - restDay.getDay()); // that week's Sunday
+  await page.goto(`/calendar?view=week&week=${restDay.getFullYear()}-${String(restDay.getMonth() + 1).padStart(2, '0')}-${String(restDay.getDate()).padStart(2, '0')}`);
+  await page.getByText('Rest Day', { exact: true }).first().click();
+  const picker = page.getByRole('dialog').filter({ has: page.getByPlaceholder('Search workouts...') });
+  if (shots) await page.screenshot({ path: `${shots}/picker.png` });
+  await picker.getByRole('button', { name: /^Quads \(Week 1\)/ }).click();
+  await expect(picker).toHaveCount(0);
+  await expect.poll(async () => (await (await request.get(`/schedule?from=${plusDays(-7)}&to=${plusDays(14)}`, { headers })).json())
+    .filter((s) => s.templateName === 'Quads (Week 1)').length).toBe(2);
 
   // With Day 1 done, the pinned button moves on to Day 2.
   await page.goto('/');

@@ -32,7 +32,7 @@ const SEED_EXERCISES = [
   { name: 'Machine Shoulder Press', muscle: 'Shoulders', tags: ['press', 'vertical', 'machine', 'compound'] },
 
   // === BACK ===
-  { name: 'Lat Pulldown', muscle: 'Back', tags: ['pull', 'vertical', 'cable', 'compound', 'lats'] },
+  { name: 'Cable Lat Pulldown', muscle: 'Back', tags: ['pull', 'vertical', 'cable', 'compound', 'lats'] },
   { name: 'Wide-Grip Cable Pulldowns', muscle: 'Back', tags: ['pull', 'vertical', 'cable', 'compound', 'lats', 'wide'] },
   { name: 'Close-Grip Pulldown', muscle: 'Back', tags: ['pull', 'vertical', 'cable', 'compound', 'lats'] },
   { name: 'PULL-UP', muscle: 'Back', tags: ['pull', 'vertical', 'bodyweight', 'compound', 'lats'] },
@@ -108,7 +108,7 @@ const SEED_EXERCISES = [
   { name: 'Dumbbell RDL', muscle: 'Hamstrings', tags: ['hinge', 'dumbbell', 'compound', 'bilateral'] },
   { name: 'Single-Leg RDL', muscle: 'Hamstrings', tags: ['hinge', 'dumbbell', 'compound', 'unilateral'] },
   { name: 'Good Morning', muscle: 'Hamstrings', tags: ['hinge', 'barbell', 'compound', 'bilateral'] },
-  { name: 'Leg Curl', muscle: 'Hamstrings', tags: ['curl', 'machine', 'isolation'] },
+  { name: 'Lying Leg Curl', muscle: 'Hamstrings', tags: ['curl', 'machine', 'isolation'] },
   { name: 'Leg Curls', muscle: 'Hamstrings', tags: ['curl', 'machine', 'isolation'] },
   { name: 'Hamstring Curl', muscle: 'Hamstrings', tags: ['curl', 'machine', 'isolation'] },
   { name: 'GHD Nordic Curl', muscle: 'Hamstrings', tags: ['curl', 'bodyweight', 'isolation'] },

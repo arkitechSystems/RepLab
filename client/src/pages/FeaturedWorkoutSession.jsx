@@ -1,17 +1,20 @@
 import { useState, useRef, useEffect, useLayoutEffect, Fragment } from 'react';
 import { api } from '../api';
-import { generateSummaryImage, composeShareText, dataURLtoBlob } from '../utils/workoutSummaryShare';
 import { exportProgramPDF } from '../utils/exportProgramPDF';
 import { useToast } from '../context/ToastContext';
 import { track } from '../utils/analytics';
 import { useNavigate, useParams, useLocation } from 'react-router-dom';
 import StickyHeader from '../components/StickyHeader';
-import useFocusTrap from '../hooks/useFocusTrap';
 
 import ExerciseCard from '../components/ExerciseCard';
+import SetRestRow from '../components/SetRestRow';
 import SectionHeaderCard from '../components/SectionHeaderCard';
 import DateConfirmModal from '../components/DateConfirmModal';
+import ProgramCalendar from '../components/ProgramCalendar';
+import { CalendarViewToggle } from '../components/calendar/CalendarViews';
 import { BibleVerseOverlay } from './BibleVerses';
+import { exKey, WorkoutSummary } from './WorkoutSession';
+import { initAudio } from '../utils/sounds';
 import { pickNextVerse } from '../utils/versePicker';
 import { queryClient } from '../queries/queryClient';
 import { loadPathOrSaved } from '../queries/data';
@@ -79,50 +82,18 @@ function CardRestTimer({ seconds, startedAt, label, onSkip }) {
   );
 }
 
-// 10 × 10: a rest row between two sets, inside the sets card. Waiting (the set
-// above isn't checked) → counting down from `seconds` once it is → "Rest done".
-// `startedAt` is a time, 'skipped', or null; `aboveDone` = the set above is checked.
-function SetRestRow({ seconds, startedAt, aboveDone, onSkip }) {
-  const running = typeof startedAt === 'number';
-  const [now, setNow] = useState(Date.now());
-  useEffect(() => {
-    if (!running) return undefined;
-    const id = setInterval(() => setNow(Date.now()), 250);
-    return () => clearInterval(id);
-  }, [running, startedAt]);
-  const remaining = running ? Math.max(0, Math.ceil(seconds - (now - startedAt) / 1000)) : seconds;
-  // Checked earlier (restored from a save) or skipped counts as done.
-  const done = startedAt === 'skipped' || (aboveDone && !running) || (running && remaining === 0);
-  const active = running && !done;
-  useEffect(() => {
-    if (running && remaining === 0 && navigator.vibrate) navigator.vibrate([60, 40, 60]);
-  }, [running, remaining === 0]);
-  const pct = active ? Math.min(100, ((now - startedAt) / 1000 / seconds) * 100) : done ? 100 : 0;
-  const color = done ? '#3ea868' : active ? '#ef4444' : ink(0.35);
-  const fmt = (s) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
-  return (
-    <div role="timer" aria-live={active ? 'polite' : undefined}
-      style={{ position: 'relative', overflow: 'hidden', display: 'flex', alignItems: 'center', gap: 10, padding: '6px 12px 6px 48px', minHeight: 34,
-        background: active ? 'rgba(239,68,68,0.07)' : 'var(--row)', boxShadow: 'inset 0 1px 0 rgba(var(--ink),0.06)' }}>
-      <div aria-hidden="true" style={{ position: 'absolute', left: 0, bottom: 0, height: 2, width: `${pct}%`, background: color, opacity: active || done ? 1 : 0, transition: 'width .25s linear' }} />
-      <span style={{ fontFamily: XC_MONO, fontSize: 8.5, letterSpacing: '0.2em', textTransform: 'uppercase', color }}>
-        {done ? 'Rest done' : 'Rest'}
-      </span>
-      <span style={{ fontFamily: XC_MONO, fontSize: active ? 16 : 13, fontWeight: 700, color: active ? '#fff' : ink(0.45), fontVariantNumeric: 'tabular-nums' }}>
-        {fmt(done ? 0 : remaining)}
-      </span>
-      <span style={{ flex: 1 }} />
-      {active && (
-        <button type="button" onClick={onSkip} style={{ height: 24, padding: '0 9px', borderRadius: 8, background: ink(0.04), border: `1px solid ${ink(0.12)}`, color: ink(0.8), fontFamily: XC_MONO, fontSize: 8.5, letterSpacing: '0.14em', textTransform: 'uppercase', cursor: 'pointer' }}>
-          Skip
-        </button>
-      )}
-    </div>
-  );
-}
-
 // "How This One Works" card, with one square tile per set (a rest-pause set's
 // tile shows its two rows). Long set lists (10 × 10) skip the tiles.
+// 5-Second Eccentric: "every" stands out in the description, in the red of the
+// card's "How This One Works" title.
+const HOW_RED = 'rgba(239,68,68,0.75)';
+function howText(e) {
+  if (e.technique !== 'eccentric_5s') return e.how;
+  return e.how.split(/\b(every)\b/i).map((part, i) => (i % 2
+    ? <strong key={i} style={{ color: HOW_RED, fontWeight: 700, textDecoration: 'underline', textUnderlineOffset: 3 }}>{part}</strong>
+    : part));
+}
+
 function HowItWorks({ step }) {
   const tiles = [];
   step.forEach((e) => {
@@ -136,11 +107,11 @@ function HowItWorks({ step }) {
     });
   });
   const showTiles = tiles.length > 1 && tiles.length <= 6;
-  const texts = step.map((e) => e.how).filter(Boolean);
+  const texts = step.filter((e) => e.how).map(howText);
   if (!texts.length && !showTiles) return null;
   return (
     <div style={{ background: 'rgba(255,255,255,0.04)', borderRadius: 14, padding: 16, border: '1px solid rgba(255,255,255,0.08)', marginBottom: 16 }}>
-      <p style={{ fontSize: 9, color: 'rgba(239,68,68,0.75)', letterSpacing: 3, textTransform: 'uppercase', fontWeight: 600, margin: '0 0 8px' }}>How This One Works</p>
+      <p style={{ fontSize: 9, color: HOW_RED, letterSpacing: 3, textTransform: 'uppercase', fontWeight: 600, margin: '0 0 8px' }}>How This One Works</p>
       {texts.map((t, i) => (
         <p key={i} style={{ fontSize: 14, color: 'rgba(255,255,255,0.72)', lineHeight: 1.7, margin: '0 0 12px' }}>{t}</p>
       ))}
@@ -753,6 +724,9 @@ export default function FeaturedWorkoutSession() {
 
   // ── Program data (GET /programs + /templates; the saved copy offline) ──
   const [programData, setProgramData] = useState(null);
+  // The program as the sample calendar shows it, and which view is picked.
+  const [calendarProgram, setCalendarProgram] = useState(null);
+  const [programView, setProgramView] = useState('list'); // 'list' | 'week' | 'month'
   const [loadError, setLoadError] = useState(null);
   useEffect(() => {
     let cancelled = false;
@@ -760,6 +734,13 @@ export default function FeaturedWorkoutSession() {
       .then(([programs, templates]) => {
         if (cancelled) return;
         const built = buildFeaturedProgram(programs, templates);
+        const listed = built && programs.find((p) => p.id === built.program.id);
+        if (listed) {
+          setCalendarProgram({
+            ...listed,
+            templates: templates.filter((t) => t.programId === listed.id).sort((a, b) => (a.sortOrder || 0) - (b.sortOrder || 0)),
+          });
+        }
         if (!built) setLoadError("Will's Hypertrophy Program isn't available yet.");
         setProgramData(built);
       })
@@ -795,7 +776,6 @@ export default function FeaturedWorkoutSession() {
   );
 
   const workout = selectedDay && selectedWeek ? resolveWorkout(selectedWeek, selectedDay) : null;
-  const baseWorkout = workout;
   const templateId = workout?.templateId || null;
 
   // ── Restore this day's progress: this phone's unsent edits → queued save → server ──
@@ -898,64 +878,7 @@ export default function FeaturedWorkoutSession() {
   const timerRef = useRef(null);
   const [pinTimer, setPinTimer] = useState(false);
   const [showSummary, setShowSummary] = useState(false);
-  const [showShareMenu, setShowShareMenu] = useState(false);
-  const shareMenuTrapRef = useFocusTrap(showShareMenu);
-  const [shareImage, setShareImage] = useState(null);
-  const [generatingImage, setGeneratingImage] = useState(false);
-  const [savedAsTemplate, setSavedAsTemplate] = useState(false);
-  const [savingTemplate, setSavingTemplate] = useState(false);
-  const confettiRef = useRef(null);
 
-  // Confetti when the summary appears
-  useEffect(() => {
-    if (!showSummary) return;
-    const canvas = confettiRef.current;
-    if (!canvas) return;
-    const ctx = canvas.getContext('2d');
-    canvas.width = window.innerWidth;
-    canvas.height = window.innerHeight;
-
-    const colors = ['#ef4444', '#f59e0b', '#22c55e', '#3b82f6', '#a855f7', '#ec4899', '#ffffff'];
-    const pieces = Array.from({ length: 120 }, () => ({
-      x: Math.random() * canvas.width,
-      y: Math.random() * canvas.height * -1,
-      w: Math.random() * 8 + 4,
-      h: Math.random() * 6 + 2,
-      color: colors[Math.floor(Math.random() * colors.length)],
-      vy: Math.random() * 3 + 2,
-      vx: (Math.random() - 0.5) * 2,
-      rot: Math.random() * 360,
-      rotSpeed: (Math.random() - 0.5) * 10,
-      opacity: 1,
-    }));
-
-    let frame;
-    let fadeStart = null;
-    const duration = 3500;
-    function animate(ts) {
-      if (!fadeStart) fadeStart = ts;
-      const progress = ts - fadeStart;
-      ctx.clearRect(0, 0, canvas.width, canvas.height);
-      const globalFade = progress > duration ? Math.max(0, 1 - (progress - duration) / 1000) : 1;
-      for (const p of pieces) {
-        p.y += p.vy;
-        p.x += p.vx;
-        p.rot += p.rotSpeed;
-        p.vy += 0.04;
-        p.opacity = globalFade;
-        ctx.save();
-        ctx.translate(p.x, p.y);
-        ctx.rotate((p.rot * Math.PI) / 180);
-        ctx.globalAlpha = p.opacity;
-        ctx.fillStyle = p.color;
-        ctx.fillRect(-p.w / 2, -p.h / 2, p.w, p.h);
-        ctx.restore();
-      }
-      if (globalFade > 0) frame = requestAnimationFrame(animate);
-    }
-    frame = requestAnimationFrame(animate);
-    return () => cancelAnimationFrame(frame);
-  }, [showSummary]);
   const [timerFloating, setTimerFloating] = useState(false);
   const [floatPos, setFloatPos] = useState(() => {
     try {
@@ -1094,6 +1017,7 @@ export default function FeaturedWorkoutSession() {
     }
     if (isDone) return;
     if (navigator.vibrate) navigator.vibrate(15);
+    if (restRow) initAudio(); // iOS only allows the rest countdown's sounds after a tap
     // Finisher: Set 1 done → the 2-minute clock for Set 2 starts.
     if (setIdx === 0 && ex.sets.some((s) => s.setTimerSeconds)) {
       setFinisherStarts((prev) => (prev[ex.key] != null ? prev : { ...prev, [ex.key]: Date.now() }));
@@ -1196,6 +1120,18 @@ export default function FeaturedWorkoutSession() {
     return () => document.removeEventListener('visibilitychange', onHide);
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
+  // Entries + checked sets keyed the way WorkoutSummary reads them.
+  function summarySets() {
+    const byName = {};
+    const done = new Set();
+    exercisesWithExtras.forEach((ex, idx) => {
+      const key = exKey(exercisesWithExtras, ex, idx);
+      byName[key] = entries[ex.key] || [];
+      ex.sets.forEach((_, i) => { if (completedSets.has(`${ex.key}-${i}`)) done.add(`${key}-${i}`); });
+    });
+    return { entries: byName, completedSets: done };
+  }
+
   function showLocked() {
     showToast('Tap Undo Completion at the top to edit this session.');
   }
@@ -1212,7 +1148,7 @@ export default function FeaturedWorkoutSession() {
   }
 
   const [pendingVerse, setPendingVerse] = useState(null);
-  // Continue, on the Workout Complete card. Replaces this page, so Back from
+  // Continue, on the finish screen. Replaces this page, so Back from
   // Progress doesn't start the workout again.
   function continueToProgress() {
     navigate('/progress', { replace: true });
@@ -1428,8 +1364,30 @@ export default function FeaturedWorkoutSession() {
             </button>
           </div>
 
+          {/* List / Weekly / Monthly, as on every other program's page */}
+          {calendarProgram && (
+            <div className="mb-4">
+              <CalendarViewToggle
+                value={programView}
+                onChange={setProgramView}
+                options={[{ id: 'list', label: 'List' }, { id: 'week', label: 'Weekly' }, { id: 'month', label: 'Monthly' }]}
+                ariaLabel="Program view"
+              />
+            </div>
+          )}
+          {calendarProgram && programView !== 'list' && (
+            <>
+              <ProgramCalendar program={calendarProgram} view={programView} />
+              {PROGRAM.builtWeeks > 0 && PROGRAM.builtWeeks < PROGRAM.totalWeeks && (
+                <p className="text-[12px] text-white/50 text-center pb-4">
+                  Weeks {PROGRAM.builtWeeks + 1}–{PROGRAM.totalWeeks} are coming soon.
+                </p>
+              )}
+            </>
+          )}
+
           {/* Week cards — Nike accordion style */}
-          <div className="space-y-3">
+          <div className={`space-y-3${programView === 'list' ? '' : ' hidden'}`}>
             {Array.from({ length: PROGRAM.totalWeeks }, (_, i) => i + 1).map((week) => {
               const weightBonus = 0;
               const isExpanded = expandedWeek === week;
@@ -1990,7 +1948,6 @@ export default function FeaturedWorkoutSession() {
                     seconds={restSeconds}
                     startedAt={restRows[key] ?? null}
                     aboveDone={completedSets.has(`${ex.key}-${idx - 1}`)}
-                    onSkip={() => setRestRows((prev) => ({ ...prev, [key]: 'skipped' }))}
                   />
                 );
               } : undefined}
@@ -2029,344 +1986,24 @@ export default function FeaturedWorkoutSession() {
       )}
 
       {/* Workout Summary */}
-      {showSummary && workout && (() => {
-        const workout = { ...baseWorkout, exercises: exercisesWithExtras };
-        const completedExercises = workout.exercises.filter((ex) => {
-          return ex.sets.some((_, si) => completedSets.has(`${ex.key}-${si}`));
-        });
-        const totalSetsCompleted = completedSets.size;
-        const totalSetsAvailable = workout.exercises.reduce((s, ex) => s + ex.sets.length, 0);
-        // completed sets only — planned values that were typed but never
-        // checkmarked don't count toward the share-image volume stat.
-        const totalVolume = workout.exercises.reduce((vol, ex) => {
-          const exEntries = entries[ex.key] || [];
-          return vol + exEntries.reduce((sum, e, i) => {
-            if (!completedSets.has(`${ex.key}-${i}`)) return sum;
-            const w = Number(e.weight) || 0;
-            const r = Number(e.reps) || 0;
-            return sum + (w > 0 ? w * r : 0);
-          }, 0);
-        }, 0);
-
-        const shareOpts = {
-          workout,
-          programName: PROGRAM.name,
-          entries,
-          completedSets,
-          elapsed,
-          totalSets: totalSetsAvailable,
-          totalVolume,
-          formatTime,
-          getEntryKey: (_list, ex) => ex.key,
-        };
-
-        const openShareMenu = async () => {
-          setShowShareMenu(true);
-          if (!shareImage) {
-            setGeneratingImage(true);
-            try {
-              const img = await generateSummaryImage(shareOpts);
-              setShareImage(img);
-            } catch (err) {
-              if (import.meta.env.DEV) console.error('Failed to generate share image:', err);
-            }
-            setGeneratingImage(false);
-          }
-        };
-
-        const handleShareImage = async () => {
-          if (!shareImage) return;
-          try {
-            const blob = dataURLtoBlob(shareImage);
-            const file = new File([blob], 'workout-summary.png', { type: 'image/png' });
-            if (navigator.share && navigator.canShare?.({ files: [file] })) {
-              await navigator.share({ files: [file], text: 'Check out my workout!' });
-              return;
-            }
-          } catch {}
-          // Fallback: download
-          const link = document.createElement('a');
-          link.download = 'workout-summary.png';
-          link.href = shareImage;
-          link.click();
-        };
-
-        const handleSaveImage = async () => {
-          if (!shareImage) return;
-          try {
-            const blob = dataURLtoBlob(shareImage);
-            const file = new File([blob], 'workout-summary.png', { type: 'image/png' });
-            if (navigator.share && navigator.canShare?.({ files: [file] })) {
-              await navigator.share({ files: [file] });
-              return;
-            }
-          } catch {}
-          const link = document.createElement('a');
-          link.download = 'workout-summary.png';
-          link.href = shareImage;
-          link.click();
-        };
-
-        const handleShareText = async () => {
-          const text = composeShareText(shareOpts);
-          if (navigator.share) {
-            try { await navigator.share({ text }); } catch {}
-          } else {
-            try { await navigator.clipboard.writeText(text); showToast('Copied to clipboard!'); } catch {}
-          }
-        };
-
-        const saveAsTemplate = async () => {
-          if (savingTemplate || savedAsTemplate) return;
-          setSavingTemplate(true);
-          try {
-            const today = new Date();
-            const dateLabel = today.toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
-            const name = `${workout.name} - ${dateLabel}`;
-            const templateExercises = workout.exercises.filter((ex) => !ex.isSectionHeader).map((ex) => {
-              const exEntries = entries[ex.key] || [];
-              return {
-                name: ex.name,
-                setType: ex.setType || 'straight',
-                sets: ex.sets.map((set, idx) => ({
-                  reps: Number(exEntries[idx]?.reps) || set.plannedReps || 10,
-                  weight: Number(exEntries[idx]?.weight) || Number(set.suggestedWeight) || 0,
-                })),
-              };
-            });
-            await api('/templates', {
-              method: 'POST',
-              body: JSON.stringify({ name, description: '', exercises: templateExercises }),
-            });
-            setSavedAsTemplate(true);
-          } catch (err) {
-            if (import.meta.env.DEV) console.error('Failed to save template:', err);
-          } finally {
-            setSavingTemplate(false);
-          }
-        };
-
-        return (
-          <div className="fixed inset-0 z-[200] overflow-y-auto" style={{ background: 'rgba(0,0,0,0.92)', backdropFilter: 'blur(8px)' }}>
-            {/* Confetti canvas */}
-            <canvas ref={confettiRef} className="fixed inset-0 pointer-events-none" style={{ zIndex: 201 }} />
-
-            <div className="min-h-full flex items-center justify-center px-4 py-6 relative" style={{ zIndex: 202 }}>
-              <div className="w-full max-w-sm relative">
-                {/* Ambient spotlight */}
-                <div className="absolute -top-20 left-1/2 -translate-x-1/2 w-[min(500px,90vw)] h-[min(500px,90vw)] pointer-events-none" style={{ background: 'radial-gradient(circle, rgba(239,68,68,0.08) 0%, transparent 60%)', filter: 'blur(40px)' }} />
-
-                <div style={{
-                  position: 'relative',
-                  background: 'linear-gradient(160deg, #1e1e1e 0%, #141414 100%)',
-                  borderRadius: '2px',
-                  padding: '32px 24px',
-                  boxShadow: '0 12px 40px rgba(0,0,0,0.5), 0 4px 12px rgba(0,0,0,0.3), inset 0 1px 0 rgba(255,255,255,0.05)',
-                  overflow: 'hidden',
-                }}>
-                  {/* Red accent strip */}
-                  <div style={{ position: 'absolute', top: 0, left: 0, right: 0, height: '3px', background: 'linear-gradient(90deg, #ef4444, rgba(239,68,68,0.25))' }} />
-
-                  {/* Top action row: share icon */}
-                  <div className="flex justify-end" style={{ marginTop: '-8px', marginBottom: '8px' }}>
-                    <button
-                      onClick={openShareMenu}
-                      className="w-9 h-9 rounded-full bg-white/10 flex items-center justify-center text-white/60 active:scale-90 transition-all"
-                      title="Share workout summary"
-                    >
-                      <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.5}>
-                        <path strokeLinecap="round" strokeLinejoin="round" d="M7.217 10.907a2.25 2.25 0 100 2.186m0-2.186c.18.324.283.696.283 1.093s-.103.77-.283 1.093m0-2.186l9.566-5.314m-9.566 7.5l9.566 5.314m0 0a2.25 2.25 0 103.935 2.186 2.25 2.25 0 00-3.935-2.186zm0-12.814a2.25 2.25 0 103.933-2.185 2.25 2.25 0 00-3.933 2.185z" />
-                      </svg>
-                    </button>
-                  </div>
-
-                  {/* Header */}
-                  <div style={{ textAlign: 'center', marginBottom: '28px' }}>
-                    <p className="text-[10px] uppercase font-light mb-2" style={{ color: 'rgba(239,68,68,0.6)', letterSpacing: '0.3em' }}>
-                      Complete
-                    </p>
-                    <h2 className="font-black tracking-tight mb-2" style={{ fontSize: '28px', fontFamily: 'system-ui', color: 'white', lineHeight: '0.95' }}>
-                      WORKOUT COMPLETE
-                    </h2>
-                    <p className="text-[12px] font-light" style={{ color: 'rgba(255,255,255,0.4)' }}>
-                      {workout.name} · Week {selectedWeek}
-                    </p>
-                  </div>
-
-                  {/* Stats grid — Nike cards */}
-                  <div className="grid grid-cols-2 gap-3" style={{ marginBottom: '24px' }}>
-                    {[
-                      { value: formatTime(elapsed), label: 'Duration' },
-                      { value: `${totalSetsCompleted}/${totalSetsAvailable}`, label: 'Sets' },
-                      { value: completedExercises.length, label: 'Exercises' },
-                      { value: totalVolume.toLocaleString(), label: 'Volume (lbs)' },
-                    ].map((stat, i) => (
-                      <div key={i} style={{
-                        background: 'rgba(255,255,255,0.03)',
-                        borderRadius: '2px',
-                        padding: '16px 10px',
-                        textAlign: 'center',
-                        border: '1px solid rgba(255,255,255,0.05)',
-                      }}>
-                        <div style={{ fontSize: '24px', fontWeight: 900, color: 'white', fontFamily: 'system-ui', fontVariantNumeric: 'tabular-nums', letterSpacing: '-0.5px', lineHeight: 1 }}>
-                          {stat.value}
-                        </div>
-                        <div className="uppercase font-light" style={{ fontSize: '8px', color: 'rgba(239,68,68,0.5)', letterSpacing: '0.25em', marginTop: '6px' }}>
-                          {stat.label}
-                        </div>
-                      </div>
-                    ))}
-                  </div>
-
-                  {/* Exercise breakdown */}
-                  <div style={{ marginBottom: '24px' }}>
-                    <p className="uppercase font-light" style={{ fontSize: '9px', color: 'rgba(255,255,255,0.3)', letterSpacing: '0.3em', marginBottom: '10px' }}>
-                      Exercises
-                    </p>
-                    {workout.exercises.map((ex, i) => {
-                      const exCompleted = ex.sets.filter((_, si) => completedSets.has(`${ex.key}-${si}`)).length;
-                      const allDone = exCompleted === ex.sets.length;
-                      return (
-                        <div key={i} className="flex items-center gap-3" style={{ padding: '10px 0', borderBottom: i < workout.exercises.length - 1 ? '1px solid rgba(255,255,255,0.04)' : 'none' }}>
-                          <span className="font-black" style={{ fontSize: '11px', color: 'rgba(239,68,68,0.5)', width: '20px' }}>
-                            {String(i + 1).padStart(2, '0')}
-                          </span>
-                          <span className="flex-1 font-light truncate" style={{ fontSize: '13px', color: 'rgba(255,255,255,0.6)' }}>
-                            {ex.name}
-                          </span>
-                          <span className="font-bold tabular-nums" style={{ fontSize: '11px', color: allDone ? '#22c55e' : 'rgba(255,255,255,0.3)' }}>
-                            {exCompleted}/{ex.sets.length}
-                          </span>
-                        </div>
-                      );
-                    })}
-                  </div>
-
-                  {/* Save as Template */}
-                  <button
-                    onClick={saveAsTemplate}
-                    disabled={savingTemplate || savedAsTemplate}
-                    className="active:bg-white/10 transition-colors"
-                    style={{
-                      width: '100%',
-                      padding: '14px',
-                      marginBottom: '10px',
-                      borderRadius: '100px',
-                      border: '1px solid rgba(255,255,255,0.2)',
-                      background: 'transparent',
-                      color: savedAsTemplate ? '#22c55e' : 'rgba(255,255,255,0.6)',
-                      fontSize: '11px',
-                      fontWeight: 600,
-                      letterSpacing: '0.2em',
-                      textTransform: 'uppercase',
-                      cursor: savingTemplate || savedAsTemplate ? 'default' : 'pointer',
-                      opacity: savingTemplate ? 0.6 : 1,
-                    }}
-                  >
-                    {savingTemplate ? 'Saving…' : savedAsTemplate ? 'Saved as Template \u2713' : 'Save as Template'}
-                  </button>
-
-                  {/* Continue — Nike pill button */}
-                  <button
-                    onClick={() => {
-                      setShowSummary(false);
-                      if (!pendingVerse) continueToProgress(); // else when the verse closes
-                    }}
-                    className="active:bg-white/10 transition-colors"
-                    style={{
-                      width: '100%',
-                      padding: '14px',
-                      borderRadius: '100px',
-                      border: '1px solid rgba(255,255,255,0.7)',
-                      background: 'transparent',
-                      color: 'white',
-                      fontSize: '11px',
-                      fontWeight: 600,
-                      letterSpacing: '0.2em',
-                      textTransform: 'uppercase',
-                      cursor: 'pointer',
-                      boxShadow: '0 4px 15px rgba(0,0,0,0.3)',
-                    }}
-                  >
-                    Continue
-                  </button>
-                </div>
-              </div>
-            </div>
-
-            {/* Share menu bottom sheet */}
-            {showShareMenu && (
-              <div
-                className="fixed inset-0 flex flex-col"
-                style={{ zIndex: 210 }}
-                onClick={() => setShowShareMenu(false)}
-                role="dialog"
-                aria-modal="true"
-                aria-labelledby="featured-share-title"
-              >
-                <div className="absolute inset-0 bg-black/60" />
-                <div ref={shareMenuTrapRef} className="relative flex-1 flex flex-col mt-12 bg-wf-gray-900 rounded-t-2xl shadow-2xl animate-drop-down overflow-hidden" onClick={(e) => e.stopPropagation()}>
-                  <div className="shrink-0 pt-3 pb-2 px-5">
-                    <div className="w-10 h-1 bg-white/20 rounded-full mx-auto mb-3" />
-                    <h3 id="featured-share-title" className="text-lg font-black text-white">Share Workout</h3>
-                  </div>
-                  <div className="flex-1 overflow-y-auto px-5 pb-24">
-                    {generatingImage && (
-                      <div className="mb-4 rounded-xl border border-white/10 p-8 flex items-center justify-center">
-                        <div className="w-6 h-6 border-2 border-white/20 border-t-white rounded-full animate-spin" />
-                        <span className="text-sm text-wf-gray-400 ml-3">Generating image...</span>
-                      </div>
-                    )}
-                    {shareImage && !generatingImage && (
-                      <div className="mb-4 rounded-xl overflow-hidden border border-white/10">
-                        <img src={shareImage} alt="Workout summary" className="w-full" />
-                      </div>
-                    )}
-
-                    <div className="space-y-2">
-                      <button onClick={handleShareImage} disabled={!shareImage} className="w-full flex items-center gap-3 px-4 py-3 rounded-xl bg-white/5 active:bg-white/10 transition-colors disabled:opacity-40">
-                        <div className="w-10 h-10 rounded-full bg-blue-500/20 flex items-center justify-center shrink-0">
-                          <svg className="w-5 h-5 text-blue-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.5}>
-                            <path strokeLinecap="round" strokeLinejoin="round" d="M7.217 10.907a2.25 2.25 0 100 2.186m0-2.186c.18.324.283.696.283 1.093s-.103.77-.283 1.093m0-2.186l9.566-5.314m-9.566 7.5l9.566 5.314m0 0a2.25 2.25 0 103.935 2.186 2.25 2.25 0 00-3.935-2.186zm0-12.814a2.25 2.25 0 103.933-2.185 2.25 2.25 0 00-3.933 2.185z" />
-                          </svg>
-                        </div>
-                        <div className="text-left">
-                          <span className="text-sm font-semibold text-white block">Share Image</span>
-                          <span className="text-xs text-wf-gray-500">Share via Instagram, Messages, etc.</span>
-                        </div>
-                      </button>
-
-                      <button onClick={handleSaveImage} disabled={!shareImage} className="w-full flex items-center gap-3 px-4 py-3 rounded-xl bg-white/5 active:bg-white/10 transition-colors disabled:opacity-40">
-                        <div className="w-10 h-10 rounded-full bg-green-500/20 flex items-center justify-center shrink-0">
-                          <svg className="w-5 h-5 text-green-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.5}>
-                            <path strokeLinecap="round" strokeLinejoin="round" d="M3 16.5v2.25A2.25 2.25 0 005.25 21h13.5A2.25 2.25 0 0021 18.75V16.5M16.5 12L12 16.5m0 0L7.5 12m4.5 4.5V3" />
-                          </svg>
-                        </div>
-                        <div className="text-left">
-                          <span className="text-sm font-semibold text-white block">Save to Camera Roll</span>
-                          <span className="text-xs text-wf-gray-500">Download image to your device</span>
-                        </div>
-                      </button>
-
-                      <button onClick={handleShareText} className="w-full flex items-center gap-3 px-4 py-3 rounded-xl bg-white/5 active:bg-white/10 transition-colors">
-                        <div className="w-10 h-10 rounded-full bg-purple-500/20 flex items-center justify-center shrink-0">
-                          <svg className="w-5 h-5 text-purple-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.5}>
-                            <path strokeLinecap="round" strokeLinejoin="round" d="M7.5 8.25h9m-9 3H12m-9.75 1.51c0 1.6 1.123 2.994 2.707 3.227 1.129.166 2.27.293 3.423.379.35.026.67.21.865.501L12 21l2.755-4.133a1.14 1.14 0 01.865-.501 48.172 48.172 0 003.423-.379c1.584-.233 2.707-1.626 2.707-3.228V6.741c0-1.602-1.123-2.995-2.707-3.228A48.394 48.394 0 0012 3c-2.392 0-4.744.175-7.043.513C3.373 3.746 2.25 5.14 2.25 6.741v6.018z" />
-                          </svg>
-                        </div>
-                        <div className="text-left">
-                          <span className="text-sm font-semibold text-white block">Share as Text</span>
-                          <span className="text-xs text-wf-gray-500">Copy or share text summary</span>
-                        </div>
-                      </button>
-                    </div>
-                  </div>
-                </div>
-              </div>
-            )}
-          </div>
-        );
-      })()}
+      {/* The same finish screen as a regular workout session */}
+      {showSummary && workout && (
+        <WorkoutSummary
+          template={{ id: Number(templateId), name: workout.templateName, exercises: exercisesWithExtras }}
+          inviteTemplateId={Number(templateId)}
+          programName={PROGRAM.name}
+          {...summarySets()}
+          elapsed={elapsed}
+          formatTime={formatTime}
+          sessionDate={sessionDate}
+          closeLabel="Continue"
+          onViewWorkout={() => { setShowSummary(false); setCurrentIdx(0); window.scrollTo({ top: 0 }); }}
+          onClose={() => {
+            setShowSummary(false);
+            if (!pendingVerse) continueToProgress(); // else when the verse closes
+          }}
+        />
+      )}
 
       {/* Floating timer — draggable */}
       {timerFloating && timerStarted && (

@@ -181,7 +181,8 @@ export default function Progress() {
     <div className="pb-24">
       <StickyHeader title="PROGRESS" titleStyle={{ fontSize: '26.4px' }}>
         <button
-          onClick={() => navigate(-1)}
+          // Opened as the first page (nothing to go back to): the Workouts home.
+          onClick={() => (window.history.state?.idx > 0 ? navigate(-1) : navigate('/app'))}
           className="text-[11px] uppercase font-bold text-wf-gray-400 active:text-white"
           style={{ letterSpacing: '0.2em' }}
         >

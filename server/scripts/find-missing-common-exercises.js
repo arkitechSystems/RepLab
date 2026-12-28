@@ -36,7 +36,7 @@ const EXPECTED = [
   { canonical: 'Dumbbell Row', synonyms: ['Single-Arm Dumbbell Row', 'One-Arm Dumbbell Row', 'Dumbbell One-Arm Row'] },
   { canonical: 'T-Bar Row' },
   { canonical: 'Cable Row', synonyms: ['Cable Rows', 'Seated Cable Row'] },
-  { canonical: 'Lat Pulldown' },
+  { canonical: 'Cable Lat Pulldown' },
   { canonical: 'Pull-Up', synonyms: ['PULL-UP', 'Pull-Ups', 'Pull Ups', 'Pullup'] },
   { canonical: 'Chin-Up', synonyms: ['Chin-Ups', 'Chin Up', 'Chinups'] },
   { canonical: 'Inverted Row' },
@@ -92,7 +92,7 @@ const EXPECTED = [
   { canonical: 'Step-Ups', synonyms: ['Dumbbell Step-Ups'] },
 
   // === Hamstrings / Posterior chain ===
-  { canonical: 'Leg Curl', synonyms: ['Leg Curls'] },
+  { canonical: 'Lying Leg Curl', synonyms: ['Leg Curls'] },
   { canonical: 'Seated Leg Curl' },
   { canonical: 'GHD Nordic Curl' },
   { canonical: 'Glute-Ham Raise', synonyms: ['GHR'] },

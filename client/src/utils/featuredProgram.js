@@ -110,7 +110,7 @@ function restPauseBand(isA, set, reps) {
     : {
       groupHeader: 'Straight set', groupHeaderKind: 'straight', groupHeaderSet: set,
       groupHeaderTag: `1 set · ${reps} reps`,
-      groupHeaderBody: `One set of ${reps} reps. Pick a weight where rep ${reps} is hard but clean.`,
+      groupHeaderBody: `Pick a weight you feel is your ${reps}-rep max and go until failure.`,
     };
 }
 

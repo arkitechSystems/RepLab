@@ -269,7 +269,7 @@ function SetBand({ set }) {
   const straight = set.groupHeaderKind === 'straight';
   return (
     <div style={{
-      position: 'relative', padding: '10px 12px 10px 16px',
+      position: 'relative', padding: '10px 16px', textAlign: 'center',
       background: straight
         ? 'linear-gradient(90deg, rgba(var(--ink),0.07), rgba(var(--ink),0.015))'
         : 'linear-gradient(90deg, rgba(239,68,68,0.16), rgba(239,68,68,0.04))',
@@ -277,12 +277,12 @@ function SetBand({ set }) {
       borderBottom: '1px solid ' + (straight ? 'rgba(var(--ink),0.06)' : 'rgba(239,68,68,0.18)'),
     }}>
       <span aria-hidden="true" style={{ position: 'absolute', left: 0, top: 0, bottom: 0, width: 3, background: straight ? 'rgba(var(--ink),0.45)' : XC_RED }} />
-      <div style={{ display: 'flex', alignItems: 'baseline', gap: 8 }}>
+      <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'center', alignItems: 'baseline', columnGap: 10, rowGap: 2 }}>
         <span className="xc-mono" style={{ fontSize: 9, fontWeight: 700, letterSpacing: '0.2em', textTransform: 'uppercase', color: straight ? 'rgba(var(--ink),0.85)' : 'var(--band-red)' }}>
           {set.groupHeaderSet ? `Set ${set.groupHeaderSet} · ` : ''}{set.groupHeader}
         </span>
         {set.groupHeaderTag && (
-          <span className="xc-mono" style={{ marginLeft: 'auto', fontSize: 8, letterSpacing: '0.12em', textTransform: 'uppercase', color: 'rgba(var(--ink),0.5)' }}>{set.groupHeaderTag}</span>
+          <span className="xc-mono" style={{ fontSize: 8, letterSpacing: '0.12em', textTransform: 'uppercase', color: 'rgba(var(--ink),0.5)' }}>{set.groupHeaderTag}</span>
         )}
       </div>
       {set.groupHeaderBody && (
@@ -1401,7 +1401,7 @@ function ExerciseCard({ exercise, exerciseKey, entries, pbs, onChange, onBlur, r
               {beforeSet}
               {set.groupHeader && <SetBand set={set} />}
               {set.restLineBefore && (
-                <div style={{ background: 'var(--row)', padding: '1px 12px 2px 48px' }}>
+                <div style={{ background: 'var(--row)', padding: '1px 12px 2px', textAlign: 'center' }}>
                   <p style={{ fontSize: 11.5, lineHeight: 1.4, color: 'rgba(var(--ink),0.78)', margin: 0 }}>{set.restLineBefore}</p>
                 </div>
               )}

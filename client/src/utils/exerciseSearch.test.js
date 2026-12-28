@@ -91,7 +91,7 @@ describe('word-by-word matching', () => {
 
   it('plain substring searches still work', () => {
     expect(names(searchExercises(LIBRARY, 'bench').matches)).toContain('Barbell Bench Press');
-    expect(names(searchExercises(LIBRARY, 'pulldo').matches)).toContain('Lat Pulldown');
+    expect(names(searchExercises(LIBRARY, 'pulldo').matches)).toContain('Cable Lat Pulldown');
   });
 });
 
@@ -111,7 +111,7 @@ describe('spelling fallback (minimum 3 results)', () => {
   it.each([
     ['benhc pres', /Bench Press$/],
     ['romainian deadlit', /^Romanian Deadlift$/],
-    ['latpuldown', /^Lat Pulldown$/],
+    ['latpuldown', /^Cable Lat Pulldown$/],
   ])('"%s" → 3 closest matches, right exercise first', (query, first) => {
     const { matches, suggestions } = searchExercises(LIBRARY, query);
     expect(matches).toEqual([]);

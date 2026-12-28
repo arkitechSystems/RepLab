@@ -1,5 +1,6 @@
 import { useState, useEffect, useRef } from 'react';
 import { featuredDayKey } from '../utils/featuredProgram';
+import { useFeatureFlag, FF_FEATURED } from '../utils/featureFlags';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { startOfWeek, startOfMonth, endOfMonth, addDays, format, isToday, isSameWeek, isSameMonth, isSameDay, isBefore, parseISO, differenceInCalendarWeeks, differenceInCalendarMonths, isValid } from 'date-fns';
 import { api, markShowingCached, clearShowingCached } from '../api';
@@ -53,6 +54,7 @@ function readCalendarPosition() {
 }
 
 export default function Calendar() {
+  const featuredUnlocked = useFeatureFlag(FF_FEATURED);
   // Missed-workouts prompt before starting a workout from here. Unlike the
   // Workouts page it doesn't pop up on page open — only on a start.
   const missedPromptCtl = useMissedWorkoutsPrompt({
@@ -736,6 +738,9 @@ export default function Calendar() {
   }
 
   const enrichedPrograms = getEnrichedPrograms();
+  // Programs in the add-a-workout picker: all of them, Featured ones only for
+  // accounts that can open Featured Workouts.
+  const pickerPrograms = enrichedPrograms.filter((p) => !p.isFeatured || featuredUnlocked);
 
   return (
     <div className="pb-24">
@@ -1112,14 +1117,13 @@ export default function Calendar() {
               </div>
 
               {/* Program filter pills. Horizontally scrollable on small screens.
-                  Hidden when the user has 0 or 1 non-featured programs (an
+                  Hidden when the user has 0 or 1 programs (an
                   "All" + single pill is pointless). The pill row gives the
                   user a one-tap shortcut to scope the picker to a single
                   program; the search input still works inside the filtered
                   view as a within-program refinement. */}
               {(() => {
-                const nonFeaturedPrograms = enrichedPrograms.filter((p) => !p.isFeatured);
-                if (nonFeaturedPrograms.length < 2) return null;
+                if (pickerPrograms.length < 2) return null;
                 return (
                   <div className="px-5 pb-3 shrink-0">
                     <div className="flex gap-2 overflow-x-auto scrollbar-hide -mx-1 px-1 pb-0.5">
@@ -1135,7 +1139,7 @@ export default function Calendar() {
                       >
                         All
                       </button>
-                      {nonFeaturedPrograms.map((p) => (
+                      {pickerPrograms.map((p) => (
                         <button
                           key={p.id}
                           type="button"
@@ -1248,15 +1252,10 @@ export default function Calendar() {
                   </div>
                 )}
 
-                {/* All workouts, grouped by program (filtered by search).
-                    Featured programs (e.g. Will's Hypertrophy) are excluded
-                    here — they have their own dedicated entry flow via
-                    /featured-session and shouldn't be schedulable as ad-hoc
-                    one-off days from the calendar picker. */}
+                {/* All workouts, grouped by program (filtered by search). */}
                 {(() => {
                   const q = pickerSearch.toLowerCase().trim();
-                  const filteredPrograms = enrichedPrograms
-                    .filter((p) => !p.isFeatured)
+                  const filteredPrograms = pickerPrograms
                     .filter((p) => selectedProgramId == null || p.id === selectedProgramId)
                     .map((program) => {
                     const nonRest = program.templates.filter((t) => !t.isRest);

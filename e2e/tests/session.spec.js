@@ -61,4 +61,8 @@ test('Mark Complete finishes the workout on the server', async ({ page, request 
   const session = await serverSession(request, user, templateId, today());
   expect(entry(session, BENCH, 1)).toMatchObject({ weight: 135, reps: 8, isCompleted: true });
   expect(entry(session, BENCH, 2)).toMatchObject({ weight: 135, reps: 8, isCompleted: true });
+
+  // The finish screen's Continue goes to Progress.
+  await page.getByRole('button', { name: 'Continue', exact: true }).click();
+  await page.waitForURL('**/progress');
 });

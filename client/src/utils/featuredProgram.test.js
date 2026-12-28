@@ -28,7 +28,7 @@ describe('featured program helpers', () => {
     expect(day.name).toBe('Chest');
     expect(s1).toMatchObject({
       groupHeader: 'Straight set', groupHeaderKind: 'straight', groupHeaderSet: 1,
-      groupHeaderTag: '1 set · 8 reps', groupHeaderBody: 'One set of 8 reps. Pick a weight where rep 8 is hard but clean.',
+      groupHeaderTag: '1 set · 8 reps', groupHeaderBody: 'Pick a weight you feel is your 8-rep max and go until failure.',
     });
     expect(a).toMatchObject({
       groupHeader: 'Rest-pause', groupHeaderKind: 'rest_pause', groupHeaderSet: 2,

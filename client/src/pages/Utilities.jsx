@@ -675,7 +675,7 @@ const ORM_EXERCISES = [
     'Dumbbell Row', 'Dumbbell Curl', 'Dumbbell Lunges',
   ]},
   { category: 'Machine / Cable', exercises: [
-    'Leg Press', 'Hack Squat', 'Lat Pulldown', 'Cable Row', 'Leg Extension', 'Leg Curl',
+    'Leg Press', 'Hack Squat', 'Cable Lat Pulldown', 'Cable Row', 'Leg Extension', 'Lying Leg Curl',
   ]},
   { category: 'Bodyweight', exercises: [
     'Weighted Pull-Up', 'Weighted Dip', 'Weighted Chin-Up',

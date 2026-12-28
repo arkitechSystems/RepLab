@@ -5323,6 +5323,7 @@ export default function WorkoutSession({ createMode = false }) {
           elapsed={tutorialMode ? 2717 : elapsed}
           formatTime={formatTime}
           sessionDate={date}
+          closeLabel={tutorialMode || location.search.includes('summary=1') ? 'Done' : 'Continue'}
           // Completing adds the banner above the cards and locks every card
           // (shorter), so the old scroll spot no longer matches — open the
           // finished workout at the top, where the banner is.
@@ -5333,14 +5334,15 @@ export default function WorkoutSession({ createMode = false }) {
             // over instead of navigating away. Navigation happens on its close.
             if (pendingVerse) return;
             // Deeplinked from the Workouts-page "Workout Completed" CTA →
-            // return to /app where the user came from. Default destination
-            // (Calendar) only applies to the "just completed a workout" flow.
+            // return to /app where the user came from. Otherwise Continue opens
+            // Progress, replacing this page so Back doesn't reopen the workout.
             const cameFromCardDeeplink = location.search.includes('summary=1');
             // Tutorial workout finishes back at the Workouts hub (/app), not
             // the marketing landing (/). The landing is for unauthenticated
             // visitors; a user who just walked through the tutorial is
             // signed in and should land where their workouts live.
-            navigate(tutorialMode ? '/app' : (cameFromCardDeeplink ? '/app' : '/calendar'));
+            if (tutorialMode || cameFromCardDeeplink) navigate('/app');
+            else navigate('/progress', { replace: true });
           }}
         />
       )}
@@ -5351,7 +5353,8 @@ export default function WorkoutSession({ createMode = false }) {
           verse={pendingVerse}
           onClose={() => {
             setPendingVerse(null);
-            navigate(tutorialMode ? '/app' : '/calendar');
+            if (tutorialMode) navigate('/app');
+            else navigate('/progress', { replace: true });
           }}
         />
       )}
@@ -5769,7 +5772,7 @@ export default function WorkoutSession({ createMode = false }) {
 // `template.name` arrives as the day's display name. `onRename` (optional)
 // shows a pencil beside the title for a per-day rename; omitted for workouts
 // the user didn't create and for the tutorial.
-export function WorkoutSummary({ template, programName, entries, completedSets, elapsed, formatTime, onClose, sessionDate, onViewWorkout, onRename, inviteTemplateId = null }) {
+export function WorkoutSummary({ template, programName, entries, completedSets, elapsed, formatTime, onClose, sessionDate, onViewWorkout, onRename, inviteTemplateId = null, closeLabel = 'Done' }) {
   const navigate = useNavigate();
   const [showShareMenu, setShowShareMenu] = useState(false);
   const [shareImage, setShareImage] = useState(null);
@@ -6521,7 +6524,7 @@ export function WorkoutSummary({ template, programName, entries, completedSets, 
               onClick={onClose}
               className="w-full bg-black text-wf-gray-400 border border-wf-gray-600 font-bold py-3.5 rounded-xl text-base active:scale-[0.98] transition-all"
             >
-              Done
+              {closeLabel}
             </button>
           </div>
         </div>
