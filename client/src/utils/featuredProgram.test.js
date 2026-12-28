@@ -59,6 +59,12 @@ describe('featured program helpers', () => {
     expect(day.exercises[0].sets.map((s) => s.groupHeader)).toEqual(['Pause Reps', 'Pause Reps', 'Pause Reps']);
   });
 
+  it('puts a 5-Second Eccentric divider row above every eccentric set', () => {
+    const deck = { name: 'Pec Deck', technique: 'eccentric_5s', sets: [1, 2, 3].map((n) => ({ setNumber: n, plannedReps: 8 })) };
+    const day = buildDay({ id: 9, name: 'Chest (Week 1)', exercises: [deck] });
+    expect(day.exercises[0].sets.map((s) => s.groupHeader)).toEqual(Array(3).fill('5-Second Eccentric'));
+  });
+
   it('puts a superset pair on one screen', () => {
     const day = buildDay({ id: 9, name: 'Quads (Week 1)', exercises: [bench, abd, add, finisher] });
     expect(day.steps.map((s) => s.map((e) => e.name))).toEqual([
@@ -75,6 +81,13 @@ describe('featured program helpers', () => {
     expect(goalCellsFor(fin, [{ reps: 23 }, {}])).toEqual({ 0: { reps: 'AMRAP' }, 1: { reps: 46 } });
     expect(goalCellsFor(fin, [{ reps: '' }, {}])[1].reps).toBe('2×');
     expect(fin.sets.map((s) => s.groupHeader)).toEqual(['As many reps as possible', 'Aim for double the reps of the first set']);
+  });
+
+  it('rest-pause sets can each have their own reps (leg press 10 / 8 / 10)', () => {
+    const rows = [['1', 10], ['2A', 8], ['2B', 0], ['3A', 10], ['3B', 0]].map(([setLabel, plannedReps], i) => ({ setNumber: i + 4, plannedReps, setLabel, setType: i ? 'rest_pause' : 'straight' }));
+    const ex = buildDay({ id: 1, name: 'x', exercises: [{ name: 'Leg Press', technique: 'rest_pause', sets: rows }] }).exercises[0];
+    const goals = goalCellsFor(ex, [{}, { reps: 6 }, {}, { reps: 7 }, {}], restPauseTarget(ex));
+    expect(Object.values(goals).map((g) => g.reps)).toEqual([10, 8, 2, 10, 3]);
   });
 
   it('goal cells from Week 2 on: the best earlier result for each set', () => {

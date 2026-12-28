@@ -117,8 +117,9 @@ function restPauseBand(isA, set, reps) {
 // One template exercise → a guided exercise. Rest-pause rows labelled
 // 'nA' / 'nB' become an A row and a B row
 // (no check tile, weight copied from A, "Rest 10 seconds" line above it). The A
-// row's goal is the straight set's reps (Will, 2026-12-27: 8, not 'Fail').
-// Each set of a warm-up, rest-pause, pause-reps or finisher exercise gets a
+// row's goal is its own planned reps, else the straight set's (Will, 2026-12-27:
+// 8 on the bench, not 'Fail').
+// Each set of a warm-up, rest-pause, pause-reps, eccentric or finisher exercise gets a
 // divider row (groupHeader) above it naming the kind of set.
 export function toGuidedExercise(ex, idx) {
   const rp = ex.technique === 'rest_pause';
@@ -133,9 +134,10 @@ export function toGuidedExercise(ex, idx) {
       suggestedWeight: '', // empty box (—) until the user types a weight
       ...(warmUp && WARM_UP_DIVIDERS[s.setType] ? { groupHeader: WARM_UP_DIVIDERS[s.setType] } : {}),
       ...(ex.technique === 'pause_reps' ? { groupHeader: 'Pause Reps' } : {}),
+      ...(ex.technique === 'eccentric_5s' ? { groupHeader: '5-Second Eccentric' } : {}),
       ...(ex.technique === 'finisher' && FINISHER_DIVIDERS[i] ? { groupHeader: FINISHER_DIVIDERS[i] } : {}),
       ...(rp && !isB ? restPauseBand(isA, parseInt(label, 10) || i + 1, s.plannedReps) : {}),
-      ...(isA ? { plannedReps: rpTarget, targetText: null } : {}),
+      ...(isA ? { plannedReps: s.plannedReps || rpTarget, targetText: null } : {}),
       ...(isB ? { subRow: true, weightLocked: true, restLineBefore: 'Rest 10 seconds' } : {}),
     };
   });
@@ -215,7 +217,7 @@ export function goalCellsFor(ex, entries = [], target = 8, bests = null) {
     const cell = {};
     if (s.subRow) {
       const aReps = Number(entries[i - 1]?.reps);
-      cell.reps = entries[i - 1]?.reps === '' || entries[i - 1]?.reps == null || !Number.isFinite(aReps) ? '—' : Math.max(0, target - aReps);
+      cell.reps = entries[i - 1]?.reps === '' || entries[i - 1]?.reps == null || !Number.isFinite(aReps) ? '—' : Math.max(0, (ex.sets[i - 1].plannedReps || target) - aReps);
       cell.weight = 'same';
     } else if (s.targetText === 'Match Set 1') {
       cell.reps = finisherGoal(entries) ?? '2×';

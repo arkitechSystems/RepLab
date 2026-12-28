@@ -100,10 +100,20 @@ export const DAYS = [
   {
     key: 'quads',
     name: 'Quads',
-    description: 'Leg press warm-up and working sets, 10×10 hack squats, pause-rep abductor / adductor superset, slow-eccentric Spanish squats, a leg extension finisher and cable crunches.',
+    description: 'Leg press warm-up and touch-up, leg press with rest-pause sets, 10×10 hack squats, pause-rep abductor / adductor superset, slow-eccentric Spanish squats, a leg extension finisher and cable crunches.',
     exercises: [
       { name: 'Leg Press', step: 'Warm-up', technique: 'warm_up_touch_up', how: HOW.warmUp('leg press'), sets: warmUp([15, 8, 2]) },
-      { name: 'Leg Press', step: 'Working', technique: 'working_sets', summary: '3 working sets · 10 / 8 / 10', how: 'Three working sets: 10 reps, then 8, then 10. Full range of motion, and keep your lower back flat against the pad.', sets: working([10, 8, 10]) },
+      {
+        name: 'Leg Press', step: 'Rest-pause', technique: 'rest_pause', summary: '10 / 8 / 10 · sets 2–3 rest-pause',
+        how: `${RP_HOW} Use a full range of motion, and keep your lower back flat against the pad.`,
+        sets: [
+          { r: 10, type: 'straight', label: '1' },
+          { r: 8, type: 'rest_pause', label: '2A' },
+          { r: 0, type: 'rest_pause', label: '2B' },
+          { r: 10, type: 'rest_pause', label: '3A' },
+          { r: 0, type: 'rest_pause', label: '3B' },
+        ],
+      },
       { name: 'Hack Squat', step: '10×10', technique: 'ten_by_ten', how: HOW.tenByTen, sets: tenByTen() },
       { name: 'Seated Abduction Machine', step: 'Pause', technique: 'pause_reps', superset: 'A1', how: `${HOW.pause} Superset: do a set of abduction, then a set of adduction, and repeat.`, sets: sets(2, 12) },
       { name: 'Seated Adduction Machine', step: 'Pause', technique: 'pause_reps', superset: 'A2', how: HOW.pause, sets: sets(2, 12) },
