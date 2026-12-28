@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { featuredDayKey, featuredSessionState, buildDay, buildFeaturedProgram, goalCellsFor, nextProgramDay, restPauseTarget, KEY_TERMS, THIRTY_REP_MAX_NOTE } from './featuredProgram';
+import { featuredDayKey, featuredSessionState, buildDay, buildFeaturedProgram, goalCellsFor, nextProgramDay, restoreFromBody, carryWeight, restPauseTarget, KEY_TERMS, THIRTY_REP_MAX_NOTE } from './featuredProgram';
 
 const bench = {
   name: 'Barbell Bench Press', technique: 'rest_pause', setType: 'rest_pause',
@@ -140,5 +140,41 @@ describe('featuredSessionState', () => {
   });
   it('leaves rest days, other programs and unknown workouts to the regular session', () => {
     for (const id of [11, 12, 99]) expect(featuredSessionState(id, '2026-12-30', templates, programs)).toBeNull();
+  });
+});
+
+describe('restoring and editing logged sets', () => {
+  const wu = { name: 'EZ Bar Curl', technique: 'warm_up_touch_up', sets: [1, 2].map((n) => ({ setNumber: n, plannedReps: 12, setType: 'warm_up' })) };
+  const rp = { name: 'EZ Bar Curl', technique: 'rest_pause', sets: ['1', '2A', '2B', '3A', '3B'].map((setLabel, i) => ({ setNumber: i + 3, plannedReps: 8, setLabel, setType: i ? 'rest_pause' : 'straight' })) };
+  const workout = buildDay({ id: 1, name: 'x', exercises: [wu, rp] });
+  const row = (exerciseName, setNumber, weight, reps) => ({ exerciseName, setNumber, weight, reps, isCompleted: true });
+
+  it('puts sets saved before the program changed on the matching rows, and keeps removed exercises', () => {
+    // Saved when the curls were three straight sets and Chest Dips came first.
+    const body = {
+      entries: [row('Chest Dips', 1, 25, 8), row('EZ Bar Curl', 1, 45, 12), row('EZ Bar Curl', 3, 80, 8), row('EZ Bar Curl', 4, 85, 7), row('EZ Bar Curl', 5, 90, 6)],
+      notes: { ex0: 'dips note', ex2: 'curl note' },
+      workoutData: { exercises: [
+        { name: 'Chest Dips', technique: 'working_sets', sets: [{ setNumber: 1 }] },
+        { name: 'EZ Bar Curl', technique: 'warm_up_touch_up', sets: [{ setNumber: 1 }, { setNumber: 2 }] },
+        { name: 'EZ Bar Curl', technique: 'rest_pause', sets: [{ setNumber: 3, setLabel: '1' }, { setNumber: 4, setLabel: '2' }, { setNumber: 5, setLabel: '3' }] },
+      ] },
+    };
+    const r = restoreFromBody(workout, body);
+    expect(r.entries.ex0[0]).toEqual({ weight: 45, reps: 12 });
+    expect(r.entries.ex1.map((e) => e.weight)).toEqual([80, 85, '', 90, '']);
+    expect([...r.done]).toEqual(['ex0-0', 'ex1-0', 'ex1-1', 'ex1-2', 'ex1-3', 'ex1-4']); // B rows go with their A row
+    expect(r.notes).toEqual({ 'Chest Dips': 'dips note', ex1: 'curl note' });
+    expect(r.leftover.entries).toEqual([body.entries[0]]);
+    expect(r.leftover.exercises.map((e) => e.name)).toEqual(['Chest Dips']);
+    expect(restoreFromBody(workout, {}).done.size).toBe(0);
+  });
+
+  it('carries a weight to later unchecked sets and its own B row only', () => {
+    const rows = [100, 100, 80, 80].map((weight) => ({ weight }));
+    const plain = rows.map(() => ({}));
+    expect(carryWeight(rows, plain, 0, 105, (i) => i < 3).map((r) => r.weight)).toEqual([100, 100, 80, 105]);
+    const sets = [{}, { subRow: true }, {}, { subRow: true }];
+    expect(carryWeight(rows, sets, 0, 105, () => true).map((r) => r.weight)).toEqual([100, 105, 80, 80]);
   });
 });

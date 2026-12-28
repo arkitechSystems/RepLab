@@ -72,6 +72,7 @@ const SEED_EXERCISES = [
   { name: 'Reverse Curl', muscle: 'Biceps', tags: ['curl', 'barbell', 'isolation', 'forearm'] },
 
   // === TRICEPS ===
+  { name: 'Upright Dips', muscle: 'Triceps', tags: ['bodyweight', 'compound', 'dip'] },
   { name: 'Cable Tricep Pushdown', muscle: 'Triceps', tags: ['pushdown', 'cable', 'isolation'] },
   { name: 'Overhead Tricep Extension (rope)', muscle: 'Triceps', tags: ['extension', 'overhead', 'cable', 'isolation'] },
   { name: 'Overhead Triceps Extension', muscle: 'Triceps', tags: ['extension', 'overhead', 'isolation'] },

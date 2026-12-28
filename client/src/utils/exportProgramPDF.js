@@ -111,7 +111,7 @@ function renderCoverPage(program, dateStr) {
             <div class="cover-floor-shadow"></div>
             <img class="cover-photo" src="/RepLabPhotoShoot.png" alt="Will training" />
           </div>
-          <p class="cover-tag">12 weeks. 6 days. Built for growth.</p>
+          <p class="cover-tag">${program.totalWeeks} weeks. ${program.daysPerWeek.length} days. Built for growth.</p>
         </div>
 
         <div class="cover-bot">

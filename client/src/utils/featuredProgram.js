@@ -85,7 +85,7 @@ export const KEY_TERMS = {
   warm_up_touch_up: 'After your warm-up sets, do 1–2 reps with a weight heavier than your working weight (roughly 85–90% of your 1-rep max), stopping well short of failure. The heavy load primes your nervous system (an effect called post-activation potentiation), so your working weight feels lighter.',
   rest_pause: 'Take the set to near failure, rest 10–15 seconds, then keep going in mini-sets until you reach the target reps.',
   ten_by_ten: 'Ten sets of ten with 60 seconds of rest. Your goal weight is 60% of your one-rep max; drop slightly if reps fall off.',
-  pause_reps: 'Hold for 1–2 seconds at the hardest point of every rep. No bouncing.',
+  pause_reps: 'Hold for 1 full second on every rep at the spot the notes call out (top, bottom, middle or outside). No bouncing.',
   eccentric_5s: 'Lower the weight slowly for a full 5-second count on every rep.',
   finisher: 'Set 1: as many reps as possible (AMRAP). Set 2: you have 2 minutes to do double that number.',
 };
@@ -240,6 +240,65 @@ export function goalCellsFor(ex, entries = [], target = 8, bests = null) {
 export function finisherGoal(entries = []) {
   const r = Number(entries[0]?.reps);
   return Number.isFinite(r) && r > 0 ? r * 2 : null;
+}
+
+// A saved session ({ entries, notes, workoutData }) → the guided screen's state:
+// { entries, done, notes, leftover }. Sets match by exercise name and set label
+// ('1', '2A' …) or set number, never by position, so sets saved before the
+// program changed still land on the right rows ('2' ↔ '2A'). `leftover` = logged
+// exercises that are no longer in the workout; they're kept on the next save.
+export function restoreFromBody(workout, body) {
+  const savedExercises = (Array.isArray(body?.workoutData?.exercises) ? body.workoutData.exercises : []).filter(Boolean);
+  const savedEntries = Array.isArray(body?.entries) ? body.entries : [];
+  const byNameSet = new Map(savedEntries.map((e) => [`${e.exerciseName}#${e.setNumber}`, e]));
+  const labels = {};
+  for (const ex of savedExercises) {
+    for (const s of ex.sets || []) if (s?.setLabel) (labels[ex.name] ||= new Map()).set(s.setLabel, s.setNumber);
+  }
+  const savedNumber = (name, s) => {
+    const saved = labels[name];
+    if (!s.setLabel || !saved) return s.setNumber;
+    return saved.get(s.setLabel) ?? (/A$/.test(s.setLabel) ? saved.get(s.setLabel.slice(0, -1)) : saved.get(`${s.setLabel}A`));
+  };
+  const entries = {};
+  const done = new Set();
+  for (const ex of workout.exercises) {
+    entries[ex.key] = ex.sets.map((s, i) => {
+      const e = byNameSet.get(`${ex.name}#${savedNumber(ex.name, s)}`);
+      // A B row is checked with its A row.
+      if (e ? e.isCompleted : (s.subRow && done.has(`${ex.key}-${i - 1}`))) done.add(`${ex.key}-${i}`);
+      if (!e) return { weight: '', reps: '' };
+      return {
+        weight: Number(e.weight) ? Number(e.weight) : '',
+        reps: Number(e.reps) ? Number(e.reps) : '',
+        ...(e.cardioMetric ? { cardioMetric: e.cardioMetric, cardioValue: e.cardioValue ?? '' } : {}),
+      };
+    });
+  }
+  // Notes are saved under 'ex<position>'; follow the exercise if it moved.
+  const notes = {};
+  for (const [key, text] of Object.entries(body?.notes && typeof body.notes === 'object' ? body.notes : {})) {
+    const saved = /^ex\d+$/.test(key) ? savedExercises[Number(key.slice(2))] : null;
+    const now = saved && (workout.exercises.find((ex) => ex.name === saved.name && ex.technique === (saved.technique || null))
+      || workout.exercises.find((ex) => ex.name === saved.name));
+    notes[now ? now.key : saved ? saved.name : key] = text;
+  }
+  const current = new Set(workout.exercises.map((ex) => ex.name));
+  const kept = savedEntries.filter((e) => !current.has(e.exerciseName)
+    && (e.isCompleted || Number(e.weight) || Number(e.reps) || Number(e.cardioValue)));
+  const keptNames = new Set(kept.map((e) => e.exerciseName));
+  return { entries, done, notes, leftover: { entries: kept, exercises: savedExercises.filter((ex) => keptNames.has(ex.name)) } };
+}
+
+// Typing a weight carries it to the later sets that aren't checked yet, and to
+// the set's own rest-pause B row. `isDone(i)` = set i is checked.
+export function carryWeight(rows, sets, setIdx, weight, isDone) {
+  let ownSubRows = true;
+  return rows.map((row, i) => {
+    if (i <= setIdx) return row;
+    if (!sets[i]?.subRow) ownSubRows = false;
+    return ownSubRows || !isDone(i) ? { ...row, weight } : row;
+  });
 }
 
 // Rest-pause target reps for the set (the straight set's planned reps).

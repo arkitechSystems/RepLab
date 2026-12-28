@@ -19,6 +19,21 @@ function backupKey(templateId, date) {
   return `replab:session:${templateId}:${date}`;
 }
 
+// The Featured workout's copy of sets not sent yet: { body } as it will be saved.
+export function featuredBackupKey(templateId, date) {
+  return `replab:featured:${templateId}:${date}`;
+}
+
+// The server has `body`: drop the Featured copy, unless it holds newer edits.
+function clearFeaturedBackup(body) {
+  try {
+    const key = featuredBackupKey(body.templateId, body.date);
+    const saved = JSON.parse(localStorage.getItem(key))?.body;
+    const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+    if (saved && same(saved.entries, body.entries) && same(saved.notes, body.notes)) localStorage.removeItem(key);
+  } catch {}
+}
+
 // Unsent saves / completions for one workout day, oldest first.
 export function pendingForDay(client, mutationKey, templateId, date) {
   const scopeId = sessionScope(templateId, date).id;
@@ -57,6 +72,7 @@ export function registerSessionMutations(client) {
       return res;
     },
     onSuccess: (_data, { body }) => {
+      clearFeaturedBackup(body);
       // Keep this day's saved copy in step with what the server now has, so
       // reopening the workout offline shows these sets — not the copy from
       // when it was first opened (whose next autosave would overwrite them).

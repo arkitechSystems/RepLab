@@ -12,9 +12,9 @@ import ExerciseCard from '../components/ExerciseCard';
 import SectionHeaderCard from '../components/SectionHeaderCard';
 import { queryClient } from '../queries/queryClient';
 import { loadPathOrSaved } from '../queries/data';
-import { SAVE_SESSION, COMPLETE_SESSION, sessionScope, startMutation, latestPendingSave } from '../queries/sessionMutations';
+import { SAVE_SESSION, COMPLETE_SESSION, sessionScope, startMutation, latestPendingSave, featuredBackupKey } from '../queries/sessionMutations';
 import {
-  buildFeaturedProgram, exerciseSummary, finisherGoal, goalCellsFor, nextProgramDay, restPauseTarget, STEP_LABEL, SECTION_TITLE, todayLocal,
+  buildFeaturedProgram, carryWeight, exerciseSummary, finisherGoal, goalCellsFor, nextProgramDay, restoreFromBody, restPauseTarget, STEP_LABEL, SECTION_TITLE, todayLocal,
 } from '../utils/featuredProgram';
 
 // Will's Hypertrophy Program (Featured), Phase 1. The program comes from the
@@ -275,16 +275,16 @@ function ScoreboardTimerBasic({ duration }) {
 //   (9) shimmer band sweeping the progress bar while running
 //  (10) ambient red halo while running, fades on pause
 // ============================================================================
-function ScoreboardTimer({ duration, startSignal, goalReps }) {
-  const [elapsedMs, setElapsedMs] = useState(0);
-  const [running, setRunning] = useState(false);
-  const [completed, setCompleted] = useState(false);
+// The clock runs from `startedAt` (a time, or null), kept by the page, so leaving
+// this exercise and coming back doesn't restart it.
+function ScoreboardTimer({ duration, startedAt = null, onStart, onReset, goalReps }) {
+  const totalMs = duration * 1000;
+  const [elapsedMs, setElapsedMs] = useState(() => (startedAt == null ? 0 : Math.min(totalMs, Math.max(0, Date.now() - startedAt))));
+  const running = startedAt != null && elapsedMs < totalMs;
+  const completed = startedAt != null && elapsedMs >= totalMs;
   const [showDoneFlash, setShowDoneFlash] = useState(false);
   const [heartbeat, setHeartbeat] = useState(0);
   const [size, setSize] = useState({ w: 0, h: 0 });
-  const rafRef = useRef(null);
-  const startedAtRef = useRef(null);
-  const baseElapsedRef = useRef(0);
   const lastWholeSecRef = useRef(null);
   const haloRef = useRef(null);
 
@@ -303,19 +303,21 @@ function ScoreboardTimer({ duration, startSignal, goalReps }) {
   }, []);
 
   useEffect(() => {
-    if (!running) return;
-    startedAtRef.current = performance.now();
-    const tick = (now) => {
-      const next = baseElapsedRef.current + (now - startedAtRef.current);
-      const totalMs = duration * 1000;
+    if (startedAt == null) { setElapsedMs(0); return undefined; }
+    let raf = null;
+    let flashTimer = null;
+    let sawRunning = false; // no flash when it ended while this screen was closed
+    const tick = () => {
+      const next = Math.max(0, Date.now() - startedAt);
       if (next >= totalMs) {
         setElapsedMs(totalMs);
-        setRunning(false);
-        setCompleted(true);
-        setShowDoneFlash(true);
-        setTimeout(() => setShowDoneFlash(false), 700);
+        if (sawRunning) {
+          setShowDoneFlash(true);
+          flashTimer = setTimeout(() => setShowDoneFlash(false), 700);
+        }
         return;
       }
+      sawRunning = true;
       setElapsedMs(next);
       // Trigger a heartbeat pulse on every whole-second crossing within the final 3s.
       const remaining = (totalMs - next) / 1000;
@@ -328,36 +330,16 @@ function ScoreboardTimer({ duration, startSignal, goalReps }) {
       } else {
         lastWholeSecRef.current = null;
       }
-      rafRef.current = requestAnimationFrame(tick);
+      raf = requestAnimationFrame(tick);
     };
-    rafRef.current = requestAnimationFrame(tick);
-    return () => {
-      cancelAnimationFrame(rafRef.current);
-      baseElapsedRef.current = elapsedMs;
-    };
-  }, [running, duration]);
+    tick();
+    return () => { cancelAnimationFrame(raf); clearTimeout(flashTimer); };
+  }, [startedAt, totalMs]);
 
-  // Finisher: checking Set 1 starts the clock (same as tapping Start), unless
-  // it is already running or finished.
-  useEffect(() => {
-    if (startSignal && !running && !completed) setRunning(true);
-  }, [startSignal]);
-
-  const handleStart = () => {
-    if (elapsedMs >= duration * 1000) {
-      baseElapsedRef.current = 0;
-      setElapsedMs(0);
-      setCompleted(false);
-    }
-    setRunning(true);
-  };
+  const handleStart = () => onStart?.();
   const handleReset = () => {
-    cancelAnimationFrame(rafRef.current);
-    setRunning(false);
-    setCompleted(false);
-    baseElapsedRef.current = 0;
-    setElapsedMs(0);
     lastWholeSecRef.current = null;
+    onReset?.();
   };
 
   const totalSecRemaining = Math.max(0, (duration * 1000 - elapsedMs) / 1000);
@@ -701,6 +683,9 @@ export default function FeaturedWorkoutSession() {
   const navState = location.state || {};
   const [selectedWeek, setSelectedWeek] = useState(navState.week || null);
   const [selectedDay, setSelectedDay] = useState(navState.day || null);
+  // The date this workout is saved under: the scheduled day it was opened from,
+  // else the day it was opened. Fixed from then on, so midnight can't change it.
+  const [sessionDate, setSessionDate] = useState(navState.date || todayLocal());
   const [currentIdx, setCurrentIdx] = useState(-1);
   const [entries, setEntries] = useState({});
   const [completedSets, setCompletedSets] = useState(new Set());
@@ -723,18 +708,33 @@ export default function FeaturedWorkoutSession() {
     }
     if (s.day) {
       setSelectedDay(s.day);
+      setSessionDate(s.date || todayLocal());
       setCurrentIdx(-1);
       arrivedWithDay.current = true;
     }
     window.scrollTo({ top: 0, behavior: 'instant' });
   }, [location.key]);
 
+  // Open a day picked on this page: it's today's workout, whatever date the page
+  // was first opened with.
+  function openDay(week, day) {
+    setSelectedWeek(week);
+    setSelectedDay(day);
+    setSessionDate(todayLocal());
+    arrivedWithDay.current = false;
+    setCurrentIdx(-1);
+    setExpandedWeek(null);
+    setExpandedDay(null);
+    window.scrollTo({ top: 0, behavior: 'instant' });
+  }
+
   // Rest timer between sets: { seconds, startedAt, label }.
   const [rest, setRest] = useState(null);
   // 10 × 10 rest rows between sets: { '<exKey>-<setIdx>': startedAt | 'skipped' }
   // for the row above set setIdx (it starts when set setIdx − 1 is checked).
   const [restRows, setRestRows] = useState({});
-  // Finisher 2-minute clock: { [exKey]: time Set 1 was checked } starts it.
+  // Finisher 2-minute clock: { [exKey]: when it started, or null }. Checking Set 1
+  // starts it, unless it's already running or finished.
   const [finisherStarts, setFinisherStarts] = useState({});
 
   // ── Program data (GET /programs + /templates; the saved copy offline) ──
@@ -776,27 +776,26 @@ export default function FeaturedWorkoutSession() {
     <StartBar
       label={nextDay.label}
       detail={`Week ${nextDay.week} · Day ${nextDay.dayNumber} · ${nextDay.name}`}
-      onClick={() => {
-        setSelectedWeek(nextDay.week);
-        setSelectedDay(nextDay.day);
-        setCurrentIdx(-1);
-        setExpandedWeek(null);
-        setExpandedDay(null);
-        window.scrollTo({ top: 0, behavior: 'instant' });
-      }}
+      onClick={() => openDay(nextDay.week, nextDay.day)}
     />
   );
 
   const workout = selectedDay && selectedWeek ? resolveWorkout(selectedWeek, selectedDay) : null;
   const baseWorkout = workout;
   const templateId = workout?.templateId || null;
-  const sessionDate = navState.date || todayLocal();
 
-  // ── Restore this day's progress: unsent save → this phone's backup → server ──
+  // ── Restore this day's progress: this phone's unsent edits → queued save → server ──
   const restoredFor = useRef(null);
   const [notes, setNotes] = useState({});
   const [extraSets, setExtraSets] = useState({});
-  const backupKey = templateId ? `featured-session:${templateId}:${sessionDate}` : null;
+  // Logged exercises that have since left this workout; kept when it's saved.
+  const leftoverRef = useRef(null);
+  const [restoring, setRestoring] = useState(false);
+  // Goes up with every edit the user makes; 0 = nothing changed since the day was
+  // opened. Only edits are saved, so opening a workout never writes anything.
+  const [editVersion, setEditVersion] = useState(0);
+  const markEdited = () => setEditVersion((v) => v + 1);
+  const backupKey = templateId ? featuredBackupKey(templateId, sessionDate) : null;
   useEffect(() => {
     if (!templateId || !workout) return;
     const id = `${templateId}:${sessionDate}`;
@@ -806,45 +805,36 @@ export default function FeaturedWorkoutSession() {
     setCompletedSets(new Set());
     setNotes({});
     setExtraSets({});
+    leftoverRef.current = null;
+    setEditVersion(0);
+    setRestoring(false);
     setHighlightNext(false);
     setRest(null);
     setRestRows({});
     setFinisherStarts({});
+    const fromBody = (body) => {
+      const r = restoreFromBody(workout, body);
+      setEntries(r.entries);
+      setCompletedSets(r.done);
+      setNotes(r.notes);
+      leftoverRef.current = r.leftover;
+    };
     try {
-      const saved = JSON.parse(localStorage.getItem(backupKey));
-      if (saved) {
-        setEntries(saved.entries || {});
-        setCompletedSets(new Set(saved.completedSets || []));
-        setNotes(saved.notes || {});
-        setExtraSets(saved.extraSets || {});
+      localStorage.removeItem(`featured-session:${templateId}:${sessionDate}`); // old copy, could be out of date
+      const unsent = JSON.parse(localStorage.getItem(backupKey))?.body;
+      if (unsent) {
+        fromBody(unsent);
+        markEdited(); // send it
         return;
       }
     } catch {}
-    const fromBody = (body) => {
-      const next = {};
-      const done = new Set();
-      const byNameSet = new Map((body.entries || []).map((e) => [`${e.exerciseName}#${e.setNumber}`, e]));
-      for (const ex of workout.exercises) {
-        next[ex.key] = ex.sets.map((s, i) => {
-          const e = byNameSet.get(`${ex.name}#${s.setNumber}`);
-          if (!e) return { weight: '', reps: '' };
-          if (e.isCompleted) done.add(`${ex.key}-${i}`);
-          return {
-            weight: Number(e.weight) ? Number(e.weight) : '',
-            reps: Number(e.reps) ? Number(e.reps) : '',
-            ...(e.cardioMetric ? { cardioMetric: e.cardioMetric, cardioValue: e.cardioValue ?? '' } : {}),
-          };
-        });
-      }
-      setEntries(next);
-      setCompletedSets(done);
-      setNotes(body.notes && typeof body.notes === 'object' ? body.notes : {});
-    };
     const pending = latestPendingSave(queryClient, templateId, sessionDate);
     if (pending) { fromBody(pending); return; }
+    setRestoring(true);
     loadPathOrSaved(`/sessions/by-template/${templateId}/${sessionDate}`)
       .then((session) => { if (session && restoredFor.current === id) fromBody(session); })
-      .catch(() => {});
+      .catch(() => {})
+      .finally(() => { if (restoredFor.current === id) setRestoring(false); });
   }, [templateId, sessionDate, workout, backupKey]);
 
   // Goals from Week 2 on: the best earlier result (by volume) for each set, from
@@ -861,13 +851,6 @@ export default function FeaturedWorkoutSession() {
   }, [bestsPath]);
   const programBests = bestsPath && bestsFor.path === bestsPath ? bestsFor.bests : null;
 
-  // Keep a backup on this phone so a reload mid-workout keeps every number.
-  useEffect(() => {
-    if (!backupKey || restoredFor.current !== `${templateId}:${sessionDate}`) return;
-    try {
-      localStorage.setItem(backupKey, JSON.stringify({ entries, completedSets: [...completedSets], notes, extraSets }));
-    } catch {}
-  }, [entries, completedSets, notes, extraSets, backupKey, templateId, sessionDate]);
 
 
   // Workout timer
@@ -1026,13 +1009,12 @@ export default function FeaturedWorkoutSession() {
       while (rows.length < ex.sets.length) rows.push({ weight: '', reps: '' });
       const parsed = field === 'setType' || field === 'cardioMetric' ? value : (value === '' ? '' : Math.max(0, Number(value)));
       rows[setIdx] = { ...rows[setIdx], [field]: parsed };
-      if (field === 'weight') {
-        // Weight carries forward to the later sets until changed again; a
-        // rest-pause B row always uses its A row's weight.
-        for (let i = setIdx + 1; i < rows.length; i++) rows[i] = { ...rows[i], weight: parsed };
-      }
-      return { ...prev, [ex.key]: rows };
+      const next = field === 'weight'
+        ? carryWeight(rows, ex.sets, setIdx, parsed, (i) => completedSets.has(`${ex.key}-${i}`))
+        : rows;
+      return { ...prev, [ex.key]: next };
     });
+    markEdited();
   }
 
   // Sets are checked in order. A rest-pause A row checks its B row with it.
@@ -1052,6 +1034,7 @@ export default function FeaturedWorkoutSession() {
       if (isDone) next.delete(k(i)); else next.add(k(i));
     }
     setCompletedSets(next);
+    markEdited();
     // 10 × 10: the rest row under this set starts (or resets when unchecked).
     const restRow = ex.technique === 'ten_by_ten' && ex.sets[setIdx].restSeconds && setIdx < ex.sets.length - 1;
     // Checking a set also ends every rest above it that's still running (0:00).
@@ -1068,7 +1051,7 @@ export default function FeaturedWorkoutSession() {
     if (navigator.vibrate) navigator.vibrate(15);
     // Finisher: Set 1 done → the 2-minute clock for Set 2 starts.
     if (setIdx === 0 && ex.sets.some((s) => s.setTimerSeconds)) {
-      setFinisherStarts((prev) => ({ ...prev, [ex.key]: Date.now() }));
+      setFinisherStarts((prev) => (prev[ex.key] != null ? prev : { ...prev, [ex.key]: Date.now() }));
     }
     // The rest-pause B row's weight is always its A row's.
     if (ex.sets[setIdx + 1]?.subRow) {
@@ -1115,10 +1098,12 @@ export default function FeaturedWorkoutSession() {
         });
       });
     }
+    const leftover = leftoverRef.current || { entries: [], exercises: [] };
+    allEntries.push(...leftover.entries);
     const workoutData = {
       name: workout.templateName,
       program: 'wills_hypertrophy',
-      exercises: exercisesWithExtras.map((ex) => ({
+      exercises: [...exercisesWithExtras.map((ex) => ({
         name: ex.name,
         setType: ex.setType,
         ...(ex.technique ? { technique: ex.technique } : {}),
@@ -1133,25 +1118,42 @@ export default function FeaturedWorkoutSession() {
           ...(s.targetText ? { targetText: s.targetText } : {}),
           ...(s.restSeconds ? { restSeconds: s.restSeconds } : {}),
         })),
-      })),
+      })), ...leftover.exercises],
     };
     return { templateId: Number(templateId), date: sessionDate, entries: allEntries, notes, workoutData, confirmOverwrite: true };
   };
   const hasAnything = completedSets.size > 0
     || Object.values(entries).some((rows) => (rows || []).some((r) => r && (r.weight !== '' && r.weight != null || r.reps !== '' && r.reps != null)));
+  // Every edit is kept on this phone at once and sent 1.2 s after the last one, or
+  // straight away when the user leaves the workout or the app.
   const saveTimerRef = useRef(null);
-  useEffect(() => {
-    if (!templateId || !hasAnything || restoredFor.current !== `${templateId}:${sessionDate}`) return;
+  const unsentRef = useRef(null); // the body waiting to be sent
+  const flushSave = () => {
     clearTimeout(saveTimerRef.current);
-    saveTimerRef.current = setTimeout(() => {
-      startMutation(queryClient, { mutationKey: SAVE_SESSION, scope: sessionScope(templateId, sessionDate) }, { body: buildSaveBody() })
-        .catch((err) => showToast(err?.message || 'Could not save your sets.', 'error'));
-    }, 1200);
-    return () => clearTimeout(saveTimerRef.current);
-  }, [entries, completedSets, notes, extraSets]); // eslint-disable-line react-hooks/exhaustive-deps
+    const body = unsentRef.current;
+    if (!body) return;
+    unsentRef.current = null;
+    startMutation(queryClient, { mutationKey: SAVE_SESSION, scope: sessionScope(body.templateId, body.date) }, { body })
+      .catch((err) => showToast(err?.message || 'Could not save your sets.', 'error'));
+  };
+  useEffect(() => {
+    if (!editVersion || !templateId || restoredFor.current !== `${templateId}:${sessionDate}`) return;
+    const body = buildSaveBody();
+    try { localStorage.setItem(backupKey, JSON.stringify({ body })); } catch {}
+    unsentRef.current = body;
+    clearTimeout(saveTimerRef.current);
+    saveTimerRef.current = setTimeout(flushSave, 1200);
+  }, [editVersion]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => () => flushSave(), [templateId, sessionDate]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => {
+    const onHide = () => { if (document.visibilityState === 'hidden') flushSave(); };
+    document.addEventListener('visibilitychange', onHide);
+    return () => document.removeEventListener('visibilitychange', onHide);
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   async function completeWorkout() {
     clearTimeout(saveTimerRef.current);
+    unsentRef.current = null; // the save below has it
     if (templateId) {
       try {
         const scope = sessionScope(templateId, sessionDate);
@@ -1414,12 +1416,7 @@ export default function FeaturedWorkoutSession() {
                                   onClick={(e) => {
                                     e.stopPropagation();
                                     if (dayWorkout.exercises.length > 0) {
-                                      setSelectedWeek(week);
-                                      setSelectedDay(dayKey);
-                                      setCurrentIdx(-1);
-                                      setExpandedWeek(null);
-                                      setExpandedDay(null);
-                                      window.scrollTo({ top: 0, behavior: 'instant' });
+                                      openDay(week, dayKey);
                                     }
                                   }}
                                   disabled={dayWorkout.exercises.length === 0}
@@ -1520,11 +1517,7 @@ export default function FeaturedWorkoutSession() {
                 <div
                   key={dayKey}
                   onClick={() => {
-                    if (hasExercises) {
-                      setSelectedDay(dayKey);
-                      setCurrentIdx(-1);
-                      window.scrollTo({ top: 0, behavior: 'instant' });
-                    }
+                    if (hasExercises) openDay(selectedWeek, dayKey);
                   }}
                   className={`fade-slide-up ${hasExercises ? 'cursor-pointer active:scale-[0.98]' : 'opacity-50'} transition-transform`}
                   style={{
@@ -1592,6 +1585,8 @@ export default function FeaturedWorkoutSession() {
           <StartBar
             label="Start Guided Workout"
             onClick={() => {
+              // Left open since an earlier day with nothing logged: it's today's workout.
+              if (!arrivedWithDay.current && !hasAnything) setSessionDate(todayLocal());
               setShowIntro(true);
               setTimeout(() => {
                 setShowIntro(false);
@@ -1723,6 +1718,14 @@ export default function FeaturedWorkoutSession() {
   // Exercise page — "How This One Works", then the session-style card (the
   // real ExerciseCard), then the Up-next card.
   if (!step) return null;
+  // Wait for the sets already saved, so typing can't replace them.
+  if (restoring) {
+    return (
+      <div className="min-h-screen bg-black flex items-center justify-center">
+        <div className="w-8 h-8 rounded-full border-2 border-white/10 border-t-wf-red animate-spin" aria-label="Loading" />
+      </div>
+    );
+  }
   const nextStep = currentIdx < totalExercises - 1 ? steps[currentIdx + 1] : null;
   const prevStep = currentIdx > 0 ? steps[currentIdx - 1] : null;
   const stepTitle = (st) => st.map((e) => e.name).join(' + ');
@@ -1836,7 +1839,7 @@ export default function FeaturedWorkoutSession() {
               onToggleComplete={handleToggleComplete}
               goalOverrides={goalCellsFor(ex, entries[ex.key], restPauseTarget(ex), programBests)}
               note={notes[ex.key] || ''}
-              onNoteChange={(_name, value) => setNotes((prev) => ({ ...prev, [ex.key]: value }))}
+              onNoteChange={(_name, value) => { setNotes((prev) => ({ ...prev, [ex.key]: value })); markEdited(); }}
               exerciseNumber={currentIdx + 1}
               supersetPosition={step.length > 1 ? (i === 0 ? 'start' : i === step.length - 1 ? 'end' : 'middle') : null}
               editableAfterCheck={ex.technique === 'ten_by_ten'}
@@ -1844,7 +1847,7 @@ export default function FeaturedWorkoutSession() {
               aboveNotes={(() => {
                 // Finisher: the 2-minute clock sits in the card, above Add Notes.
                 const timed = ex.sets.find((s) => s.setTimerSeconds);
-                return timed ? <ScoreboardTimer key={`${ex.key}-scoreboard`} duration={timed.setTimerSeconds} startSignal={finisherStarts[ex.key]} goalReps={finisherGoal(entries[ex.key])} /> : null;
+                return timed ? <ScoreboardTimer key={`${ex.key}-scoreboard`} duration={timed.setTimerSeconds} startedAt={finisherStarts[ex.key] ?? null} onStart={() => setFinisherStarts((prev) => ({ ...prev, [ex.key]: Date.now() }))} onReset={() => setFinisherStarts((prev) => ({ ...prev, [ex.key]: null }))} goalReps={finisherGoal(entries[ex.key])} /> : null;
               })()}
               renderBeforeSet={ex.technique === 'ten_by_ten' ? (idx) => {
                 const restSeconds = ex.sets[idx - 1]?.restSeconds;

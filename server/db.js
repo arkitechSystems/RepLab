@@ -315,12 +315,8 @@ export async function syncEmptyTemplateFromWorkoutData(client, userId, templateI
 // elsewhere only ratchets PBs up via GREATEST, so without this rebuild a
 // destructive overwrite would leave stale rows pointing at deleted entries.
 //
-// Limitation: session_entries does not store set_type, so we can't filter
-// out drop-sets / rest-pause sets at recompute time. The original insert
-// path skipped non-straight sets when computing best-rep PBs from in-memory
-// entries; here we use whatever survives in DB. In practice the only
-// callers writing non-straight sets are inside the same session that gets
-// overwritten, so the loss is negligible.
+// Warm-up sets are never PRs. session_entries doesn't store the set type, so it's
+// read from the session's own workout_data (matched by exercise and set number).
 async function rebuildPBsForTemplateOnClient(client, userId, templateId, currentSessionId = null) {
   // Snapshot the existing rows first so an unchanged PR keeps its original
   // achieved_at. Rewriting every row with NOW() made months-old PRs look
@@ -358,6 +354,14 @@ async function rebuildPBsForTemplateOnClient(client, userId, templateId, current
           AND se.reps > 0
           AND se.cardio_metric IS NULL
           AND se.is_completed = TRUE
+          AND NOT EXISTS (
+            SELECT 1
+              FROM jsonb_path_query(COALESCE(s.workout_data, '{}'::jsonb), '$.exercises[*]') ex,
+                   jsonb_path_query(ex, '$.sets[*]') st
+             WHERE ex->>'name' = se.exercise_name
+               AND st->>'setNumber' = se.set_number::text
+               AND COALESCE(st->>'setType', ex->>'setType') IN ('warm_up', 'warmup')
+          )
      ),
      first_hit AS (
        SELECT DISTINCT ON (exercise_name, weight)

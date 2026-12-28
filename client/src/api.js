@@ -281,14 +281,14 @@ export function removeLegacyCacheEntry(path) {
   try { localStorage.removeItem(`${CACHE_PREFIX}${uid}:${path}`); } catch {}
 }
 // Logout or a different user signing in: wipe every saved copy on this
-// device — old ones here, and the TanStack Query cache and queued saves
+// device — old ones here (with the Featured workout's unsent sets), and the TanStack Query cache and queued saves
 // (registered through onApiCacheClear).
 export function clearApiCache() {
   try {
     const keys = [];
     for (let i = 0; i < localStorage.length; i++) {
       const k = localStorage.key(i);
-      if (k && k.startsWith(CACHE_PREFIX)) keys.push(k);
+      if (k && (k.startsWith(CACHE_PREFIX) || k.startsWith('replab:featured:') || k.startsWith('featured-session:'))) keys.push(k);
     }
     keys.forEach((k) => localStorage.removeItem(k));
   } catch {}

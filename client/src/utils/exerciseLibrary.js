@@ -79,6 +79,7 @@ const EXERCISES = [
   { name: 'Reverse Curl', muscle: 'Biceps', tags: ['curl', 'barbell', 'isolation', 'forearm'] },
 
   // === TRICEPS ===
+  { name: 'Upright Dips', muscle: 'Triceps', tags: ['bodyweight', 'compound', 'dip'] },
   { name: 'Cable Tricep Pushdown', muscle: 'Triceps', tags: ['pushdown', 'cable', 'isolation'] },
   { name: 'Tricep Pushdowns', muscle: 'Triceps', tags: ['pushdown', 'cable', 'isolation'] },
   { name: 'Overhead Tricep Extension (rope)', muscle: 'Triceps', tags: ['extension', 'overhead', 'cable', 'isolation'] },

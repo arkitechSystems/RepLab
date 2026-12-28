@@ -10,10 +10,10 @@ const plusDays = (n) => {
 
 // Featured Workouts is limited to preview accounts (utils/featureFlags.js), so
 // this signs up one of those usernames in the throwaway test database.
-async function previewUser(request) {
+async function previewUser(request, username = 'wmartin') {
   const email = `e2e-featured-${Date.now()}@example.com`;
   const res = await request.post('/auth/signup', {
-    data: { identifier: email, username: 'wmartin', password: PASSWORD, firstName: 'Test', lastName: 'User', zipCode: '75001' },
+    data: { identifier: email, username, password: PASSWORD, firstName: 'Test', lastName: 'User', zipCode: '75001' },
   });
   expect(res.status(), await res.text()).toBe(201);
   return { email, token: (await res.json()).token };
@@ -90,4 +90,105 @@ test('Featured program: add to calendar, open the day from it, log and complete 
   await page.waitForURL('**/featured-session');
   await expect(page.getByRole('button', { name: 'Start Guided Workout' })).toBeVisible();
   expect(await page.evaluate(() => window.history.state.usr)).toMatchObject({ templateId: day2.templateId, date: day2.date });
+});
+
+// Bugs found in the 2026-12-27 audit.
+test('Featured program: logged sets survive other devices, other dates and midnight', async ({ page, request }) => {
+  test.setTimeout(150_000);
+  const user = await previewUser(request, 'dfowler11');
+  const headers = { authorization: `Bearer ${user.token}` };
+  await signIn(page, user);
+  const templates = await (await request.get('/templates', { headers })).json();
+  const dayId = (name) => templates.find((t) => t.name === `${name} (Week 1)`).id;
+  const [chest, biceps, quads] = ['Chest', 'Biceps / Traps / Rear Delts', 'Quads'].map(dayId);
+  const box = (n, what) => page.getByLabel(`Set ${n} ${what}`, { exact: true }).first();
+  const start = async () => {
+    await page.getByRole('button', { name: 'Start Guided Workout' }).click();
+    await expect(box(1, 'weight')).toBeVisible();
+  };
+  const open = async (id, date) => {
+    await page.goto('/app');
+    await page.goto(`/session/${id}/${date}`);
+    await page.waitForURL('**/featured-session');
+    await expect(page.getByRole('button', { name: 'Start Guided Workout' })).toBeVisible();
+  };
+  const jump = (label) => page.locator('ol button', { hasText: label }).first().click();
+  const check = async () => {
+    const c = setCheckbox(page).first();
+    await c.evaluate((el) => el.scrollIntoView({ block: 'center' }));
+    await c.click({ force: true });
+  };
+  const weightOf = async (id, date, name) => Number(entry(await serverSession(request, user, id, date), name, 1)?.weight || 0);
+  const otherDevice = (id, name, weight) => request.post('/sessions', { headers, data: {
+    templateId: id, date: today(), notes: {}, confirmOverwrite: true, workoutData: { exercises: [] },
+    entries: [{ exerciseName: name, setNumber: 1, weight, reps: 12, isCompleted: true, setType: 'warm_up' }],
+  } });
+
+  // Logged here, then changed on another device: opening it here shows the new
+  // number and doesn't put the old one back.
+  await open(chest, today());
+  await start();
+  await box(1, 'weight').fill('95', { force: true });
+  await expect.poll(() => weightOf(chest, today(), BENCH)).toBe(95);
+  await otherDevice(chest, BENCH, 200);
+  await open(chest, today());
+  await start();
+  await expect(box(1, 'weight')).toHaveValue('200');
+  await page.waitForTimeout(1500);
+  expect(await weightOf(chest, today(), BENCH)).toBe(200);
+
+  // Only looked at here, then logged elsewhere: it isn't blank.
+  await open(biceps, today());
+  await otherDevice(biceps, 'EZ Bar Curl', 65);
+  await open(biceps, today());
+  await start();
+  await expect(box(1, 'weight')).toHaveValue('65');
+
+  // An edit made just before leaving still reaches the server.
+  await box(2, 'weight').fill('70', { force: true });
+  await page.evaluate(() => { window.history.back(); });
+  await expect.poll(async () => Number(entry(await serverSession(request, user, biceps, today()), 'EZ Bar Curl', 2)?.weight || 0)).toBe(70);
+
+  // 10 × 10: editing set 1 leaves the checked sets below it alone.
+  await open(quads, today());
+  await start();
+  await jump('10×10');
+  await box(1, 'weight').fill('100', { force: true });
+  await check();
+  await check();
+  await box(1, 'weight').fill('105', { force: true });
+  await expect(box(2, 'weight')).toHaveValue('100');
+  await expect(box(3, 'weight')).toHaveValue('105');
+
+  // The finisher clock keeps running while another exercise is open.
+  await jump('Finisher');
+  await check();
+  await page.waitForTimeout(3000);
+  await jump('10×10');
+  await jump('Finisher');
+  await expect(page.getByText(/^1:5[0-7]\.\d\d$/)).toBeVisible();
+
+  // After a workout from another date, the next one picked is today's.
+  await open(chest, plusDays(-1));
+  await start();
+  await jump('Abs');
+  await box(1, 'reps').fill('10', { force: true });
+  await page.getByRole('button', { name: /Complete Workout/ }).click();
+  await page.getByRole('button', { name: /Back to Week 1/ }).click();
+  await page.getByText('Biceps / Traps / Rear Delts').first().click();
+  await start();
+  await expect(box(1, 'weight')).toHaveValue('65');
+
+  // Midnight passes mid-workout: the numbers stay.
+  const late = new Date();
+  late.setHours(23, 58, 0, 0);
+  await page.clock.install({ time: late });
+  await page.goto('/app');
+  await page.goto('/featured-session');
+  await page.getByRole('button', { name: /(Start|Resume) Program/ }).click();
+  await page.getByRole('button', { name: 'Start Guided Workout' }).click();
+  await page.clock.runFor(4000);
+  await box(2, 'weight').fill('45', { force: true });
+  await page.clock.runFor(150_000);
+  await expect(box(2, 'weight')).toHaveValue('45');
 });

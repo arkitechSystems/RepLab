@@ -36,9 +36,11 @@ export async function rebuildWillsHypertrophy(pool, { dryRun = false, log = () =
 
     // Library ids for each exercise name (case-insensitive). Unmatched names are
     // reported; they still work, just without a library video or exercise id.
+    // Shared library = created_by IS NULL (a few of its rows are still flagged
+    // is_custom; an unflagged row wins when a name is there twice).
     const names = [...new Set(DAYS.flatMap((d) => d.exercises.map((e) => e.name)))];
     const { rows: libRows } = await client.query(
-      'SELECT id, name FROM exercises WHERE lower(name) = ANY($1) AND (is_custom IS NOT TRUE)',
+      'SELECT id, name FROM exercises WHERE lower(name) = ANY($1) AND created_by IS NULL ORDER BY is_custom DESC',
       [names.map((n) => n.toLowerCase())],
     );
     const libId = new Map(libRows.map((r) => [r.name.toLowerCase(), r.id]));
