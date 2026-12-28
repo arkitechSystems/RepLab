@@ -245,6 +245,27 @@ export function restPauseTarget(ex) {
   return (ex.sets || []).find((s) => !s.subRow && s.plannedReps)?.plannedReps || 8;
 }
 
+// The workout the pinned "Start Program" button opens: the day after the most
+// recently completed one (weeks that aren't built are skipped), Week 1 Day 1
+// before anything is completed, and Week 1 Day 1 again after the last day.
+// `completed` = GET /sessions/completed. null when no day is built.
+export function nextProgramDay(weeks, completed) {
+  const days = [];
+  for (const week of Object.keys(weeks || {}).map(Number).sort((a, b) => a - b)) {
+    for (const day of FEATURED_DAY_KEYS) {
+      const workout = weeks[week][day];
+      if (workout?.exercises.length) days.push({ week, day, name: workout.name, dayNumber: FEATURED_DAY_KEYS.indexOf(day) + 1, templateId: workout.templateId });
+    }
+  }
+  if (!days.length) return null;
+  const last = (completed || [])
+    .filter((c) => days.some((d) => d.templateId === c.templateId))
+    .reduce((a, c) => (!a || c.date > a.date || (c.date === a.date && c.id > a.id) ? c : a), null);
+  if (!last) return { ...days[0], label: 'Start Program' };
+  const i = days.findIndex((d) => d.templateId === last.templateId) + 1;
+  return i < days.length ? { ...days[i], label: 'Resume Program' } : { ...days[0], label: 'Restart Program' };
+}
+
 // Local YYYY-MM-DD.
 export function todayLocal(d = new Date()) {
   const p = (n) => String(n).padStart(2, '0');

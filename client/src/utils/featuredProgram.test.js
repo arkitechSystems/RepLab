@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { featuredDayKey, featuredSessionState, buildDay, buildFeaturedProgram, goalCellsFor, restPauseTarget, KEY_TERMS, THIRTY_REP_MAX_NOTE } from './featuredProgram';
+import { featuredDayKey, featuredSessionState, buildDay, buildFeaturedProgram, goalCellsFor, nextProgramDay, restPauseTarget, KEY_TERMS, THIRTY_REP_MAX_NOTE } from './featuredProgram';
 
 const bench = {
   name: 'Barbell Bench Press', technique: 'rest_pause', setType: 'rest_pause',
@@ -90,6 +90,18 @@ describe('featured program helpers', () => {
     expect(goalCellsFor(fin, [{ reps: 26 }, {}], 8, finBests)).toEqual({ 0: { weight: 90, reps: 25 }, 1: { weight: 90, reps: 52 } });
     // Bodyweight: reps only.
     expect(goalCellsFor(fin, [], 8, { 'Leg Extension': { 1: { weight: 0, reps: 30 } } })[0]).toEqual({ reps: 30 });
+  });
+
+  it('Start Program opens the day after the last completed one', () => {
+    const day = (templateId, name) => ({ templateId, name, exercises: [bench] });
+    const weeks = { 1: { chest: day(1, 'Chest'), quads: day(3, 'Quads') }, 2: { chest: day(8, 'Chest') } };
+    const at = (completed) => nextProgramDay(weeks, completed);
+    expect(at([])).toMatchObject({ week: 1, day: 'chest', dayNumber: 1, label: 'Start Program' });
+    expect(at([{ id: 1, templateId: 99, date: '2026-01-01' }])).toMatchObject({ label: 'Start Program' }); // some other workout
+    expect(at([{ id: 1, templateId: 1, date: '2026-01-05' }])).toMatchObject({ week: 1, day: 'quads', dayNumber: 3, label: 'Resume Program' });
+    expect(at([{ id: 2, templateId: 3, date: '2026-01-07' }, { id: 1, templateId: 1, date: '2026-01-05' }])).toMatchObject({ week: 2, day: 'chest', label: 'Resume Program' });
+    expect(at([{ id: 3, templateId: 8, date: '2026-01-12' }])).toMatchObject({ week: 1, day: 'chest', label: 'Restart Program' });
+    expect(nextProgramDay({}, [])).toBeNull();
   });
 
   it('builds weeks from the featured program templates and counts complete weeks', () => {

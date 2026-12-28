@@ -14,7 +14,7 @@ import { queryClient } from '../queries/queryClient';
 import { loadPathOrSaved } from '../queries/data';
 import { SAVE_SESSION, COMPLETE_SESSION, sessionScope, startMutation, latestPendingSave } from '../queries/sessionMutations';
 import {
-  buildFeaturedProgram, exerciseSummary, finisherGoal, goalCellsFor, restPauseTarget, STEP_LABEL, SECTION_TITLE, todayLocal,
+  buildFeaturedProgram, exerciseSummary, finisherGoal, goalCellsFor, nextProgramDay, restPauseTarget, STEP_LABEL, SECTION_TITLE, todayLocal,
 } from '../utils/featuredProgram';
 
 // Will's Hypertrophy Program (Featured), Phase 1. The program comes from the
@@ -24,6 +24,28 @@ import {
 
 const XC_MONO = "'JetBrains Mono', ui-monospace, monospace";
 const ink = (a) => `rgba(255,255,255,${a})`;
+
+// Start button pinned above the bottom menu on the program's week list, week and
+// workout pages, so starting never needs a scroll.
+function StartBar({ label, detail, onClick }) {
+  return (
+    <div className="fixed left-0 right-0 z-40 px-5 pointer-events-none" style={{ bottom: 'var(--rl-nav-h)', paddingTop: 28, paddingBottom: 12, background: 'linear-gradient(180deg, transparent 0%, rgba(10,10,10,0.92) 45%)' }}>
+      <button
+        type="button"
+        onClick={onClick}
+        className="active:scale-[0.97] transition-all w-full pointer-events-auto block mx-auto"
+        style={{
+          maxWidth: 480, minHeight: 48, padding: '9px 16px', borderRadius: '100px', border: 'none',
+          background: 'linear-gradient(135deg, #fff 0%, #e0e0e0 100%)', color: '#000', cursor: 'pointer',
+          boxShadow: '0 8px 24px rgba(0,0,0,0.5)',
+        }}
+      >
+        <span style={{ display: 'block', fontSize: 12, fontWeight: 700, letterSpacing: '1.5px', textTransform: 'uppercase' }}>{label}</span>
+        {detail && <span style={{ display: 'block', fontSize: 11, fontWeight: 500, color: 'rgba(0,0,0,0.6)', marginTop: 1 }}>{detail}</span>}
+      </button>
+    </div>
+  );
+}
 
 // Rest between sets, styled to sit under the session card.
 function CardRestTimer({ seconds, startedAt, label, onSkip }) {
@@ -738,6 +760,33 @@ export default function FeaturedWorkoutSession() {
   const resolveWorkout = (week, dayKey) => programData?.weeks?.[week]?.[dayKey]
     || { name: WORKOUTS[dayKey]?.name || '', subtitle: WORKOUTS[dayKey]?.subtitle || '', description: 'Coming soon. This week unlocks after Week 1.', exercises: [], steps: [] };
 
+  // Finished workouts, for the pinned Start / Resume Program button. null while
+  // loading, so the button doesn't open the wrong day.
+  const [completedList, setCompletedList] = useState(null);
+  useEffect(() => {
+    if (selectedDay) return undefined; // the button is on the week list and week pages
+    let cancelled = false;
+    loadPathOrSaved('/sessions/completed')
+      .then((list) => { if (!cancelled) setCompletedList(list || []); })
+      .catch(() => { if (!cancelled) setCompletedList((prev) => prev || []); });
+    return () => { cancelled = true; };
+  }, [selectedDay]);
+  const nextDay = completedList ? nextProgramDay(programData?.weeks, completedList) : null;
+  const programStartBar = nextDay && (
+    <StartBar
+      label={nextDay.label}
+      detail={`Week ${nextDay.week} · Day ${nextDay.dayNumber} · ${nextDay.name}`}
+      onClick={() => {
+        setSelectedWeek(nextDay.week);
+        setSelectedDay(nextDay.day);
+        setCurrentIdx(-1);
+        setExpandedWeek(null);
+        setExpandedDay(null);
+        window.scrollTo({ top: 0, behavior: 'instant' });
+      }}
+    />
+  );
+
   const workout = selectedDay && selectedWeek ? resolveWorkout(selectedWeek, selectedDay) : null;
   const baseWorkout = workout;
   const templateId = workout?.templateId || null;
@@ -1173,7 +1222,8 @@ export default function FeaturedWorkoutSession() {
   // WEEK LIST VIEW — all 8 weeks of Phase 1 (Nike style)
   if (!selectedWeek) {
     return (
-      <div className="min-h-screen pb-24" style={{ background: 'linear-gradient(180deg, #1a1a1a 0%, #0d0d0d 40%, #111 70%, #0a0a0a 100%)' }}>
+      <div className="min-h-screen pb-44" style={{ background: 'linear-gradient(180deg, #1a1a1a 0%, #0d0d0d 40%, #111 70%, #0a0a0a 100%)' }}>
+        {programStartBar}
         {/* Ambient spotlight */}
         <div className="fixed top-0 left-1/2 -translate-x-1/2 w-[min(600px,90vw)] h-[min(600px,90vw)] pointer-events-none z-0" style={{ background: 'radial-gradient(circle, rgba(255,255,255,0.03) 0%, transparent 60%)', filter: 'blur(40px)' }} />
 
@@ -1417,7 +1467,8 @@ export default function FeaturedWorkoutSession() {
   if (selectedWeek && !selectedDay) {
     const weightBonus = 0;
     return (
-      <div className="min-h-screen pb-24" style={{ background: 'linear-gradient(180deg, #1a1a1a 0%, #0d0d0d 40%, #111 70%, #0a0a0a 100%)' }}>
+      <div className="min-h-screen pb-44" style={{ background: 'linear-gradient(180deg, #1a1a1a 0%, #0d0d0d 40%, #111 70%, #0a0a0a 100%)' }}>
+        {programStartBar}
         {/* Ambient spotlight */}
         <div className="fixed top-0 left-1/2 -translate-x-1/2 w-[min(600px,90vw)] h-[min(600px,90vw)] pointer-events-none z-0" style={{ background: 'radial-gradient(circle, rgba(255,255,255,0.03) 0%, transparent 60%)', filter: 'blur(40px)' }} />
 
@@ -1536,7 +1587,20 @@ export default function FeaturedWorkoutSession() {
   // EXERCISE OVERVIEW — shows exercise list for the selected day's workout
   if (selectedDay && currentIdx === -1) {
     return (
-      <div className="min-h-screen pb-24" style={{ background: 'linear-gradient(180deg, #2a2a2a 0%, #1a1a1a 35%, #111 70%, #0a0a0a 100%)' }}>
+      <div className="min-h-screen pb-44" style={{ background: 'linear-gradient(180deg, #2a2a2a 0%, #1a1a1a 35%, #111 70%, #0a0a0a 100%)' }}>
+        {totalExercises > 0 && (
+          <StartBar
+            label="Start Guided Workout"
+            onClick={() => {
+              setShowIntro(true);
+              setTimeout(() => {
+                setShowIntro(false);
+                setCurrentIdx(0);
+                startTimer();
+              }, INTRO_MS);
+            }}
+          />
+        )}
         {/* Intro animation — plays when user taps Start Guided Workout, then fades to first exercise */}
         {showIntro && (
           <>
@@ -1611,30 +1675,6 @@ export default function FeaturedWorkoutSession() {
             <p className="text-[13px] text-white/60 leading-relaxed">
               {workout.description}
             </p>
-
-            {/* Start button — Nike pill */}
-            {totalExercises > 0 && (
-              <button
-                onClick={() => {
-                  setShowIntro(true);
-                  setTimeout(() => {
-                    setShowIntro(false);
-                    setCurrentIdx(0);
-                    startTimer();
-                  }, INTRO_MS);
-                }}
-                className="active:scale-[0.97] transition-all w-full mt-5"
-                style={{
-                  padding: '12px', borderRadius: '100px', border: 'none',
-                  background: 'linear-gradient(135deg, #fff 0%, #e0e0e0 100%)',
-                  color: '#000', fontSize: '10px', fontWeight: 700, cursor: 'pointer',
-                  letterSpacing: '1.5px', textTransform: 'uppercase',
-                  boxShadow: '0 4px 15px rgba(255,255,255,0.08)',
-                }}
-              >
-                Start Guided Workout
-              </button>
-            )}
           </div>
 
           {/* Exercise list — Nike cards */}

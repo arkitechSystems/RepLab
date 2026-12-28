@@ -27,6 +27,16 @@ test('Featured program: add to calendar, open the day from it, log and complete 
 
   // Add the whole program from its own page.
   await page.goto('/featured-session');
+
+  // Start Program is pinned on screen (no scrolling) and opens Week 1 Day 1.
+  const startProgram = page.getByRole('button', { name: /Start Program.*Week 1 · Day 1 · Chest/ });
+  await expect(startProgram).toBeInViewport({ ratio: 1 });
+  await startProgram.click();
+  await expect(page.getByRole('button', { name: 'Start Guided Workout' })).toBeInViewport({ ratio: 1 });
+  await page.getByRole('button', { name: 'Week 1', exact: true }).click();
+  await expect(startProgram).toBeInViewport({ ratio: 1 });
+  await page.getByRole('button', { name: 'All Weeks' }).click();
+
   await page.getByRole('button', { name: 'Add Program to Calendar' }).click();
   // Day 1 is a Monday, so the prompt suggests the next Monday; start today instead.
   const prompt = page.getByRole('dialog');
@@ -68,6 +78,11 @@ test('Featured program: add to calendar, open the day from it, log and complete 
   }
   await finish.click();
   await expect.poll(async () => (await serverSession(request, user, chest.templateId, today())).completed).toBe(true);
+
+  // With Day 1 done, the pinned button moves on to Day 2.
+  await page.goto('/');
+  await page.goto('/featured-session');
+  await expect(page.getByRole('button', { name: /Resume Program.*Week 1 · Day 2/ })).toBeInViewport({ ratio: 1 });
 
   // Any other way in (reminder, week strip, day arrows) uses /session/... and
   // lands in the guided session too, on that workout's own date.

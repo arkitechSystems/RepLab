@@ -46,7 +46,7 @@ const HOW = {
   warmUp: (lift) =>
     `Two warm-up sets, then a touch-up. Warm up however your body needs first. Set 1 is light for 12 reps and set 2 is a bit heavier for 6. The touch-up is 1–2 reps with a weight heavier than your working weight (about 85–90% of your 1-rep max), stopping well short of failure. The heavy load primes your nervous system so your working weight on the ${lift} feels lighter.`,
   tenByTen:
-    'Ten sets of ten with exactly 60 seconds of rest. Your goal weight is 60% of your one-rep max. The rest timer starts as soon as you check off a set. Drop the weight slightly if your reps start to fall off. You can still fix the weight or reps on a set after checking it.',
+    'Ten sets of ten with exactly 60 seconds of rest. Your goal weight is 60% of your one-rep max. The rest timer starts as soon as you check off a set. Drop the weight slightly if your reps start to fall off. You can still edit the weight or reps on a set after checking it.',
   pause:
     'Pause reps: hold for 1–2 seconds at the hardest point of every rep. No bouncing — the pause takes away momentum so the muscle does all the work.',
   eccentric:
