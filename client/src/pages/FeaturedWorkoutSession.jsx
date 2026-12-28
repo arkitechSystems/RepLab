@@ -651,10 +651,6 @@ function RestTimer({ duration, isActive }) {
   );
 }
 
-// How long the "Start Guided Workout" quote intro stays up before the first
-// exercise. Drives both the fade keyframes and the timeout that advances.
-const INTRO_MS = 3600;
-
 // Workout clock: when it started, kept per workout day so leaving or reloading
 // doesn't restart it. Same key and 4-hour cap as a regular workout session.
 const MAX_TIMER_SECS = 14400;
@@ -702,7 +698,9 @@ export default function FeaturedWorkoutSession() {
   const [highlightNext, setHighlightNext] = useState(false);
   const [expandedWeek, setExpandedWeek] = useState(null);
   const [expandedDay, setExpandedDay] = useState(null);
-  const [showIntro, setShowIntro] = useState(false);
+  // Start Guided Workout was tapped; the first exercise opens once this day's
+  // saved sets have loaded.
+  const [starting, setStarting] = useState(false);
   // Opened from a scheduled day (calendar, home, reminder): start the guided
   // workout right away, as if Start Guided Workout was tapped.
   const [autoStart, setAutoStart] = useState(!!(navState.day && navState.date));
@@ -1283,20 +1281,21 @@ export default function FeaturedWorkoutSession() {
     } else if (arrivedWithDay.current && sessionDate !== todayLocal()) {
       setShowDateConfirm(true);
     } else {
-      setShowIntro(true);
+      setStarting(true);
     }
   }
 
-  // The quote intro, then the first exercise.
-  useEffect(() => {
-    if (!showIntro) return undefined;
-    const t = setTimeout(() => {
-      setShowIntro(false);
-      setCurrentIdx(0);
-      startTimer();
-    }, INTRO_MS);
-    return () => clearTimeout(t);
-  }, [showIntro]);
+  // Open the first exercise and start the clock. Before paint, so the overview
+  // doesn't flash when the day starts by itself.
+  useLayoutEffect(() => {
+    if (!starting) return;
+    if (!templateId) { setStarting(false); return; } // left the day while it loaded
+    if (!dayLoaded) return;
+    setStarting(false);
+    setCurrentIdx(0);
+    if (!isCompleted) startTimer();
+    window.scrollTo({ top: 0, behavior: 'instant' });
+  }, [starting, templateId, dayLoaded]); // eslint-disable-line react-hooks/exhaustive-deps
 
   function goNext() {
     if (currentIdx < totalExercises - 1) {
@@ -1719,7 +1718,7 @@ export default function FeaturedWorkoutSession() {
               // Left open since an earlier day with nothing logged: it's today's workout.
               if (!arrivedWithDay.current && !hasAnything && sessionDate !== todayLocal()) {
                 setSessionDate(todayLocal());
-                setShowIntro(true);
+                setStarting(true);
                 return;
               }
               startGuided();
@@ -1729,36 +1728,9 @@ export default function FeaturedWorkoutSession() {
         <DateConfirmModal
           open={showDateConfirm}
           date={sessionDate}
-          onStart={() => { setShowDateConfirm(false); setShowIntro(true); }}
+          onStart={() => { setShowDateConfirm(false); setStarting(true); }}
           onCancel={() => setShowDateConfirm(false)}
         />
-        {/* Intro animation — plays when user taps Start Guided Workout, then fades to first exercise */}
-        {showIntro && (
-          <>
-            <style>{`
-              @keyframes lockInFade {
-                0% { opacity: 0; transform: scale(0.94); }
-                17% { opacity: 1; transform: scale(1); }
-                83% { opacity: 1; transform: scale(1); }
-                100% { opacity: 0; transform: scale(1.03); }
-              }
-            `}</style>
-            <div
-              className="fixed inset-0 z-50 flex items-center justify-center pointer-events-none"
-              style={{
-                background: 'linear-gradient(180deg, #2a2a2a 0%, #1a1a1a 35%, #111 70%, #0a0a0a 100%)',
-                animation: `lockInFade ${INTRO_MS}ms ease forwards`,
-              }}
-            >
-              <h1
-                className="px-8 max-w-[420px] text-[34px] font-black text-white leading-[1.05] tracking-tight text-center uppercase"
-                style={{ fontFamily: 'system-ui', textShadow: '0 4px 30px rgba(0,0,0,0.5)' }}
-              >
-                To get what others don't,<br/>you must do what others won't.
-              </h1>
-            </div>
-          </>
-        )}
         {/* Ambient spotlight */}
         <div className="fixed top-0 left-1/2 -translate-x-1/2 w-[min(600px,90vw)] h-[min(600px,90vw)] pointer-events-none z-0" style={{ background: 'radial-gradient(circle, rgba(255,255,255,0.04) 0%, transparent 60%)', filter: 'blur(40px)' }} />
 
@@ -1932,7 +1904,7 @@ export default function FeaturedWorkoutSession() {
         {/* Same section header as a regular workout session */}
         {sectionTitle && (
           <div className="px-4 pb-3">
-            <SectionHeaderCard name={sectionTitle} />
+            <SectionHeaderCard name={sectionTitle} kind={step[0].technique} />
           </div>
         )}
         <div className="px-4 pb-3" style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12 }}>

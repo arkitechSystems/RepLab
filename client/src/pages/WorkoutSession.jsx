@@ -4095,6 +4095,7 @@ export default function WorkoutSession({ createMode = false }) {
               <SectionHeaderCard
                 name={exercise.name}
                 notes={exercise.sectionNotes}
+                light={cardTheme === 'dark'}
                 style={{
                   cursor: structureLocked ? 'default' : 'pointer',
                   touchAction: 'manipulation',
@@ -4120,7 +4121,8 @@ export default function WorkoutSession({ createMode = false }) {
                   <button
                     type="button"
                     aria-label={`Edit section ${exercise.name}`}
-                    className="shrink-0 -mr-2 w-8 h-8 flex items-center justify-center text-white active:scale-90 transition-transform"
+                    className="shrink-0 -mr-2 w-8 h-8 flex items-center justify-center active:scale-90 transition-transform"
+                    style={{ color: cardTheme === 'dark' ? '#141210' : '#fff' }}
                     onPointerDown={(e) => e.stopPropagation()}
                     onPointerUp={(e) => e.stopPropagation()}
                     onClick={(e) => {

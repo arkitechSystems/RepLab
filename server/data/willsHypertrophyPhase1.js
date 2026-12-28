@@ -142,7 +142,7 @@ export const DAYS = [
       { name: 'Dumbbell Shoulder Press', step: 'Pause', technique: 'pause_reps', how: HOW.pause('Pause at the bottom, with the dumbbells at shoulder height.'), sets: sets(3, 12) },
       { name: 'Dumbbell Lateral Raise', step: '5s Ecc', technique: 'eccentric_5s', how: HOW.eccentric, sets: sets(3, 8) },
       { name: 'Cable Tricep Pushdown', step: 'Finisher', technique: 'finisher', how: HOW.finisher(), sets: finisher() },
-      { name: 'Stair Climber', step: 'Cardio', technique: 'cardio', how: 'StairMaster: 15 minutes at a steady, moderate pace. Don\'t lean on the rails.', sets: [{ r: 15, type: 'straight' }] },
+      { name: 'Stair Master', step: 'Cardio', technique: 'cardio', how: 'StairMaster: 15 minutes at a steady, moderate pace. Don\'t lean on the rails.', sets: [{ r: 15, type: 'straight' }] },
     ],
   },
   {
