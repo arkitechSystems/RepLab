@@ -156,6 +156,7 @@ const SEED_EXERCISES = [
   { name: 'Plank', muscle: 'Core', tags: ['isometric', 'bodyweight'] },
   { name: 'Hanging Leg Raises', muscle: 'Core', tags: ['raise', 'bodyweight', 'lower abs'] },
   { name: 'Cable Crunch', muscle: 'Core', tags: ['crunch', 'cable'] },
+  { name: 'Dragon Flag', muscle: 'Core', tags: ['bodyweight', 'bench'] },
   { name: 'Ab Rollout', muscle: 'Core', tags: ['rollout', 'bodyweight'] },
   { name: 'Russian Twist', muscle: 'Core', tags: ['rotation', 'bodyweight'] },
   { name: 'Leg Raises', muscle: 'Core', tags: ['raise', 'bodyweight', 'lower abs'] },

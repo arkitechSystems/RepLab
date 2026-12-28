@@ -2,6 +2,7 @@
 // Source: "Wills Hypertrophy Program.pdf" (repo root), with Will's two
 // corrections (2026-12-21): the Biceps-day 10x10 is all DB Incline Curls, and
 // Seated Abduction / Seated Adduction are 2 x 12 on both Quads and Hams day.
+// Quads abs are Dragon Flags, not the PDF's Cable Crunches (Will, 2026-12-27).
 // Every day's warm-up is 12 / 6 / 2 (Will, 2026-12-27; the PDF has 15/8/2 for
 // Quads, 8/4/2 for Dips and 6/3/1 for Nordic Curls).
 //
@@ -106,7 +107,7 @@ export const DAYS = [
   {
     key: 'quads',
     name: 'Quads',
-    description: 'Leg press warm-up and touch-up, leg press with rest-pause sets, 10×10 hack squats, pause-rep abductor / adductor superset, slow-eccentric Spanish squats, a leg extension finisher and cable crunches.',
+    description: 'Leg press warm-up and touch-up, leg press with rest-pause sets, 10×10 hack squats, pause-rep abductor / adductor superset, slow-eccentric Spanish squats, a leg extension finisher and dragon flags.',
     exercises: [
       { name: 'Leg Press', step: 'Warm-up', technique: 'warm_up_touch_up', how: HOW.warmUp, sets: warmUp() },
       {
@@ -125,7 +126,7 @@ export const DAYS = [
       { name: 'Seated Adduction Machine', step: 'Pause', technique: 'pause_reps', superset: 'A2', how: HOW.pause('Pause with your legs all the way together.'), sets: sets(2, 12) },
       { name: 'Spanish Squat', step: '5s Ecc', technique: 'eccentric_5s', how: HOW.eccentric, sets: sets(3, 8) },
       { name: 'Leg Extension', step: 'Finisher', technique: 'finisher', how: HOW.finisher(HOW.thirty), sets: finisher() },
-      { name: 'Cable Crunch', step: 'Abs', technique: 'abs', how: 'Upper abs. Curl your ribs down toward your hips; don\'t just bend at the hips.', notes: 'Beginners: Floor Crunches.', sets: sets(3, 12) },
+      { name: 'Dragon Flag', step: 'Abs', technique: 'abs', how: 'Lie on a bench and hold on behind your head. Lift your body in one straight line from your shoulders, then lower it slowly without bending at the hips.', notes: 'Beginners: Floor Crunches.', sets: sets(3, 12) },
     ],
   },
   {
