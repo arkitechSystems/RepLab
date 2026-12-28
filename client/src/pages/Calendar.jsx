@@ -346,7 +346,9 @@ export default function Calendar() {
     const dateStr = format(editingDay, 'yyyy-MM-dd');
     setScheduleSaving(true);
     try {
-      await saveScheduleDays([{ date: dateStr, templateId }]);
+      // On its own, not as part of its program (matters for the Featured
+      // program's goals).
+      await saveScheduleDays([{ date: dateStr, templateId, singleWorkout: true }]);
       setEditingDay(null);
     } catch (err) {
       if (import.meta.env.DEV) console.error(err);
@@ -413,10 +415,10 @@ export default function Calendar() {
       }
       for (const w of futureWorkouts) {
         const prevDay = format(addDays(parseISO(w.date), -1), 'yyyy-MM-dd');
-        updateMap.set(prevDay, w.templateId); // workout claims its new (prev) date
+        updateMap.set(prevDay, w); // workout claims its new (prev) date
       }
       const updates = Array.from(updateMap.entries()).map(
-        ([date, templateId]) => ({ date, templateId })
+        ([date, w]) => ({ date, templateId: w?.templateId ?? null, ...(w?.singleWorkout ? { singleWorkout: true } : {}) })
       );
 
       await saveScheduleDays(updates);
@@ -668,7 +670,7 @@ export default function Calendar() {
       // Assign the templateId to the target day's schedule (after data validated)
       await api('/schedule', {
         method: 'PUT',
-        body: JSON.stringify({ schedule: [{ date: targetDateStr, templateId: copySource.templateId }] }),
+        body: JSON.stringify({ schedule: [{ date: targetDateStr, templateId: copySource.templateId, singleWorkout: true }] }),
       });
 
       // Build blank entries (user starts fresh, weights show as suggestions)

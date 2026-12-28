@@ -38,7 +38,7 @@ function templateFromCache(client, id) {
   return Array.isArray(list) ? list.find((t) => t.id === id) : undefined;
 }
 
-// Schedule rows ({ date, templateId, templateName, customName, isRest }) for
+// Schedule rows ({ date, templateId, templateName, customName, isRest, singleWorkout? }) for
 // one loaded range, after setting the given days (same rules as the server's
 // PUT /schedule: no templateId and not rest = the day is cleared).
 function setScheduleDays(client, key, rows, days) {
@@ -54,6 +54,7 @@ function setScheduleDays(client, key, rows, days) {
       templateName: day.isRest ? null : (day.templateName ?? tpl?.name ?? byDate.get(day.date)?.templateName ?? null),
       customName: null,
       isRest: !!day.isRest || !!tpl?.isRest,
+      ...(day.singleWorkout && !day.isRest ? { singleWorkout: true } : {}),
     });
   }
   return [...byDate.values()].sort((a, b) => a.date.localeCompare(b.date));

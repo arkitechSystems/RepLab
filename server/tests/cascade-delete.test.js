@@ -79,6 +79,7 @@ const DEPENDENT_TABLES = [
   ['user_identities', 'user_id'],
   ['exercise_favorites', 'user_id'],
   ['trainer_profiles', 'user_id'],
+  ['program_goal_modes', 'user_id'],
   ['trainer_requests', 'client_id'],
   ['trainer_requests', 'trainer_id'],
 ];
@@ -449,6 +450,12 @@ describeIfDb('db.deleteUser cascade (integration)', () => {
       `INSERT INTO user_identities (user_id, provider, provider_uid, email)
        VALUES ($1, 'google', $2, $3)`,
       [testUserId, `cascade-uid-${uniqueSuffix}`, `cascade-identity-${uniqueSuffix}@example.com`]
+    );
+
+    // program_goal_modes — goals picked when repeating a program, CASCADEd.
+    await pool.query(
+      "INSERT INTO program_goal_modes (user_id, program_id, mode) VALUES ($1, $2, 'first')",
+      [testUserId, programId]
     );
 
     // exercise_favorites — a saved exercise, CASCADEd.

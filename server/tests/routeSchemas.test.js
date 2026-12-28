@@ -22,6 +22,14 @@ function run(schema, body) {
 }
 const error = (schema, body) => run(schema, body).body.error;
 
+describe('program goal mode', () => {
+  it('takes best or first only', () => {
+    expect(run(misc.programGoalModeBody, { mode: 'first' }).status).toBeUndefined();
+    expect(run(misc.programGoalModeBody, { mode: 'x' }).status).toBe(400);
+    expect(run(misc.programGoalModeBody, {}).status).toBe(400);
+  });
+});
+
 describe('auth', () => {
   it('signup passes what the app sends and turns a numeric zip code into text', () => {
     const r = run(auth.signupBody, {

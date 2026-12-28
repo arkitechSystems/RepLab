@@ -1,9 +1,10 @@
 import { useState, useEffect, useMemo, useCallback, useRef } from 'react';
-import { featuredDayKey } from '../utils/featuredProgram';
+import { featuredDayKey, programCompletedBefore } from '../utils/featuredProgram';
+import RepeatProgramModal from '../components/RepeatProgramModal';
 import { flushSync } from 'react-dom';
 import { useNavigate, useLocation } from 'react-router-dom';
 import { api, markShowingCached, clearShowingCached } from '../api';
-import { loadPath, savedPath, savedAt } from '../queries/data';
+import { loadPath, loadPathOrSaved, savedPath, savedAt } from '../queries/data';
 import { queueEdit, offlineMessage, requireOnline } from '../queries/edits';
 import { buildProgramColorMap, getColorFromMap } from '../utils/workoutColors';
 import StickyHeader from '../components/StickyHeader';
@@ -1717,8 +1718,22 @@ export default function Workouts() {
     return () => clearInterval(interval);
   }, [streak, selectedGroup]);
 
+  // Featured program already finished once: ask which goals to use first
+  // ('best' / 'first'), then the start date. Saved when it's scheduled.
+  const [repeatProgram, setRepeatProgram] = useState(null);
+  const [beginGoalMode, setBeginGoalMode] = useState(null);
+
   async function openBeginProgram(e, program) {
     e.stopPropagation();
+    setBeginGoalMode(null);
+    if (program.isFeatured && !tutorial.active) {
+      const completed = await loadPathOrSaved('/sessions/completed').catch(() => []);
+      if (programCompletedBefore(program, templates, completed)) { setRepeatProgram(program); return; }
+    }
+    showBeginModal(program);
+  }
+
+  function showBeginModal(program) {
     setBeginModal(program);
     // Program builder "Day 1 is Monday": open on the date picker, set to the
     // next Monday (today if it is one) — still editable. Same flow after that.
@@ -1788,6 +1803,9 @@ export default function Workouts() {
   async function applyEntries(entries) {
     try {
       if (!tutorial.active) {
+        if (beginGoalMode && beginModal?.isFeatured) {
+          await api(`/programs/${beginModal.id}/goal-mode`, { method: 'PUT', body: JSON.stringify({ mode: beginGoalMode }) });
+        }
         await api('/schedule', {
           method: 'PUT',
           body: JSON.stringify({
@@ -2003,6 +2021,8 @@ export default function Workouts() {
   async function applyAddWorkout(entry) {
     try {
       if (!tutorial.active) {
+        // On its own, not as part of its program (see Calendar's handleSwap).
+        entry = { ...entry, singleWorkout: true };
         await saveEdit(
           { path: '/schedule', method: 'PUT', body: { schedule: [entry] } },
           { kind: 'schedule', days: [entry] },
@@ -3504,6 +3524,11 @@ export default function Workouts() {
             </div>
           </div>
         )}
+        <RepeatProgramModal
+          open={!!repeatProgram}
+          onPick={(mode) => { const p = repeatProgram; setRepeatProgram(null); setBeginGoalMode(mode); showBeginModal(p); }}
+          onCancel={() => setRepeatProgram(null)}
+        />
         {beginModal && !conflictInfo && (
           <div
             className={`fixed inset-0 flex items-center justify-center px-5 ${tutorial.active ? 'z-[200]' : 'z-50'}`}

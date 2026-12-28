@@ -133,6 +133,11 @@ export const createProgramBody = z.looseObject({
 
 export const renameProgramBody = z.looseObject({ name: programName });
 
+// PUT /programs/:id/goal-mode: the goals picked when repeating a guided program.
+export const programGoalModeBody = z.looseObject({
+  mode: z.enum(['best', 'first'], { error: "must be 'best' or 'first'" }),
+});
+
 // PUT /programs/:id/layout (program builder). Each day is exactly one of
 // { templateId } (keep), { copyOf } (new copy) or { rest: true }; the list
 // is whole weeks. Ownership and "is that workout in this program" are

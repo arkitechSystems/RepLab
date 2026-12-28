@@ -10,6 +10,7 @@ import ExerciseCard from '../components/ExerciseCard';
 import SetRestRow from '../components/SetRestRow';
 import SectionHeaderCard from '../components/SectionHeaderCard';
 import DateConfirmModal from '../components/DateConfirmModal';
+import RepeatProgramModal from '../components/RepeatProgramModal';
 import ProgramCalendar from '../components/ProgramCalendar';
 import { CalendarViewToggle } from '../components/calendar/CalendarViews';
 import { BibleVerseOverlay } from './BibleVerses';
@@ -18,14 +19,15 @@ import { initAudio } from '../utils/sounds';
 import { pickNextVerse } from '../utils/versePicker';
 import { queryClient } from '../queries/queryClient';
 import { loadPathOrSaved } from '../queries/data';
+import { queueEdit } from '../queries/edits';
 import { SAVE_SESSION, COMPLETE_SESSION, sessionScope, startMutation, latestPendingSave, pendingForDay, cancelPendingComplete, featuredBackupKey } from '../queries/sessionMutations';
 import {
-  buildFeaturedProgram, carryWeight, exerciseSummary, finisherGoal, goalCellsFor, nextProgramDay, restoreFromBody, restPauseTarget, STEP_LABEL, SECTION_TITLE, todayLocal,
+  buildFeaturedProgram, carryWeight, exerciseSummary, finisherGoal, goalCellsFor, nextProgramDay, programCompletedBefore, restoreFromBody, restPauseTarget, STEP_LABEL, SECTION_TITLE, todayLocal,
 } from '../utils/featuredProgram';
 
 // Will's Hypertrophy Program (Featured), Phase 1. The program comes from the
 // database (server/data/willsHypertrophyPhase1.js); only the weeks built so far
-// are playable (Week 1 for now) and the rest show "Coming soon". Sets are saved
+// are playable and the rest show "Coming soon". Sets are saved
 // as real workouts (POST /sessions), so they reach History, Progress and PRs.
 
 const XC_MONO = "'JetBrains Mono', ui-monospace, monospace";
@@ -758,6 +760,8 @@ export default function FeaturedWorkoutSession() {
   // Finished workouts, for the pinned Start / Resume Program button. null while
   // loading, so the button doesn't open the wrong day.
   const [completedList, setCompletedList] = useState(null);
+  const [askRepeat, setAskRepeat] = useState(false);
+  const [repeatSaving, setRepeatSaving] = useState(false);
   useEffect(() => {
     if (selectedDay) return undefined; // the button is on the week list and week pages
     let cancelled = false;
@@ -771,8 +775,29 @@ export default function FeaturedWorkoutSession() {
     <StartBar
       label={nextDay.label}
       detail={`Week ${nextDay.week} · Day ${nextDay.dayNumber} · ${nextDay.name}`}
-      onClick={() => openDay(nextDay.week, nextDay.day)}
+      onClick={() => {
+        if (nextDay.label === 'Restart Program' && programCompletedBefore(calendarProgram, calendarProgram?.templates, completedList)) setAskRepeat(true);
+        else openDay(nextDay.week, nextDay.day);
+      }}
     />
+  );
+  // Repeating the finished program: whose numbers are the goals? Saved before the
+  // workout opens, so it loads the right ones (offline it's sent on reconnect).
+  async function pickRepeatGoals(mode) {
+    if (repeatSaving) return;
+    setRepeatSaving(true);
+    try {
+      await queueEdit({ path: `/programs/${PROGRAM.id}/goal-mode`, method: 'PUT', body: { mode } });
+      setAskRepeat(false);
+      openDay(nextDay.week, nextDay.day);
+    } catch (err) {
+      showToast(err?.message || "Couldn't save your choice. Please try again.", 'error');
+    } finally {
+      setRepeatSaving(false);
+    }
+  }
+  const repeatModal = (
+    <RepeatProgramModal open={askRepeat && !!nextDay} saving={repeatSaving} onPick={pickRepeatGoals} onCancel={() => setAskRepeat(false)} />
   );
 
   const workout = selectedDay && selectedWeek ? resolveWorkout(selectedWeek, selectedDay) : null;
@@ -856,15 +881,17 @@ export default function FeaturedWorkoutSession() {
       .finally(() => { if (restoredFor.current === id) setRestoring(false); });
   }, [templateId, sessionDate, workout, backupKey]);
 
-  // Goals from Week 2 on: the best earlier result (by volume) for each set, from
-  // any other week of this program. Week 1 keeps the planned goals.
-  const bestsPath = templateId && selectedWeek > 1 ? `/sessions/program-bests/${templateId}/${sessionDate}` : null;
+  // Goals: the user's best earlier result (by volume) for each set in this program,
+  // or their first-time numbers when they picked those on repeating it. A workout
+  // added to the calendar on its own gets a regular workout's goals. The planned
+  // goals show for sets without any (Week 1 the first time).
+  const bestsPath = templateId ? `/sessions/program-goals/${templateId}/${sessionDate}` : null;
   const [bestsFor, setBestsFor] = useState({ path: null, bests: null });
   useEffect(() => {
     if (!bestsPath) return undefined;
     let cancelled = false;
     loadPathOrSaved(bestsPath)
-      .then((bests) => { if (!cancelled) setBestsFor({ path: bestsPath, bests }); })
+      .then((r) => { if (!cancelled) setBestsFor({ path: bestsPath, bests: r?.goals || null }); })
       .catch(() => {}); // the planned goals still show
     return () => { cancelled = true; };
   }, [bestsPath]);
@@ -1282,7 +1309,7 @@ export default function FeaturedWorkoutSession() {
   if (!selectedWeek) {
     return (
       <div className="min-h-screen pb-44" style={{ background: 'linear-gradient(180deg, #1a1a1a 0%, #0d0d0d 40%, #111 70%, #0a0a0a 100%)' }}>
-        {programStartBar}
+        {programStartBar}{repeatModal}
         {/* Ambient spotlight */}
         <div className="fixed top-0 left-1/2 -translate-x-1/2 w-[min(600px,90vw)] h-[min(600px,90vw)] pointer-events-none z-0" style={{ background: 'radial-gradient(circle, rgba(255,255,255,0.03) 0%, transparent 60%)', filter: 'blur(40px)' }} />
 
@@ -1544,7 +1571,7 @@ export default function FeaturedWorkoutSession() {
     const weightBonus = 0;
     return (
       <div className="min-h-screen pb-44" style={{ background: 'linear-gradient(180deg, #1a1a1a 0%, #0d0d0d 40%, #111 70%, #0a0a0a 100%)' }}>
-        {programStartBar}
+        {programStartBar}{repeatModal}
         {/* Ambient spotlight */}
         <div className="fixed top-0 left-1/2 -translate-x-1/2 w-[min(600px,90vw)] h-[min(600px,90vw)] pointer-events-none z-0" style={{ background: 'radial-gradient(circle, rgba(255,255,255,0.03) 0%, transparent 60%)', filter: 'blur(40px)' }} />
 
@@ -1936,7 +1963,7 @@ export default function FeaturedWorkoutSession() {
               aboveNotes={(() => {
                 // Finisher: the 2-minute clock sits in the card, above Add Notes.
                 const timed = ex.sets.find((s) => s.setTimerSeconds);
-                return timed ? <ScoreboardTimer key={`${ex.key}-scoreboard`} duration={timed.setTimerSeconds} startedAt={finisherStarts[ex.key] ?? null} onStart={() => setFinisherStarts((prev) => ({ ...prev, [ex.key]: Date.now() }))} onReset={() => setFinisherStarts((prev) => ({ ...prev, [ex.key]: null }))} goalReps={finisherGoal(entries[ex.key])} /> : null;
+                return timed ? <ScoreboardTimer key={`${ex.key}-scoreboard`} duration={timed.setTimerSeconds} startedAt={finisherStarts[ex.key] ?? null} onStart={() => setFinisherStarts((prev) => ({ ...prev, [ex.key]: Date.now() }))} onReset={() => setFinisherStarts((prev) => ({ ...prev, [ex.key]: null }))} goalReps={finisherGoal(entries[ex.key], programBests?.[ex.name]?.[ex.sets[0].setNumber])} /> : null;
               })()}
               renderBeforeSet={ex.technique === 'ten_by_ten' ? (idx) => {
                 const restSeconds = ex.sets[idx - 1]?.restSeconds;

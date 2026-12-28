@@ -11,7 +11,6 @@
 //
 // Used by scripts/rebuild-wills-hypertrophy.js (and initDb's seed). Every week
 // is the same workout; Weeks 2–8 take their goals from the best result so far.
-// Only Week 1 is built for now (Will reviews the look first).
 //
 // One exercise = one card in the guided Featured session. Each set becomes one
 // template_exercises row:
@@ -32,7 +31,7 @@ export const PROGRAM_DESCRIPTION =
   '8-week hypertrophy program (Phase 1). Six training days and one rest day a week: Chest, Biceps / Traps / Rear Delts, Quads, Triceps / Shoulders, Back, Hamstrings / Calves.';
 export const PHASE = 'Phase 1';
 export const TOTAL_WEEKS = 8;
-export const BUILT_WEEKS = 1;
+export const BUILT_WEEKS = 8;
 
 const warmUp = () => [
   { r: 12, type: 'warm_up' },

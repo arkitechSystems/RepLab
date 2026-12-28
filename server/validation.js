@@ -100,6 +100,8 @@ export const scheduleBody = z.looseObject({
     date: dateString,
     templateId: id.nullable().optional(),
     isRest: z.boolean({ error: 'must be true or false' }).optional(),
+    // Added on its own, not as part of its program (program_goals migration).
+    singleWorkout: z.boolean({ error: 'must be true or false' }).optional(),
   }, { error: 'must be an object' }), say('must be a list')),
   programStartId: z.unknown().optional(),
 });

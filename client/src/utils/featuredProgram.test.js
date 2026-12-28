@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { featuredDayKey, featuredSessionState, buildDay, buildFeaturedProgram, goalCellsFor, nextProgramDay, restoreFromBody, carryWeight, restPauseTarget, KEY_TERMS, THIRTY_REP_MAX_NOTE } from './featuredProgram';
+import { featuredDayKey, featuredSessionState, buildDay, buildFeaturedProgram, goalCellsFor, nextProgramDay, restoreFromBody, carryWeight, restPauseTarget, programCompletedBefore, KEY_TERMS, THIRTY_REP_MAX_NOTE } from './featuredProgram';
 
 const bench = {
   name: 'Barbell Bench Press', technique: 'rest_pause', setType: 'rest_pause',
@@ -90,17 +90,19 @@ describe('featured program helpers', () => {
     expect(Object.values(goals).map((g) => g.reps)).toEqual([10, 8, 2, 10, 3]);
   });
 
-  it('goal cells from Week 2 on: the best earlier result for each set', () => {
+  it('goal cells: the best earlier result for each set', () => {
     const ex = buildDay({ id: 1, name: 'x', exercises: [bench] }).exercises[0];
-    const bests = { 'Barbell Bench Press': { 4: { weight: 185, reps: 9 }, 5: { weight: 185, reps: 7 }, 6: { weight: 185, reps: 3 } } };
+    const bests = { 'Barbell Bench Press': { 4: { weight: 185, reps: 9 }, 5: { weight: 185, reps: 7 }, 6: { weight: 175, reps: 4 } } };
     expect(goalCellsFor(ex, [], 8, bests)).toEqual({
-      0: { weight: 185, reps: 9 }, 1: { weight: 185, reps: 7 }, 2: { weight: 'same', reps: 3 },
+      0: { weight: 185, reps: 9 }, 1: { weight: 185, reps: 7 }, 2: { weight: 175, reps: 4 }, // the B row's own best, not its A row's
     });
     // A set with no earlier result keeps the planned goal.
     expect(goalCellsFor(ex, [], 8, { 'Barbell Bench Press': { 4: { weight: 185, reps: 9 } } })[1]).toEqual({ reps: 8 });
     const fin = buildDay({ id: 1, name: 'x', exercises: [finisher] }).exercises[0];
     const finBests = { 'Leg Extension': { 1: { weight: 90, reps: 25 }, 2: { weight: 90, reps: 40 } } };
-    expect(goalCellsFor(fin, [{ reps: 26 }, {}], 8, finBests)).toEqual({ 0: { weight: 90, reps: 25 }, 1: { weight: 90, reps: 52 } });
+    // Finisher Set 2 follows Set 1: its goal until something is typed, then what was typed.
+    expect(goalCellsFor(fin, [{}, {}], 8, finBests)).toEqual({ 0: { weight: 90, reps: 25 }, 1: { weight: 90, reps: 50 } });
+    expect(goalCellsFor(fin, [{ weight: 95, reps: 26 }, {}], 8, finBests)).toEqual({ 0: { weight: 90, reps: 25 }, 1: { weight: 95, reps: 52 } });
     // Bodyweight: reps only.
     expect(goalCellsFor(fin, [], 8, { 'Leg Extension': { 1: { weight: 0, reps: 30 } } })[0]).toEqual({ reps: 30 });
   });
@@ -115,6 +117,21 @@ describe('featured program helpers', () => {
     expect(at([{ id: 2, templateId: 3, date: '2026-01-07' }, { id: 1, templateId: 1, date: '2026-01-05' }])).toMatchObject({ week: 2, day: 'chest', label: 'Resume Program' });
     expect(at([{ id: 3, templateId: 8, date: '2026-01-12' }])).toMatchObject({ week: 1, day: 'chest', label: 'Restart Program' });
     expect(nextProgramDay({}, [])).toBeNull();
+    // A workout added to the calendar on its own doesn't move the program along.
+    expect(at([{ id: 1, templateId: 8, date: '2026-01-12', singleWorkout: true }])).toMatchObject({ label: 'Start Program' });
+  });
+
+  it('completed before = every workout of every week, as part of the program', () => {
+    const program = { id: 3, isFeatured: true, programDetails: { totalWeeks: 8 } };
+    const templates = Array.from({ length: 56 }, (_, i) => ({ id: i + 1, programId: 3, sortOrder: i, isRest: i % 7 === 6, groupId: i % 7 === 6 ? null : 'wills_hypertrophy_chest' }));
+    const all = templates.filter((t) => !t.isRest).map((t) => ({ templateId: t.id, date: '2026-01-05' }));
+    expect(all).toHaveLength(48);
+    expect(programCompletedBefore(program, templates, all)).toBe(true);
+    expect(programCompletedBefore(program, templates, all.slice(1))).toBe(false);
+    expect(programCompletedBefore(program, templates, [{ ...all[0], singleWorkout: true }, ...all.slice(1)])).toBe(false);
+    expect(programCompletedBefore(program, templates.slice(0, 7), all)).toBe(false); // only Week 1 is built
+    expect(programCompletedBefore({ ...program, isFeatured: false }, templates, all)).toBe(false);
+    expect(programCompletedBefore(undefined, [], [])).toBe(false);
   });
 
   it('builds weeks from the featured program templates and counts complete weeks', () => {

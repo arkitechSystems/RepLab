@@ -2,7 +2,7 @@ import { Router } from 'express';
 import db from '../db.js';
 import { authMiddleware } from '../middleware/auth.js';
 import { validateBody } from '../validation.js';
-import { createProgramBody, renameProgramBody, programLayoutBody } from '../schemas/misc.js';
+import { createProgramBody, renameProgramBody, programLayoutBody, programGoalModeBody } from '../schemas/misc.js';
 
 const router = Router();
 
@@ -37,6 +37,23 @@ router.put('/:id', authMiddleware, validateBody(renameProgramBody), async (req, 
       return res.status(404).json({ error: 'Program not found' });
     }
     res.json(result);
+  } catch (err) {
+    console.error(err);
+    res.status(500).json({ error: 'Internal server error' });
+  }
+});
+
+// A user repeating a guided program picks whose numbers are their goals:
+// { mode: 'best' | 'first' } (see db.getProgramGoals).
+router.put('/:id/goal-mode', authMiddleware, validateBody(programGoalModeBody), async (req, res) => {
+  try {
+    const programId = Number(req.params.id);
+    if (!Number.isInteger(programId) || programId <= 0) {
+      return res.status(400).json({ error: 'Invalid program id' });
+    }
+    const saved = await db.setProgramGoalMode(req.userId, programId, req.body.mode);
+    if (!saved) return res.status(404).json({ error: 'Program not found' });
+    res.json({ mode: req.body.mode });
   } catch (err) {
     console.error(err);
     res.status(500).json({ error: 'Internal server error' });

@@ -47,7 +47,7 @@ test('Featured program: add to calendar, open the day from it, log and complete 
   await expect(page.getByRole('dialog')).toHaveCount(0);
   if (shots) await page.screenshot({ path: `${shots}/sample-week.png`, fullPage: true });
   await page.getByRole('button', { name: 'Monthly', exact: true }).click();
-  await expect(page.getByText('Weeks 2–8 are coming soon.')).toBeVisible();
+  await expect(page.getByText(/coming soon/i)).toHaveCount(0); // all 8 weeks are built
   await page.getByRole('button', { name: 'List', exact: true }).click();
 
   await page.getByRole('button', { name: 'Add Program to Calendar' }).click();
@@ -291,4 +291,126 @@ test('Featured program: logged sets survive other devices, other dates and midni
   await box(2, 'weight').fill('45', { force: true });
   await page.clock.runFor(150_000);
   await expect(box(2, 'weight')).toHaveValue('45');
+});
+
+// Weeks 2–8: goals per set, single workouts, and repeating the program.
+const CHEST_1 = [[BENCH, 1, 95, 12], [BENCH, 4, 185, 8], [BENCH, 5, 180, 8], [BENCH, 6, 180, 4], [BENCH, 7, 175, 8], [BENCH, 8, 175, 5]];
+async function programDays(request, headers) {
+  const templates = await (await request.get('/templates', { headers })).json();
+  const program = (await (await request.get('/programs', { headers })).json()).find((p) => p.isFeatured);
+  const days = templates.filter((t) => t.programId === program.id && !t.isRest).sort((a, b) => a.sortOrder - b.sortOrder);
+  expect(days).toHaveLength(48);
+  return days;
+}
+// A completed workout: entries = [[exercise, set, weight, reps], …].
+async function logDone(request, headers, t, date, entries) {
+  const r = await request.post('/sessions', { headers, data: { templateId: t.id, date, notes: {}, workoutData: { exercises: [] },
+    entries: entries.map(([exerciseName, setNumber, weight, reps]) => ({ exerciseName, setNumber, weight, reps, isCompleted: true, setType: 'straight' })) } });
+  expect(r.ok(), await r.text()).toBe(true);
+  expect((await request.put('/sessions/complete', { headers, data: { templateId: t.id, date, completed: true } })).ok()).toBe(true);
+}
+// Goal cells of a row = the two cells before each box, by the row's own text.
+const goalCells = (page) => page.evaluate(() => [...document.querySelectorAll('input[aria-label$=" weight"]')].map((w) => {
+  const row = w.closest('.xc-cell').parentElement;
+  const cells = [...row.querySelectorAll('.xc-cell')];
+  const i = cells.indexOf(w.closest('.xc-cell'));
+  return [cells[i - 1].innerText.trim(), cells[i + 1].innerText.trim()].join(' x ');
+}));
+const jumpTo = (page, label) => page.locator('ol button', { hasText: label }).first().click();
+
+test('Featured program: each set keeps its own goal, and single workouts stay out of it', async ({ page, request }) => {
+  test.setTimeout(240_000);
+  const user = await previewUser(request, 'wmartin');
+  const headers = { authorization: `Bearer ${user.token}` };
+  const days = await programDays(request, headers);
+  const byName = (name) => days.find((t) => t.name === name);
+  const exercises = (t) => t.exercises.map((e) => ({ name: e.name, technique: e.technique, sets: e.sets.map((s) => [s.setNumber, s.setLabel, s.plannedReps, s.targetText]) }));
+  for (let w = 2; w <= 8; w += 1) expect(exercises(byName(`Chest (Week ${w})`))).toEqual(exercises(byName('Chest (Week 1)')));
+
+  const chest = byName('Chest (Week 1)');
+  const finisher = chest.exercises.find((e) => e.technique === 'finisher');
+  // Bench sets 1–3 are the warm-up card; 4 = set 1, 5–6 = 2A / 2B, 7–8 = 3A / 3B.
+  await logDone(request, headers, chest, plusDays(-60), [...CHEST_1, [finisher.name, finisher.sets[0].setNumber, 50, 30]]);
+
+  await signIn(page, user);
+  const open = async (t, date = today()) => {
+    await page.goto('/app');
+    await page.goto(`/session/${t.id}/${date}`);
+    await page.waitForURL('**/featured-session');
+    await expect(page.getByLabel('Set 1 weight').first()).toBeVisible({ timeout: 15_000 });
+  };
+  const goals = () => goalCells(page);
+  const shots = process.env.E2E_SHOTS;
+
+  await open(byName('Chest (Week 2)'));
+  await expect.poll(async () => (await goals())[0]).toBe('95 x 12');
+  await jumpTo(page, 'Rest-pause');
+  await expect.poll(goals).toEqual(['185 x 8', '180 x 8', '180 x 4', '175 x 8', '175 x 5']);
+  if (shots) await page.screenshot({ path: `${shots}/week2-goals.png`, fullPage: true });
+  await jumpTo(page, 'Finisher');
+  await expect.poll(goals).toEqual(['50 x 30', '50 x 60']);
+  await page.getByLabel('Set 1 weight').first().fill('55', { force: true });
+  await page.getByLabel('Set 1 reps').first().fill('28', { force: true });
+  await expect.poll(goals).toEqual(['50 x 30', '55 x 56']);
+
+  // The same workout added from the calendar on its own: not the program's.
+  const week5 = byName('Chest (Week 5)');
+  expect((await request.put('/schedule', { headers, data: { schedule: [{ date: plusDays(-1), templateId: week5.id, singleWorkout: true }] } })).ok()).toBe(true);
+  await logDone(request, headers, week5, plusDays(-1), [[BENCH, 4, 400, 10]]);
+  await open(byName('Chest (Week 3)'));
+  await jumpTo(page, 'Rest-pause');
+  await expect.poll(async () => (await goals())[0]).toBe('185 x 8');
+});
+
+test('Featured program: repeating it asks whose numbers are the goals', async ({ page, request }) => {
+  test.setTimeout(240_000);
+  const user = await previewUser(request, 'dfowler11');
+  const headers = { authorization: `Bearer ${user.token}` };
+  const days = await programDays(request, headers);
+  const chest = days[0];
+  // The whole program, 48 workouts, with a heavier Week 8.
+  const entriesFor = (t) => (t === chest ? CHEST_1 : t.name === 'Chest (Week 8)' ? [[BENCH, 4, 225, 8]] : [[t.exercises.find((e) => !e.isSectionHeader).name, 1, 50, 10]]);
+  for (let i = 0; i < days.length; i += 4) {
+    await Promise.all(days.slice(i, i + 4).map((t, j) => logDone(request, headers, t, plusDays(-60 + i + j), entriesFor(t))));
+  }
+  const pbs = async () => (await request.get(`/pbs?templateId=${chest.id}`, { headers })).json();
+  const pbsBefore = await pbs();
+  const goals = () => goalCells(page);
+  const shots = process.env.E2E_SHOTS;
+
+  await signIn(page, user);
+  await page.goto('/featured-session');
+  const restart = page.getByRole('button', { name: /Restart Program.*Week 1 · Day 1/ });
+  const ask = page.getByRole('dialog', { name: /completed this program before/ });
+  const restartWith = async (choice) => {
+    await restart.click();
+    await expect(ask).toBeVisible();
+    if (shots) await page.screenshot({ path: `${shots}/repeat.png` });
+    await ask.getByRole('button', { name: choice }).click();
+    await page.getByRole('button', { name: 'Start Guided Workout' }).click();
+    await jumpTo(page, 'Rest-pause');
+  };
+  await restartWith('My First-Time Numbers');
+  await expect.poll(async () => (await goals())[0]).toBe('185 x 8');
+  await page.goto('/app');
+  await page.goto('/featured-session');
+  await restartWith('Best PR for Each Set');
+  await expect.poll(async () => (await goals())[0]).toBe('225 x 8');
+  expect(await pbs()).toEqual(pbsBefore); // goals never change PRs
+
+  // Add Program to Calendar asks too, before the start date.
+  await page.goto('/app');
+  await page.goto('/featured-session');
+  await page.getByRole('button', { name: 'Add Program to Calendar' }).click();
+  await expect(ask).toBeVisible();
+  await ask.getByRole('button', { name: 'My First-Time Numbers' }).click();
+  const prompt = page.getByRole('dialog');
+  await prompt.locator('input[type=date]').fill(plusDays(1));
+  await prompt.getByRole('button', { name: 'Schedule' }).click();
+  await page.waitForURL(/\/calendar/);
+  const next = await (await request.get(`/sessions/program-goals/${chest.id}/${plusDays(1)}`, { headers })).json();
+  expect(next.mode).toBe('first');
+  expect(next.goals[BENCH][4]).toEqual({ weight: 185, reps: 8 });
+  const scheduled = await (await request.get(`/schedule?from=${plusDays(1)}&to=${plusDays(56)}`, { headers })).json();
+  expect(scheduled).toHaveLength(56);
 });

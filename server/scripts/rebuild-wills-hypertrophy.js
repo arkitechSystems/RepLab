@@ -1,8 +1,8 @@
 // Rebuild Will's Hypertrophy Program (Featured) from data/willsHypertrophyPhase1.js.
 //
-// Builds the weeks in BUILT_WEEKS (Week 1 for now): 6 workouts + a Rest day per
+// Builds the weeks in BUILT_WEEKS (all 8): 6 workouts + a Rest day per
 // week, phase 'Phase 1', group_id wills_hypertrophy_<day>. Keeps the program id.
-// Week 1's existing templates are updated in place (their sessions, schedule
+// Existing templates are updated in place (their sessions, schedule
 // days and PRs stay linked); templates past the built weeks are deleted
 // (schedule_days / personal_bests on them cascade, sessions keep their data
 // with template_id set to NULL) — the dry run prints those counts first.

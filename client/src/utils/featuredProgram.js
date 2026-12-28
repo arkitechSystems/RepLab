@@ -206,11 +206,12 @@ export function buildFeaturedProgram(programs, templates) {
 // Goal cells for one exercise's sets, from what's been typed so far:
 // { [setIdx]: { weight?, reps? } } for ExerciseCard's goalOverrides.
 //   rest-pause A row = the target reps; B row = reps still needed to reach it;
-//   finisher set 2 = double Set 1's reps; target text ('AMRAP', 'Max') as-is.
-// `bests` (Week 2 on; GET /sessions/program-bests): { [exercise]: { [setNumber]:
-// { weight, reps } } }, the user's best earlier result by volume for each set.
-// It replaces the planned goal, except that a B row keeps its A row's weight and
-// finisher set 2 stays double Set 1's reps.
+//   finisher set 2 = Set 1's weight and double its reps; target text ('AMRAP',
+//   'Max') as-is.
+// `bests` (GET /sessions/program-goals): { [exercise]: { [setNumber]: { weight,
+// reps } } }, the user's own earlier result for each set. It replaces the planned
+// goal; a rest-pause B row shows its own result, not its A row's. Finisher set 2
+// always follows Set 1: what was typed for it, else Set 1's goal.
 export function goalCellsFor(ex, entries = [], target = 8, bests = null) {
   const out = {};
   ex.sets.forEach((s, i) => {
@@ -220,25 +221,29 @@ export function goalCellsFor(ex, entries = [], target = 8, bests = null) {
       cell.reps = entries[i - 1]?.reps === '' || entries[i - 1]?.reps == null || !Number.isFinite(aReps) ? '—' : Math.max(0, (ex.sets[i - 1].plannedReps || target) - aReps);
       cell.weight = 'same';
     } else if (s.targetText === 'Match Set 1') {
-      cell.reps = finisherGoal(entries) ?? '2×';
+      const first = bests?.[ex.name]?.[ex.sets[0].setNumber];
+      cell.reps = finisherGoal(entries, first) ?? '2×';
+      const weight = Number(entries[0]?.weight) || first?.weight;
+      if (weight > 0) cell.weight = weight;
     } else if (s.targetText) {
       cell.reps = s.targetText;
     } else if (s.plannedReps) {
       cell.reps = s.plannedReps;
     }
-    const best = s.added ? null : bests?.[ex.name]?.[s.setNumber];
+    const best = s.added || s.targetText === 'Match Set 1' ? null : bests?.[ex.name]?.[s.setNumber];
     if (best) {
-      if (s.targetText !== 'Match Set 1') cell.reps = best.reps;
-      if (!s.subRow && best.weight > 0) cell.weight = best.weight;
+      cell.reps = best.reps;
+      if (best.weight > 0) cell.weight = best.weight;
     }
     out[i] = cell;
   });
   return out;
 }
 
-// Finisher set 2 goal: double the reps typed for Set 1, or null until there are any.
-export function finisherGoal(entries = []) {
-  const r = Number(entries[0]?.reps);
+// Finisher set 2 goal: double the reps typed for Set 1, else double Set 1's goal
+// (`best`), or null when there's neither.
+export function finisherGoal(entries = [], best = null) {
+  const r = Number(entries[0]?.reps) || Number(best?.reps);
   return Number.isFinite(r) && r > 0 ? r * 2 : null;
 }
 
@@ -309,7 +314,8 @@ export function restPauseTarget(ex) {
 // The workout the pinned "Start Program" button opens: the day after the most
 // recently completed one (weeks that aren't built are skipped), Week 1 Day 1
 // before anything is completed, and Week 1 Day 1 again after the last day.
-// `completed` = GET /sessions/completed. null when no day is built.
+// `completed` = GET /sessions/completed; workouts added to the calendar on their
+// own (singleWorkout) aren't part of the program. null when no day is built.
 export function nextProgramDay(weeks, completed) {
   const days = [];
   for (const week of Object.keys(weeks || {}).map(Number).sort((a, b) => a - b)) {
@@ -320,11 +326,23 @@ export function nextProgramDay(weeks, completed) {
   }
   if (!days.length) return null;
   const last = (completed || [])
-    .filter((c) => days.some((d) => d.templateId === c.templateId))
+    .filter((c) => !c.singleWorkout && days.some((d) => d.templateId === c.templateId))
     .reduce((a, c) => (!a || c.date > a.date || (c.date === a.date && c.id > a.id) ? c : a), null);
   if (!last) return { ...days[0], label: 'Start Program' };
   const i = days.findIndex((d) => d.templateId === last.templateId) + 1;
   return i < days.length ? { ...days[i], label: 'Resume Program' } : { ...days[0], label: 'Restart Program' };
+}
+
+// Has the user finished the whole program before: every workout of every week
+// (48 for Phase 1), as part of the program? `program` = a GET /programs row,
+// `templates` = GET /templates. Never true while some weeks aren't built.
+export function programCompletedBefore(program, templates, completed) {
+  if (!program?.isFeatured) return false;
+  const ids = (templates || []).filter((t) => t.programId === program.id && !t.isRest && featuredDayKey(t.groupId)).map((t) => t.id);
+  const totalWeeks = program.programDetails?.totalWeeks || 8;
+  if (ids.length < totalWeeks * FEATURED_DAY_KEYS.length) return false;
+  const done = new Set((completed || []).filter((c) => !c.singleWorkout).map((c) => c.templateId));
+  return ids.every((id) => done.has(id));
 }
 
 // Local YYYY-MM-DD.

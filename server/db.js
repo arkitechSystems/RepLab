@@ -1258,7 +1258,7 @@ const db = {
     const { rows } = await pool.query(
       // templateName is the day's display name: that date's per-day rename
       // (sessions.custom_name) if set, else the template's current name.
-      `SELECT sd.schedule_date, sd.template_id, sd.is_rest AS day_is_rest,
+      `SELECT sd.schedule_date, sd.template_id, sd.is_rest AS day_is_rest, sd.single_workout,
               COALESCE(ds.custom_name, t.name) AS template_name, t.is_rest AS template_is_rest,
               ds.custom_name
        FROM schedule_days sd
@@ -1281,6 +1281,7 @@ const db = {
         templateName: r.template_name || null,
         customName: r.custom_name || null,
         isRest: r.day_is_rest || r.template_is_rest || false,
+        ...(r.single_workout ? { singleWorkout: true } : {}),
       };
     });
   },
@@ -1313,11 +1314,15 @@ const db = {
           );
         } else {
           await client.query(
-            `INSERT INTO schedule_days (user_id, schedule_date, template_id, is_rest)
-             VALUES ($1, $2, $3, $4)
+            // singleWorkout: added on its own, not as part of its program.
+            // Picking the workout already on that day doesn't take it out of
+            // its program.
+            `INSERT INTO schedule_days (user_id, schedule_date, template_id, is_rest, single_workout)
+             VALUES ($1, $2, $3, $4, $5)
              ON CONFLICT (user_id, schedule_date)
-             DO UPDATE SET template_id = $3, is_rest = $4`,
-            [userId, day.date, day.templateId || null, day.isRest || false]
+             DO UPDATE SET template_id = $3, is_rest = $4,
+               single_workout = $5 AND (schedule_days.template_id IS DISTINCT FROM $3 OR schedule_days.single_workout)`,
+            [userId, day.date, day.templateId || null, day.isRest || false, !!day.singleWorkout && !!day.templateId]
           );
         }
       }
@@ -1449,8 +1454,12 @@ const db = {
         );
       } else {
         const { rows: sessionRows } = await client.query(
-          'INSERT INTO sessions (user_id, template_id, date, notes, workout_data, last_activity_at) VALUES ($1, $2, $3, $4, $5, NOW()) RETURNING id',
-          [userId, templateId, date, JSON.stringify(notes || {}), workoutData ? JSON.stringify(workoutData) : null]
+          `INSERT INTO sessions (user_id, template_id, date, notes, workout_data, last_activity_at, single_workout)
+           VALUES ($1, $2, $3, $4, $5, NOW(), EXISTS (
+             SELECT 1 FROM schedule_days sd
+              WHERE sd.user_id = $1 AND sd.template_id = $2 AND sd.schedule_date = $6::date AND sd.single_workout))
+           RETURNING id`,
+          [userId, templateId, date, JSON.stringify(notes || {}), workoutData ? JSON.stringify(workoutData) : null, date]
         );
         sessionId = sessionRows[0].id;
       }
@@ -1836,35 +1845,112 @@ const db = {
     return result;
   },
 
-  // Featured program goals (Week 2 on): the user's best completed result, by
-  // volume (weight × reps), for each exercise + set on the same day (group_id)
-  // of the same program, in any other week, up to `date`. A lower later week
-  // never replaces it. Volume ties go to the heavier weight, then more reps, so
-  // bodyweight sets (weight 0) compare by reps.
-  // Returns: { "Exercise Name": { 1: { weight, reps } } }
-  async getProgramDayBests(userId, templateId, date) {
+  // The goals for one workout of a guided program, set by set:
+  //   { mode, goals: { [exercise]: { [setNumber]: { weight, reps } } } }
+  // mode 'best' (default): the user's best result by volume (weight × reps; ties
+  //   go to the heavier, then more reps) for that exact set of this day, from any
+  //   week and any run of the program up to `date`, this session excluded.
+  // mode 'first' (picked when repeating the program): what they did the first
+  //   time they did this same week's workout; sets they didn't log then show the
+  //   best instead.
+  // mode 'single': the workout was added to the calendar on its own, so it gets a
+  //   regular workout's goals: the last time they did it, else their best or last
+  //   result for the exercise anywhere (getVolumeGoalsByExerciseName).
+  // Single workouts never feed the program's goals. Reads only — PRs live in
+  // personal_bests and aren't touched. Set numbers run on across cards with the
+  // same exercise, so name + number is one card's set.
+  async getProgramGoals(userId, templateId, date) {
+    const { rows: [ctx] } = await pool.query(
+      `SELECT COALESCE(
+                (SELECT s.single_workout FROM sessions s WHERE s.user_id = $1 AND s.template_id = t.id AND s.date = $3 LIMIT 1),
+                (SELECT sd.single_workout FROM schedule_days sd WHERE sd.user_id = $1 AND sd.template_id = t.id AND sd.schedule_date = $4::date LIMIT 1),
+                FALSE) AS single,
+              (SELECT m.mode FROM program_goal_modes m WHERE m.user_id = $1 AND m.program_id = t.program_id) AS mode
+         FROM templates t WHERE t.id = $2 AND (t.user_id IS NULL OR t.user_id = $1)`,
+      [userId, templateId, date, date]
+    );
+    if (!ctx) return { mode: 'best', goals: {} };
+    if (ctx.single) return { mode: 'single', goals: await this.getSingleWorkoutGoals(userId, templateId, date) };
+
     const { rows } = await pool.query(
       `SELECT DISTINCT ON (se.exercise_name, se.set_number)
          se.exercise_name, se.set_number, GREATEST(COALESCE(se.weight, 0), 0) AS weight, se.reps
        FROM templates cur
-       JOIN templates t ON t.program_id = cur.program_id AND t.group_id = cur.group_id AND t.id <> cur.id
+       JOIN templates t ON t.program_id = cur.program_id AND t.group_id = cur.group_id
        JOIN sessions s ON s.template_id = t.id
        JOIN session_entries se ON se.session_id = s.id
        WHERE cur.id = $2
          AND s.user_id = $1
          AND s.date <= $3
+         AND NOT (s.template_id = cur.id AND s.date = $3)
          AND s.completed = TRUE
+         AND s.single_workout = FALSE
          AND se.is_completed = TRUE
          AND se.reps > 0
        ORDER BY se.exercise_name, se.set_number,
                 GREATEST(COALESCE(se.weight, 0), 0) * se.reps DESC, se.weight DESC NULLS LAST, se.reps DESC`,
       [userId, templateId, date]
     );
-    const result = {};
-    for (const r of rows) {
-      (result[r.exercise_name] ||= {})[r.set_number] = { weight: Number(r.weight), reps: r.reps };
+    const goals = {};
+    const add = (r) => { (goals[r.exercise_name] ||= {})[r.set_number] = { weight: Number(r.weight), reps: r.reps }; };
+    rows.forEach(add);
+    if (ctx.mode !== 'first') return { mode: 'best', goals };
+
+    const { rows: first } = await pool.query(
+      `SELECT se.exercise_name, se.set_number, GREATEST(COALESCE(se.weight, 0), 0) AS weight, se.reps
+         FROM session_entries se
+        WHERE se.session_id = (
+                SELECT s.id FROM sessions s
+                 WHERE s.user_id = $1 AND s.template_id = $2 AND s.date < $3
+                   AND s.completed = TRUE AND s.single_workout = FALSE
+                 ORDER BY s.date, s.id LIMIT 1)
+          AND se.is_completed = TRUE AND se.reps > 0`,
+      [userId, templateId, date]
+    );
+    first.forEach(add);
+    return { mode: 'first', goals };
+  },
+
+  // A program workout done on its own: goals as in a regular session.
+  async getSingleWorkoutGoals(userId, templateId, date) {
+    const [{ rows: sets }, { rows: last }] = await Promise.all([
+      pool.query(
+        'SELECT name, set_number, set_label FROM template_exercises WHERE template_id = $1 AND COALESCE(is_section_header, FALSE) = FALSE',
+        [templateId]
+      ),
+      pool.query(
+        `SELECT se.exercise_name, se.set_number, GREATEST(COALESCE(se.weight, 0), 0) AS weight, se.reps
+           FROM session_entries se
+          WHERE se.session_id = (
+                  SELECT s.id FROM sessions s
+                   WHERE s.user_id = $1 AND s.template_id = $2 AND s.completed = TRUE AND s.date < $3
+                   ORDER BY s.date DESC, s.id DESC LIMIT 1)
+            AND se.is_completed = TRUE AND se.reps > 0`,
+        [userId, templateId, date]
+      ),
+    ]);
+    const goals = {};
+    if (last.length === 0) {
+      const byName = await this.getVolumeGoalsByExerciseName(userId, sets.map((s) => s.name));
+      for (const s of sets) {
+        // A rest-pause 'B' row is the few reps after its 'A' row, not a full set.
+        if (byName[s.name] && !/B$/.test(s.set_label || '')) (goals[s.name] ||= {})[s.set_number] = byName[s.name];
+      }
     }
-    return result;
+    for (const r of last) (goals[r.exercise_name] ||= {})[r.set_number] = { weight: Number(r.weight), reps: r.reps };
+    return goals;
+  },
+
+  // What a user repeating a program picked for their goals (see getProgramGoals).
+  // false when the program isn't one they can see.
+  async setProgramGoalMode(userId, programId, mode) {
+    const { rowCount } = await pool.query(
+      `INSERT INTO program_goal_modes (user_id, program_id, mode)
+       SELECT $1, p.id, $3 FROM programs p WHERE p.id = $2 AND (p.user_id IS NULL OR p.user_id = $1)
+       ON CONFLICT (user_id, program_id) DO UPDATE SET mode = EXCLUDED.mode, updated_at = NOW()`,
+      [userId, programId, mode]
+    );
+    return rowCount > 0;
   },
 
   // Goal-weight/goal-reps seed for newly-initialized sessions. For each
@@ -2003,7 +2089,7 @@ const db = {
 
   async getCompletedSessions(userId) {
     const { rows } = await pool.query(
-      "SELECT id, template_id, date FROM sessions WHERE user_id = $1 AND completed = TRUE",
+      "SELECT id, template_id, date, single_workout FROM sessions WHERE user_id = $1 AND completed = TRUE",
       [userId]
     );
     // Defensive YYYY-MM-DD format. Today `sessions.date` is TEXT so r.date
@@ -2017,6 +2103,7 @@ const db = {
       date: r.date instanceof Date
         ? r.date.toISOString().slice(0, 10)
         : String(r.date).slice(0, 10),
+      ...(r.single_workout ? { singleWorkout: true } : {}),
     }));
   },
 
