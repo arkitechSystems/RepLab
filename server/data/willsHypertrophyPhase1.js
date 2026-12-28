@@ -2,7 +2,8 @@
 // Source: "Wills Hypertrophy Program.pdf" (repo root), with Will's two
 // corrections (2026-12-21): the Biceps-day 10x10 is all DB Incline Curls, and
 // Seated Abduction / Seated Adduction are 2 x 12 on both Quads and Hams day.
-// Quads abs are Dragon Flags, not the PDF's Cable Crunches (Will, 2026-12-27).
+// Abs differ from the PDF (Will, 2026-12-27): Woodchoppers on Quads, Dragon Flags
+// on Back, no Cable Crunches.
 // Every day's warm-up is 12 / 6 / 2 (Will, 2026-12-27; the PDF has 15/8/2 for
 // Quads, 8/4/2 for Dips and 6/3/1 for Nordic Curls).
 //
@@ -107,7 +108,7 @@ export const DAYS = [
   {
     key: 'quads',
     name: 'Quads',
-    description: 'Leg press warm-up and touch-up, leg press with rest-pause sets, 10×10 hack squats, pause-rep abductor / adductor superset, slow-eccentric Spanish squats, a leg extension finisher and dragon flags.',
+    description: 'Leg press warm-up and touch-up, leg press with rest-pause sets, 10×10 hack squats, pause-rep abductor / adductor superset, slow-eccentric Spanish squats, a leg extension finisher and woodchoppers.',
     exercises: [
       { name: 'Leg Press', step: 'Warm-up', technique: 'warm_up_touch_up', how: HOW.warmUp, sets: warmUp() },
       {
@@ -126,7 +127,7 @@ export const DAYS = [
       { name: 'Seated Adduction Machine', step: 'Pause', technique: 'pause_reps', superset: 'A2', how: HOW.pause('Pause with your legs all the way together.'), sets: sets(2, 12) },
       { name: 'Spanish Squat', step: '5s Ecc', technique: 'eccentric_5s', how: HOW.eccentric, sets: sets(3, 8) },
       { name: 'Leg Extension', step: 'Finisher', technique: 'finisher', how: HOW.finisher(HOW.thirty), sets: finisher() },
-      { name: 'Dragon Flag', step: 'Abs', technique: 'abs', how: 'Lie on a bench and hold on behind your head. Lift your body in one straight line from your shoulders, then lower it slowly without bending at the hips.', notes: 'Beginners: Floor Crunches.', sets: sets(3, 5) },
+      { name: 'Cable Woodchopper', step: 'Abs', technique: 'abs', how: 'Obliques: 12 reps each side. Rotate through your torso, not your arms.', notes: 'Beginners: Russian Twists.', sets: sets(3, 12) },
     ],
   },
   {
@@ -150,7 +151,7 @@ export const DAYS = [
   {
     key: 'back',
     name: 'Back',
-    description: 'Underhand pull-up warm-up and max sets, 10×10 seated cable rows, pause-rep straight-arm pulldowns, slow-eccentric chest-supported rows, a lat pulldown finisher and woodchoppers.',
+    description: 'Underhand pull-up warm-up and max sets, 10×10 seated cable rows, pause-rep straight-arm pulldowns, slow-eccentric chest-supported rows, a lat pulldown finisher and dragon flags.',
     exercises: [
       { name: 'Chin-Ups', step: 'Warm-up', technique: 'warm_up_touch_up', how: HOW.warmUp, sets: warmUp() },
       { name: 'Chin-Ups', step: 'Max', technique: 'working_sets', summary: '3 × max · 30 sec rest', how: 'Three sets of as many underhand pull-ups as you can, with only 30 seconds of rest — the timer starts when you check off a set. Add weight once you can do more than about 12.', sets: working([0, 0, 0], { target: 'Max', rest: 30 }) },
@@ -158,7 +159,7 @@ export const DAYS = [
       { name: 'Cable Straight-Arm Pulldown', step: 'Pause', technique: 'pause_reps', how: HOW.pause('Pause at the bottom, with the bar at your thighs.'), sets: sets(3, 12) },
       { name: 'Chest-Supported Row', step: '5s Ecc', technique: 'eccentric_5s', how: HOW.eccentric, sets: sets(3, 8) },
       { name: 'Lat Pulldown', step: 'Finisher', technique: 'finisher', how: HOW.finisher(), sets: finisher() },
-      { name: 'Cable Woodchopper', step: 'Abs', technique: 'abs', how: 'Obliques: 12 reps each side. Rotate through your torso, not your arms.', notes: 'Beginners: Russian Twists.', sets: sets(3, 12) },
+      { name: 'Dragon Flag', step: 'Abs', technique: 'abs', how: 'Lie on a bench and hold on behind your head. Lift your body in one straight line from your shoulders, then lower it slowly without bending at the hips.', notes: 'Beginners: Floor Crunches.', sets: sets(3, 5) },
     ],
   },
   {
