@@ -424,3 +424,61 @@ test('Featured program: repeating it asks whose numbers are the goals', async ({
   const scheduled = await (await request.get(`/schedule?from=${plusDays(1)}&to=${plusDays(56)}`, { headers })).json();
   expect(scheduled).toHaveLength(56);
 });
+
+test('Featured program: Add + puts one workout on the calendar, with the library\'s overwrite warning', async ({ page, request }) => {
+  test.setTimeout(180_000);
+  const user = await previewUser(request, 'wmartin');
+  const headers = { authorization: `Bearer ${user.token}` };
+  const days = await programDays(request, headers);
+  const id = (name) => days.find((t) => t.name === name).id;
+  const scheduled = async (date) => (await (await request.get(`/schedule?from=${date}&to=${date}`, { headers })).json())[0];
+  const shots = process.env.E2E_SHOTS;
+  await signIn(page, user);
+
+  // From the week list: Begin Today → the calendar.
+  await page.goto('/featured-session');
+  await page.getByText('WEEK 2', { exact: true }).click();
+  const addQuads = page.getByRole('button', { name: 'Add Quads (Week 2) to calendar' });
+  await addQuads.scrollIntoViewIfNeeded();
+  if (shots) await page.screenshot({ path: `${shots}/add-list.png` });
+  await addQuads.click();
+  const add = page.getByRole('dialog', { name: 'ADD WORKOUT' });
+  await expect(add).toContainText('Quads (Week 2)');
+  if (shots) await page.screenshot({ path: `${shots}/add-modal.png` });
+  await add.getByRole('button', { name: 'Begin Today' }).click();
+  await page.waitForURL(/\/calendar/);
+  expect(await scheduled(today())).toMatchObject({ templateId: id('Quads (Week 2)'), singleWorkout: true });
+
+  // Opening it from the calendar starts the guided walkthrough.
+  await page.getByText(/^Quads \(Week 2\)$/).first().click();
+  await page.waitForURL('**/featured-session');
+  await expect(page.getByText('Exercise 1 of', { exact: false })).toBeVisible({ timeout: 15_000 });
+
+  // From a week's page, onto the same day: warns first. Cancel keeps the day.
+  await page.goto('/app'); // the same address again would just reload the open workout
+  await page.goto('/featured-session');
+  await page.getByText('WEEK 1', { exact: true }).click();
+  await page.getByRole('button', { name: 'Go to Week 1' }).click();
+  await page.getByRole('button', { name: 'Add Chest (Week 1) to calendar' }).click();
+  if (shots) await page.screenshot({ path: `${shots}/add-week.png` });
+  await add.getByRole('button', { name: 'Begin Today' }).click();
+  const warning = page.getByRole('dialog', { name: /OVERWRITE/ });
+  await expect(warning).toContainText('Quads (Week 2)');
+  if (shots) await page.screenshot({ path: `${shots}/add-overwrite.png` });
+  await warning.getByRole('button', { name: 'Cancel' }).click();
+  expect((await scheduled(today())).templateId).toBe(id('Quads (Week 2)'));
+  await add.getByRole('button', { name: 'Begin Today' }).click();
+  await warning.getByRole('button', { name: 'Overwrite' }).click();
+  await page.waitForURL(/\/calendar/);
+  expect((await scheduled(today())).templateId).toBe(id('Chest (Week 1)'));
+
+  // Choose Date.
+  await page.goto('/featured-session');
+  await page.getByText('WEEK 1', { exact: true }).click();
+  await page.getByRole('button', { name: 'Add Back (Week 1) to calendar' }).click();
+  await add.getByRole('button', { name: 'Choose Date' }).click();
+  await add.locator('input[type=date]').fill(plusDays(3));
+  await add.getByRole('button', { name: 'Schedule' }).click();
+  await page.waitForURL(/\/calendar/);
+  expect(await scheduled(plusDays(3))).toMatchObject({ templateId: id('Back (Week 1)'), singleWorkout: true });
+});

@@ -9,6 +9,7 @@ import StickyHeader from '../components/StickyHeader';
 import ExerciseCard from '../components/ExerciseCard';
 import SetRestRow from '../components/SetRestRow';
 import SectionHeaderCard from '../components/SectionHeaderCard';
+import AddWorkoutModal from '../components/AddWorkoutModal';
 import DateConfirmModal from '../components/DateConfirmModal';
 import RepeatProgramModal from '../components/RepeatProgramModal';
 import ProgramCalendar from '../components/ProgramCalendar';
@@ -47,12 +48,30 @@ function StartBar({ label, detail, onClick }) {
         onClick={onClick}
         // Same look as "Open Web App" on the website's home page.
         className="btn-liquid active:scale-[0.97] transition-transform w-full pointer-events-auto block mx-auto"
-        style={{ maxWidth: 480, minHeight: 48, padding: '9px 16px', borderRadius: '999px', cursor: 'pointer' }}
+        style={{ maxWidth: 480, minHeight: 48, padding: '9px 16px', borderRadius: '999px', backgroundColor: '#0a0a0a', cursor: 'pointer' }}
       >
         <span style={{ display: 'block', fontFamily: XC_MONO, fontSize: 14, fontWeight: 500, letterSpacing: '0.18em', textTransform: 'uppercase' }}>{label} <span aria-hidden="true">↗</span></span>
         {detail && <span style={{ display: 'block', fontSize: 11, fontWeight: 600, marginTop: 1 }}>{detail}</span>}
       </button>
     </div>
+  );
+}
+
+// "Add +" on a workout's card: puts that one workout on the calendar.
+function AddButton({ name, onClick }) {
+  return (
+    <button
+      type="button"
+      onClick={(e) => { e.stopPropagation(); onClick(); }}
+      aria-label={`Add ${name} to calendar`}
+      className="active:scale-[0.95] transition-transform shrink-0 inline-flex items-center gap-2 text-white"
+      style={{ minHeight: 44, padding: '0 2px 0 8px', fontSize: 11, fontWeight: 700, letterSpacing: '0.12em', textTransform: 'uppercase', cursor: 'pointer' }}
+    >
+      Add
+      <span aria-hidden="true" className="inline-flex items-center justify-center rounded-full" style={{ width: 26, height: 26, background: 'linear-gradient(135deg, #ef4444 0%, #dc2626 100%)', boxShadow: '0 4px 14px rgba(239,68,68,0.35)' }}>
+        <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={3} strokeLinecap="round"><path d="M12 5v14M5 12h14" /></svg>
+      </span>
+    </button>
   );
 }
 
@@ -781,6 +800,23 @@ export default function FeaturedWorkoutSession() {
       }}
     />
   );
+  // Add one workout to the calendar, same prompts as the workout library. It's a
+  // single workout, not part of the program (regular goals); opening it from the
+  // calendar starts the guided walkthrough.
+  const [addTemplate, setAddTemplate] = useState(null);
+  const askAdd = (w) => setAddTemplate({ id: w.templateId, name: w.templateName });
+  async function addToCalendar(entry) {
+    const day = { ...entry, singleWorkout: true };
+    try {
+      await queueEdit({ path: '/schedule', method: 'PUT', body: { schedule: [day] }, patch: { kind: 'schedule', days: [day] } });
+      setAddTemplate(null);
+      navigate('/calendar');
+    } catch (err) {
+      showToast(err?.message || 'Failed to save. Please try again.', 'error');
+    }
+  }
+  const addWorkoutModal = <AddWorkoutModal template={addTemplate} onClose={() => setAddTemplate(null)} onAdd={addToCalendar} />;
+
   // Repeating the finished program: whose numbers are the goals? Saved before the
   // workout opens, so it loads the right ones (offline it's sent on reconnect).
   async function pickRepeatGoals(mode) {
@@ -1309,7 +1345,7 @@ export default function FeaturedWorkoutSession() {
   if (!selectedWeek) {
     return (
       <div className="min-h-screen pb-44" style={{ background: 'linear-gradient(180deg, #1a1a1a 0%, #0d0d0d 40%, #111 70%, #0a0a0a 100%)' }}>
-        {programStartBar}{repeatModal}
+        {programStartBar}{repeatModal}{addWorkoutModal}
         {/* Ambient spotlight */}
         <div className="fixed top-0 left-1/2 -translate-x-1/2 w-[min(600px,90vw)] h-[min(600px,90vw)] pointer-events-none z-0" style={{ background: 'radial-gradient(circle, rgba(255,255,255,0.03) 0%, transparent 60%)', filter: 'blur(40px)' }} />
 
@@ -1487,9 +1523,12 @@ export default function FeaturedWorkoutSession() {
                                   </div>
                                 </div>
                               </div>
-                              <svg className="w-4 h-4 transition-transform duration-200" style={{ color: 'rgba(255,255,255,0.15)', transform: dayExpanded ? 'rotate(90deg)' : 'none' }} fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
-                                <path strokeLinecap="round" strokeLinejoin="round" d="M8.25 4.5l7.5 7.5-7.5 7.5" />
-                              </svg>
+                              <div className="flex items-center gap-3 shrink-0">
+                                {dayWorkout.templateId && dayWorkout.exercises.length > 0 && <AddButton name={dayWorkout.templateName} onClick={() => askAdd(dayWorkout)} />}
+                                <svg className="w-4 h-4 transition-transform duration-200" style={{ color: 'rgba(255,255,255,0.15)', transform: dayExpanded ? 'rotate(90deg)' : 'none' }} fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
+                                  <path strokeLinecap="round" strokeLinejoin="round" d="M8.25 4.5l7.5 7.5-7.5 7.5" />
+                                </svg>
+                              </div>
                             </div>
                             {/* Expanded exercise list */}
                             {dayExpanded && dayWorkout.exercises.length > 0 && (
@@ -1565,7 +1604,7 @@ export default function FeaturedWorkoutSession() {
     const weightBonus = 0;
     return (
       <div className="min-h-screen pb-44" style={{ background: 'linear-gradient(180deg, #1a1a1a 0%, #0d0d0d 40%, #111 70%, #0a0a0a 100%)' }}>
-        {programStartBar}{repeatModal}
+        {programStartBar}{repeatModal}{addWorkoutModal}
         {/* Ambient spotlight */}
         <div className="fixed top-0 left-1/2 -translate-x-1/2 w-[min(600px,90vw)] h-[min(600px,90vw)] pointer-events-none z-0" style={{ background: 'radial-gradient(circle, rgba(255,255,255,0.03) 0%, transparent 60%)', filter: 'blur(40px)' }} />
 
@@ -1645,9 +1684,12 @@ export default function FeaturedWorkoutSession() {
                       </div>
                     </div>
                     {hasExercises ? (
-                      <svg className="w-4 h-4 shrink-0" style={{ color: 'rgba(255,255,255,0.2)' }} fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
-                        <path strokeLinecap="round" strokeLinejoin="round" d="M8.25 4.5l7.5 7.5-7.5 7.5" />
-                      </svg>
+                      <div className="flex items-center gap-3 shrink-0">
+                        <AddButton name={dayWorkout.templateName} onClick={() => askAdd(dayWorkout)} />
+                        <svg className="w-4 h-4 shrink-0" style={{ color: 'rgba(255,255,255,0.2)' }} fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
+                          <path strokeLinecap="round" strokeLinejoin="round" d="M8.25 4.5l7.5 7.5-7.5 7.5" />
+                        </svg>
+                      </div>
                     ) : (
                       <span style={{ fontSize: '9px', color: 'rgba(255,255,255,0.25)', letterSpacing: '2px', textTransform: 'uppercase', fontWeight: 600 }}>Soon</span>
                     )}

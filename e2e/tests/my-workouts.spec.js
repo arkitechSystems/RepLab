@@ -1,5 +1,5 @@
 import { test, expect } from '@playwright/test';
-import { createUser, createWorkout, signIn } from './helpers.js';
+import { createUser, createWorkout, signIn, today } from './helpers.js';
 
 // The My Workouts page (Workouts → My Workouts): grouped by month created,
 // Move into a program (lands after the program's last workout), Edit returns
@@ -63,4 +63,27 @@ test('Edit on a My Workouts card opens Edit Workout, and Save comes back to My W
   await page.waitForURL('**/app');
   await expect(page.getByText('// Uncategorized')).toBeVisible();
   await expect(card(page, 'E2E Legs Renamed')).toBeVisible();
+});
+
+test('+ Calendar puts a workout on today, and warns before replacing one', async ({ page, request }) => {
+  const user = await createUser(request);
+  const first = await myWorkout(request, user, 'E2E First');
+  const second = await myWorkout(request, user, 'E2E Second');
+  const scheduled = async () => (await (await request.get(`/schedule?from=${today()}&to=${today()}`, { headers: auth(user) })).json())[0]?.templateId;
+  await signIn(page, user);
+  const addToday = async (name) => {
+    await page.goto('/app');
+    await openMyWorkouts(page);
+    await card(page, name).getByRole('button', { name: '+ Calendar' }).click();
+    await page.getByRole('dialog', { name: 'ADD WORKOUT' }).getByRole('button', { name: 'Begin Today' }).click();
+  };
+  await addToday('E2E First');
+  await page.waitForURL(/\/calendar/);
+  expect(await scheduled()).toBe(first);
+  await addToday('E2E Second');
+  const warning = page.getByRole('dialog', { name: /OVERWRITE/ });
+  await expect(warning).toContainText('E2E First');
+  await warning.getByRole('button', { name: 'Overwrite' }).click();
+  await page.waitForURL(/\/calendar/);
+  expect(await scheduled()).toBe(second);
 });
