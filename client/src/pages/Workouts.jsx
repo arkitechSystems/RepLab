@@ -4379,9 +4379,9 @@ export default function Workouts() {
 
               {/* Text + CTA below photo */}
               <div style={{ marginTop: '24px', textAlign: 'center', padding: '0 32px' }}>
-                <p style={{ fontSize: '13px', color: 'rgba(255,255,255,0.4)', fontWeight: 300, marginBottom: '10px' }}>12 weeks. 6 workouts per week. Built for growth.</p>
+                <p style={{ fontSize: '13px', color: 'rgba(255,255,255,0.4)', fontWeight: 300, marginBottom: '10px' }}>8 weeks. 6 workouts per week. Built for growth.</p>
                 <p style={{ fontSize: '11px', color: 'rgba(255,255,255,0.25)', fontWeight: 300, marginBottom: '20px' }}>
-                  Chest · Bis/RDs · Quads · Tris/Shoulders · Back/Traps · Glutes/Hams · Rest
+                  Chest · Bis/Traps/RDs · Quads · Tris/Shoulders · Back · Hams/Calves · Rest
                 </p>
                 <button
                   onClick={(e) => {
@@ -4461,25 +4461,27 @@ export default function Workouts() {
 
               {/* Floating photo — Ken Burns slow zoom */}
               <div style={{ position: 'relative' }}>
-                {/* Floor shadow */}
-                <div style={{ position: 'absolute', bottom: '-16px', left: '50%', transform: 'translateX(-50%)', width: '70%', height: '32px', background: 'radial-gradient(ellipse, rgba(0,0,0,0.6) 0%, transparent 70%)', filter: 'blur(8px)' }} />
                 <img
-                  src="/RepLabPhotoShoot.png"
-                  alt="Will training"
+                  src="/whp-phase-1.webp"
+                  alt="Will"
+                  width={1060}
+                  height={1024}
                   style={{
-                    position: 'relative', width: '280px', maxWidth: '75vw', objectFit: 'contain',
-                    filter: 'drop-shadow(0 10px 30px rgba(0,0,0,0.5))',
+                    position: 'relative', width: '340px', maxWidth: '84vw', height: 'auto',
+                    // The photo is cropped at the waist: fade that edge into the card.
+                    WebkitMaskImage: 'linear-gradient(180deg, #000 78%, transparent 100%)',
+                    maskImage: 'linear-gradient(180deg, #000 78%, transparent 100%)',
                     animation: 'kenBurns 18s ease-in-out infinite',
                     transformOrigin: 'center center',
                   }}
                 />
               </div>
 
-              {/* Counter-roll stats row (replaces the static "12 weeks. 6 workouts per week" line) */}
+              {/* Counter-roll stats row */}
               <div ref={setHeroStatsRef} style={{ marginTop: '28px', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '20px' }}>
                 <div style={{ textAlign: 'center' }}>
                   <div style={{ fontSize: '30px', fontWeight: 900, color: 'white', fontFamily: 'system-ui', letterSpacing: '-1px', lineHeight: '0.9' }}>
-                    <AnimatedCounter target={12} visible={heroStatsVisible} />
+                    <AnimatedCounter target={8} visible={heroStatsVisible} />
                   </div>
                   <div style={{ fontSize: '9px', color: 'rgba(255,255,255,0.4)', letterSpacing: '0.25em', textTransform: 'uppercase', fontWeight: 600, marginTop: '4px' }}>Weeks</div>
                 </div>
@@ -4493,7 +4495,7 @@ export default function Workouts() {
                 <div style={{ width: '1px', height: '28px', background: 'rgba(255,255,255,0.12)' }} />
                 <div style={{ textAlign: 'center' }}>
                   <div style={{ fontSize: '30px', fontWeight: 900, color: '#ef4444', fontFamily: 'system-ui', letterSpacing: '-1px', lineHeight: '0.9' }}>
-                    <AnimatedCounter target={72} visible={heroStatsVisible} />
+                    <AnimatedCounter target={48} visible={heroStatsVisible} />
                   </div>
                   <div style={{ fontSize: '9px', color: 'rgba(255,255,255,0.4)', letterSpacing: '0.25em', textTransform: 'uppercase', fontWeight: 600, marginTop: '4px' }}>Sessions</div>
                 </div>
@@ -4503,7 +4505,7 @@ export default function Workouts() {
               <div style={{ marginTop: '20px', textAlign: 'center', padding: '0 32px' }}>
                 <p style={{ fontSize: '10px', color: 'rgba(255,255,255,0.3)', letterSpacing: '0.25em', textTransform: 'uppercase', fontWeight: 500, marginBottom: '10px' }}>Built for growth</p>
                 <p style={{ fontSize: '11px', color: 'rgba(255,255,255,0.25)', fontWeight: 300, marginBottom: '20px' }}>
-                  Chest · Bis/RDs · Quads · Tris/Shoulders · Back/Traps · Glutes/Hams · Rest
+                  Chest · Bis/Traps/RDs · Quads · Tris/Shoulders · Back · Hams/Calves · Rest
                 </p>
                 <button
                   onClick={(e) => {
@@ -4520,8 +4522,9 @@ export default function Workouts() {
                       else navigate('/featured-session');
                     }
                   }}
-                  className="active:bg-white/10 transition-colors"
-                  style={{ padding: '12px 40px', borderRadius: '100px', border: '1px solid rgba(255,255,255,0.7)', background: 'transparent', color: 'white', fontSize: '11px', fontWeight: 600, letterSpacing: '0.2em', textTransform: 'uppercase', cursor: 'pointer', boxShadow: '0 4px 15px rgba(0,0,0,0.3)' }}
+                  className="active:scale-[0.97] transition-transform"
+                  // Same red pill as the section headers (SectionHeaderCard).
+                  style={{ padding: '12px 40px', borderRadius: '100px', border: '1px solid rgba(239,68,68,0.5)', background: 'linear-gradient(180deg, rgba(239,68,68,0.20), rgba(239,68,68,0.08))', color: 'white', fontSize: '11px', fontWeight: 700, letterSpacing: '0.2em', textTransform: 'uppercase', cursor: 'pointer', boxShadow: '0 0 16px rgba(239,68,68,0.18)' }}
                 >
                   {featuredEnrollment.enrolled
                     ? (featuredEnrollment.nextDay ? 'Resume Program' : 'Restart Program')

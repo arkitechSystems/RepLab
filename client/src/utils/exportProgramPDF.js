@@ -109,7 +109,7 @@ function renderCoverPage(program, dateStr) {
           <h1 class="cover-title">WILL'S<br/>HYPERTROPHY<br/>PROGRAM</h1>
           <div class="cover-photo-wrap">
             <div class="cover-floor-shadow"></div>
-            <img class="cover-photo" src="/RepLabPhotoShoot.png" alt="Will training" />
+            <img class="cover-photo" src="/whp-phase-1.webp" alt="Will" />
           </div>
           <p class="cover-tag">${program.totalWeeks} weeks. ${program.daysPerWeek.length} days. Built for growth.</p>
         </div>
