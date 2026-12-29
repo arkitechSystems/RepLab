@@ -3,6 +3,8 @@
 // so local dev and tests never need to configure analytics.
 
 import posthog from 'posthog-js';
+import { Capacitor } from '@capacitor/core';
+import { reportingAllowed } from './reportingAllowed';
 
 let initialized = false;
 
@@ -10,7 +12,7 @@ export function initAnalytics() {
   if (initialized) return;
   const key = import.meta.env.VITE_POSTHOG_KEY;
   const host = import.meta.env.VITE_POSTHOG_HOST || 'https://us.i.posthog.com';
-  if (!key) return; // silent no-op in dev / when not configured
+  if (!key || !reportingAllowed()) return; // silent no-op in dev / when not configured
 
   try {
     posthog.init(key, {
@@ -25,6 +27,7 @@ export function initAnalytics() {
         }
       },
     });
+    posthog.register({ app_platform: Capacitor.getPlatform() }); // web / ios / android
     initialized = true;
   } catch {
     // Never let analytics break the app

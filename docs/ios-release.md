@@ -67,6 +67,20 @@ separately in Chrome from the Windows PC.
 7. Tell Will the version and build number that went up. The build shows in App Store Connect after
    10–30 minutes of processing.
 
+## Xcode Cloud (build without the Mac)
+
+Set up 2026-10-03 but never used for a release yet. App Store Connect → Xcode Cloud → workflow **TestFlight**:
+pushing a tag that starts with `testflight-` archives `main` and uploads it (setup script:
+`client/ios/App/ci_scripts/ci_post_clone.sh`). Before the first build:
+
+- [x] Shared `App` scheme in the repo (2026-12-29).
+- [ ] Commit `client/ios/App/App.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved` **from the
+  Mac** — Xcode Cloud doesn't resolve Swift packages without it. Re-commit it whenever a native plugin changes.
+- [ ] App Store Connect → Xcode Cloud → Settings → Build Number → Next Build Number: **27** or higher (it says 2).
+  Xcode Cloud uses this number instead of `CURRENT_PROJECT_VERSION`; the version still comes from `MARKETING_VERSION`.
+
+Error reports and analytics keys come from `client/.env.production`, so every build has them.
+
 ## Common errors
 
 | Error | Meaning / fix |

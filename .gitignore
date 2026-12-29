@@ -3,6 +3,8 @@ dist/
 .env
 .env.*
 !.env.example
+# Public client keys only (see the file)
+!client/.env.production
 *.log
 .DS_Store
 Thumbs.db

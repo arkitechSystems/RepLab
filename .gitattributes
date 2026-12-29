@@ -1,2 +1,4 @@
 # Shell scripts must keep LF endings (Xcode Cloud runs them on macOS)
 *.sh text eol=lf
+# `cap sync` writes this with LF on the Mac
+client/ios/App/CapApp-SPM/Package.swift text eol=lf
