@@ -1,5 +1,6 @@
 import pool from './dbPool.js';
 import { rebuildWillsHypertrophy } from './willsHypertrophySeed.js';
+import { PROGRAM_NAME, PREVIOUS_PROGRAM_NAME } from './data/willsHypertrophyPhase1.js';
 import SEED_EXERCISES from './seedExercises.js';
 import { runMigrations } from './migrate.js';
 
@@ -64,7 +65,8 @@ async function applyDataSteps() {
   // change a program's display abbreviation.
   await pool.query(`
     INSERT INTO program_name_abbreviations (full_name, short_name) VALUES
-      ('Will''s Hypertrophy Program',                              'Will''s Hypertrophy'),
+      ('Will''s Hypertrophy Program (Phase One)',                  'WHP1'),
+      ('Will''s Hypertrophy Program',                              'WHP1'), -- its name before 2026-12-28
       ('Mike Mentzer Workout',                                     'Mentzer'),
       ('Athlean-X Summer Shred',                                   'Summer Shred'),
       ('Smolov Squat & Bench Program',                             'Smolov S&B'),
@@ -255,7 +257,7 @@ async function applyDataSteps() {
   // Push, Pull, Legs program removed from library — no longer seeded or expanded
 
   // Seed Will's Hypertrophy Program (featured) if not present
-  const { rows: featRows } = await pool.query("SELECT id FROM programs WHERE name = $1 AND user_id IS NULL", ["Will's Hypertrophy Program"]);
+  const { rows: featRows } = await pool.query("SELECT id FROM programs WHERE name = ANY($1) AND user_id IS NULL", [[PROGRAM_NAME, PREVIOUS_PROGRAM_NAME]]);
   if (featRows.length === 0) {
     await seedWillsHypertrophy();
   } else {

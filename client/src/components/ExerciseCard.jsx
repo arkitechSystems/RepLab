@@ -990,7 +990,7 @@ function ExerciseCard({ exercise, exerciseKey, entries, pbs, onChange, onBlur, r
           const isAutoFill = !isTemplate && autoFilled?.has(setKey) && !isCompleted;
           // Optional program row fields (Featured program; off for every
           // other workout): setLabel ('2A'), groupHeader (divider band above the set, see SetBand),
-          // restLineBefore ('Rest 10 seconds'), subRow (a rest-pause B row:
+          // restLineBefore ('Rest 10–15 seconds'), subRow (a rest-pause B row:
           // no check tile, checked with its A row) and weightLocked.
           const isSubRow = !!set.subRow;
           const isActive = !isTemplate && !isSubRow && idx === firstIncompleteIdx;

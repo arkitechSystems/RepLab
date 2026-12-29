@@ -12,7 +12,7 @@ import { ConfirmProvider } from './context/ConfirmContext';
 import { HelpChatProvider } from './context/HelpChatContext';
 import Layout from './components/Layout';
 import ErrorBoundary from './components/ErrorBoundary';
-import { useFeatureFlag, FF_FEATURED } from './utils/featureFlags';
+import { useFeatureFlag, FF_FEATURED, FF_BEGINNER } from './utils/featureFlags';
 import { useFeaturedDay } from './hooks/useFeaturedDay';
 import { initDeepLinks } from './utils/deepLink';
 
@@ -152,8 +152,8 @@ function TestRoute({ children }) {
 // any deep-link / stale navigation that lands on /featured-session —
 // silently redirects back to /app, so the feature is unreachable from
 // any entry point until launch.
-function FeaturedGate({ children }) {
-  const unlocked = useFeatureFlag(FF_FEATURED);
+function FeaturedGate({ children, flag = FF_FEATURED }) {
+  const unlocked = useFeatureFlag(flag);
   if (!unlocked) return <Navigate to="/app" replace />;
   return children;
 }
@@ -345,7 +345,7 @@ export default function App() {
         <Route path="/my-clients/:clientId/sessions/:sessionId" element={<ClientSessionDetail />} />
         <Route path="/summary/:id" element={<SessionSummary />} />
         <Route path="/utilities" element={<Utilities />} />
-        <Route path="/pre-gym" element={<FeaturedGate><PreGymProgram /></FeaturedGate>} />
+        <Route path="/pre-gym" element={<FeaturedGate flag={FF_BEGINNER}><PreGymProgram /></FeaturedGate>} />
         <Route path="/community" element={<Community />} />
         <Route path="/plate-calculator" element={<PlateCalculator />} />
         <Route path="/progress" element={<Progress />} />

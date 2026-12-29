@@ -6447,7 +6447,7 @@ const ONGOING_PROJECTS = [
     left: 'Replace the placeholder exercise list with real at-home exercises from the library, finish the program, open it to everyone.',
   },
   {
-    id: 'wills-hypertrophy', name: "Will's Hypertrophy Program", status: 'in_progress',
+    id: 'wills-hypertrophy', name: "Will's Hypertrophy Program (Phase One)", status: 'in_progress',
     summary: 'The flagship featured program and launch marketing hook.',
     built: 'Featured Workouts section and featured session flow (FeaturedWorkoutSession.jsx); visible to Wmartin only.',
     left: 'Finalise the program content and videos, open Featured Workouts to everyone.',

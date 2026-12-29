@@ -4,10 +4,9 @@
 // 3 x 8 with sets 2-3 rest-pause, 10x10, pause reps, 5-second eccentric, finisher,
 // then abs or cardio. The one exception is Calf Raises instead of the eccentric
 // exercise on Hamstrings / Calves.
-// Different from the PDF on purpose (Will): DB Shoulder Press is 3 x 12 (PDF 3 x 10);
-// the Nordic Curl warm-up ends with a
-// touch-up like every other day (the PDF has a third bodyweight set). Abductor /
-// adductor stays a superset, and Underhand Pull-Ups use the library's Chin-Ups.
+// The PDF was updated to match this file on 2026-12-28 (exercise names, rest-pause
+// 2A/2B, abduction / adduction superset, calf raises as straight sets). Change both together.
+// The app's Download PDF button serves server/downloads/whp1.pdf, a copy of that PDF.
 //
 // Used by scripts/rebuild-wills-hypertrophy.js (and initDb's seed). Every week
 // is the same workout; Weeks 2–8 take their goals from the best result so far.
@@ -26,7 +25,9 @@
 // `name` must match the exercise library (videos, PRs, history match by name).
 // `how` is the "How This One Works" text (stored in exercise_description).
 
-export const PROGRAM_NAME = "Will's Hypertrophy Program";
+export const PROGRAM_NAME = "Will's Hypertrophy Program (Phase One)";
+// Its name before 2026-12-28: databases that haven't been rebuilt since still use it.
+export const PREVIOUS_PROGRAM_NAME = "Will's Hypertrophy Program";
 export const PROGRAM_DESCRIPTION =
   '8-week hypertrophy program (Phase 1). Six training days and one rest day a week: Chest, Biceps / Traps / Rear Delts, Quads, Triceps / Shoulders, Back, Hamstrings / Calves.';
 export const PHASE = 'Phase 1';
@@ -73,7 +74,7 @@ const HOW = {
 };
 
 const RP_HOW =
-  'Set 1 is a straight set. Sets 2 and 3 are rest-pause sets. For a rest-pause set, perform the first set to failure, and then rest for 10 seconds before performing a second set to failure to push out a few extra reps here.';
+  'Set 1 is a straight set. Sets 2 and 3 are rest-pause sets. For a rest-pause set, perform the first set to failure, and then rest for 10–15 seconds before performing a second set to failure to push out a few extra reps here.';
 
 export const DAYS = [
   {
@@ -168,7 +169,7 @@ export const DAYS = [
       { name: 'Barbell Romanian Deadlift', step: '10×10', technique: 'ten_by_ten', how: HOW.tenByTen, sets: tenByTen() },
       { name: 'Seated Abduction Machine', step: 'Pause', technique: 'pause_reps', superset: 'A1', how: HOW.pause('Pause at the outside, with your legs all the way apart. Superset: do a set of abduction, then a set of adduction, and repeat.'), sets: sets(2, 12) },
       { name: 'Seated Adduction Machine', step: 'Pause', technique: 'pause_reps', superset: 'A2', how: HOW.pause('Pause at the middle, with your legs all the way together.'), sets: sets(2, 12) },
-      { name: 'Standing Calf Raise', step: 'Calves', technique: 'calves', how: 'Three sets of 8. Pause for a second at the bottom stretch and squeeze hard at the top.', sets: sets(3, 8) },
+      { name: 'Standing Calf Raise', step: 'Calves', technique: 'calves', how: 'Three straight sets of 8.', sets: sets(3, 8) },
       { name: 'Lying Leg Curl', step: 'Finisher', technique: 'finisher', how: HOW.finisher(HOW.thirty), sets: finisher() },
       { name: 'Assault/Air Bike', step: 'Cardio', technique: 'cardio', how: 'Assault Bike: 15 minutes at an easy, steady pace (you can still talk) to flush out leg soreness.', sets: [{ r: 15, type: 'straight' }] },
     ],

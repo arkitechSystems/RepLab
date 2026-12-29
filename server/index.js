@@ -366,6 +366,15 @@ app.get('/api/public/stats', async (_req, res) => {
   }
 });
 
+// Printable program PDFs (Featured > Download PDF). Not in client/public, so they
+// don't add to the size of the iOS / Android apps.
+app.use('/downloads', express.static(path.join(__dirname, 'downloads'), {
+  fallthrough: false,
+  setHeaders(res) {
+    res.setHeader('Content-Disposition', 'attachment; filename="Wills Hypertrophy Program (Phase One).pdf"');
+  },
+}));
+
 // Serve exercise demo videos
 app.use('/videos', express.static(path.join(__dirname, 'VidLib')));
 

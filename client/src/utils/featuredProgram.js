@@ -3,7 +3,7 @@
 // (server/data/willsHypertrophyPhase1.js → templates); these turn its
 // templates into the guided session's weeks, days, steps and set rows.
 
-export const FEATURED_PROGRAM_NAME = "Will's Hypertrophy Program";
+export const FEATURED_PROGRAM_NAME = "Will's Hypertrophy Program (Phase One)";
 export const FEATURED_DAY_KEYS = ['chest', 'bis-traps-rd', 'quads', 'tris-shoulders', 'back', 'hams'];
 
 // Template group_id → the Featured session's day key.
@@ -77,13 +77,14 @@ const FINISHER_DIVIDERS = ['As many reps as possible', 'Aim for double the reps 
 // Warm-up card: divider row by set type.
 const WARM_UP_DIVIDERS = { warm_up: 'Warm Up Set', touch_up: 'Touch-Up Set (85–90% of 1RM)' };
 
-// "Key Terms" from the program PDF (page 3), word for word except the finisher
+// "Key Terms" from the program PDF (page 3), word for word except rest-pause
+// (Will, 2026-12-28: failure, 10–15 seconds, failure again), the finisher
 // (Will, 2026-12-25: Set 2 is double Set 1, not a match) and 10x10 (Will,
 // 2026-12-27: goal weight 60% of 1RM): the program note at
 // the bottom of each technique's card.
 export const KEY_TERMS = {
   warm_up_touch_up: 'After your warm-up sets, do 1–2 reps with a weight heavier than your working weight (roughly 85–90% of your 1-rep max), stopping well short of failure. The heavy load primes your nervous system (an effect called post-activation potentiation), so your working weight feels lighter.',
-  rest_pause: 'Take the set to near failure, rest 10–15 seconds, then keep going in mini-sets until you reach the target reps.',
+  rest_pause: 'Go to failure, rest 10–15 seconds, then go to failure again for a few extra reps.',
   ten_by_ten: 'Ten sets of ten with 60 seconds of rest. Your goal weight is 60% of your one-rep max; drop slightly if reps fall off.',
   pause_reps: 'Hold for 1 full second on every rep at the spot the notes call out (top, bottom, middle or outside). No bouncing.',
   eccentric_5s: 'Lower the weight slowly for a full 5-second count on every rep.',
@@ -104,8 +105,8 @@ function restPauseBand(isA, set, reps) {
   return isA
     ? {
       groupHeader: 'Rest-pause', groupHeaderKind: 'rest_pause', groupHeaderSet: set,
-      groupHeaderTag: 'Failure · 10s · failure',
-      groupHeaderBody: 'Go to failure, rest 10 seconds, then go to failure again for a few extra reps.',
+      groupHeaderTag: 'Failure · 10–15s · failure',
+      groupHeaderBody: 'Go to failure, rest 10–15 seconds, then go to failure again for a few extra reps.',
     }
     : {
       groupHeader: 'Straight set', groupHeaderKind: 'straight', groupHeaderSet: set,
@@ -116,7 +117,7 @@ function restPauseBand(isA, set, reps) {
 
 // One template exercise → a guided exercise. Rest-pause rows labelled
 // 'nA' / 'nB' become an A row and a B row
-// (no check tile, weight copied from A, "Rest 10 seconds" line above it). The A
+// (no check tile, weight copied from A, "Rest 10–15 seconds" line above it). The A
 // row's goal is its own planned reps, else the straight set's (Will, 2026-12-27:
 // 8 on the bench, not 'Fail').
 // Each set of a warm-up, rest-pause, pause-reps, eccentric or finisher exercise gets a
@@ -138,7 +139,7 @@ export function toGuidedExercise(ex, idx) {
       ...(ex.technique === 'finisher' && FINISHER_DIVIDERS[i] ? { groupHeader: FINISHER_DIVIDERS[i] } : {}),
       ...(rp && !isB ? restPauseBand(isA, parseInt(label, 10) || i + 1, s.plannedReps) : {}),
       ...(isA ? { plannedReps: s.plannedReps || rpTarget, targetText: null } : {}),
-      ...(isB ? { subRow: true, weightLocked: true, restLineBefore: 'Rest 10 seconds' } : {}),
+      ...(isB ? { subRow: true, weightLocked: true, restLineBefore: 'Rest 10–15 seconds' } : {}),
     };
   });
   return {

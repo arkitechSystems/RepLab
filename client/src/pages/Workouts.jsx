@@ -14,7 +14,7 @@ import TrainerProfile from '../components/TrainerProfile';
 import TrainerCentral from './TrainerCentral';
 import { TRAINER_TYPES } from '../components/trainerUi';
 import { useAuth } from '../context/AuthContext';
-import { useFeatureFlag, FF_FEATURED, FF_CHALLENGES, FF_TRAINERS } from '../utils/featureFlags';
+import { useFeatureFlag, FF_FEATURED, FF_CHALLENGES, FF_TRAINERS, FF_BEGINNER } from '../utils/featureFlags';
 
 // Featured Workouts card on the Workouts home. Off = hidden for everyone,
 // even when the `featured` flag is unlocked (dev builds unlock all flags).
@@ -1134,6 +1134,7 @@ export default function Workouts() {
   // so reviewers see the consistent "Coming Soon" state across Featured
   // Workouts, Challenges, and Trainers.
   const featuredUnlocked = useFeatureFlag(FF_FEATURED);
+  const beginnerUnlocked = useFeatureFlag(FF_BEGINNER);
   const challengesUnlocked = useFeatureFlag(FF_CHALLENGES);
   const trainersUnlocked = useFeatureFlag(FF_TRAINERS);
   const [selectedChallenge, setSelectedChallenge] = useState(null);
@@ -4309,7 +4310,8 @@ export default function Workouts() {
         </div>
 
         <div className="px-4 pb-4 space-y-3">
-          {/* Will's Beginner Program — teaser card, sits above Hypertrophy. */}
+          {/* Will's Beginner Program — teaser card, sits above Hypertrophy. Owner only for now. */}
+          {beginnerUnlocked && (
           <div
             onClick={() => navigate('/pre-gym')}
             className="fade-slide-up"
@@ -4337,6 +4339,7 @@ export default function Workouts() {
               </p>
             </div>
           </div>
+          )}
 
           {/* ----- Original Will's Hypertrophy Program card — kept so you can swap back (flip `false` → `true` below, and flip the animated version off) ----- */}
           {false && (
@@ -4455,8 +4458,8 @@ export default function Workouts() {
             <div style={{ position: 'relative', display: 'flex', flexDirection: 'column', alignItems: 'center', paddingTop: '24px', paddingBottom: '32px' }}>
               {/* Program label */}
               <p style={{ fontSize: '10px', color: 'rgba(255,255,255,0.4)', letterSpacing: '0.3em', textTransform: 'uppercase', fontWeight: 300, marginBottom: '8px' }}>Featured Program</p>
-              <h2 className="replab-title-shimmer" style={{ fontSize: '26px', fontWeight: 900, lineHeight: 1, letterSpacing: '-0.5px', marginBottom: '24px', textAlign: 'center', fontFamily: 'system-ui' }}>
-                WILL'S HYPERTROPHY PROGRAM
+              <h2 className="replab-title-shimmer" style={{ fontSize: '26px', fontWeight: 900, lineHeight: 1.1, letterSpacing: '-0.5px', marginBottom: '24px', textAlign: 'center', fontFamily: 'system-ui' }}>
+                WILL'S HYPERTROPHY PROGRAM<br />(PHASE ONE)
               </h2>
 
               {/* Floating photo — Ken Burns slow zoom */}
@@ -4522,13 +4525,13 @@ export default function Workouts() {
                       else navigate('/featured-session');
                     }
                   }}
-                  className="active:scale-[0.97] transition-transform"
-                  // Same red pill as the section headers (SectionHeaderCard).
-                  style={{ padding: '12px 40px', borderRadius: '100px', border: '1px solid rgba(239,68,68,0.5)', background: 'linear-gradient(180deg, rgba(239,68,68,0.20), rgba(239,68,68,0.08))', color: 'white', fontSize: '11px', fontWeight: 700, letterSpacing: '0.2em', textTransform: 'uppercase', cursor: 'pointer', boxShadow: '0 0 16px rgba(239,68,68,0.18)' }}
+                  // Same look as "Open Web App" on the website's home page (LandingPageTest).
+                  className="btn-liquid active:scale-[0.97] transition-transform"
+                  style={{ padding: '15px 28px', borderRadius: '999px', fontFamily: "'JetBrains Mono', monospace", fontSize: '14px', fontWeight: 500, letterSpacing: '0.18em', textTransform: 'uppercase', whiteSpace: 'nowrap', cursor: 'pointer' }}
                 >
                   {featuredEnrollment.enrolled
                     ? (featuredEnrollment.nextDay ? 'Resume Program' : 'Restart Program')
-                    : 'Start Program'}
+                    : 'Start Program'} <span aria-hidden="true">↗</span>
                 </button>
                 <div style={{ marginTop: '12px' }}>
                   <button

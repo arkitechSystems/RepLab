@@ -32,10 +32,10 @@ describe('featured program helpers', () => {
     });
     expect(a).toMatchObject({
       groupHeader: 'Rest-pause', groupHeaderKind: 'rest_pause', groupHeaderSet: 2,
-      groupHeaderTag: 'Failure · 10s · failure', groupHeaderBody: 'Go to failure, rest 10 seconds, then go to failure again for a few extra reps.',
+      groupHeaderTag: 'Failure · 10–15s · failure', groupHeaderBody: 'Go to failure, rest 10–15 seconds, then go to failure again for a few extra reps.',
     });
     expect(b.groupHeader).toBeUndefined();
-    expect(b).toMatchObject({ subRow: true, weightLocked: true, restLineBefore: 'Rest 10 seconds' });
+    expect(b).toMatchObject({ subRow: true, weightLocked: true, restLineBefore: 'Rest 10–15 seconds' });
   });
 
   it('labels the warm-up and touch-up sets and explains the touch-up in the notes', () => {
@@ -135,7 +135,7 @@ describe('featured program helpers', () => {
   });
 
   it('builds weeks from the featured program templates and counts complete weeks', () => {
-    const programs = [{ id: 3, name: "Will's Hypertrophy Program", isFeatured: true, userId: null, programDetails: { totalWeeks: 8 } }];
+    const programs = [{ id: 3, name: "Will's Hypertrophy Program (Phase One)", isFeatured: true, userId: null, programDetails: { totalWeeks: 8 } }];
     const keys = ['chest', 'bis_traps_rd', 'quads', 'tris_shoulders', 'back', 'hams'];
     const templates = keys.map((k, i) => ({ id: i + 1, programId: 3, sortOrder: i, groupId: `wills_hypertrophy_${k}`, name: `${k} (Week 1)`, exercises: [bench] }));
     templates.push({ id: 99, programId: 3, sortOrder: 6, isRest: true, name: 'Rest (Week 1)', exercises: [] });

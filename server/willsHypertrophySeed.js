@@ -3,7 +3,7 @@
 // scripts/rebuild-wills-hypertrophy.js (existing ones, with --dry-run).
 
 import {
-  PROGRAM_NAME, PROGRAM_DESCRIPTION, PHASE, BUILT_WEEKS, DAYS, PROGRAM_DETAILS, rowsForDay,
+  PROGRAM_NAME, PREVIOUS_PROGRAM_NAME, PROGRAM_DESCRIPTION, PHASE, BUILT_WEEKS, DAYS, PROGRAM_DETAILS, rowsForDay,
 } from './data/willsHypertrophyPhase1.js';
 
 const groupIdFor = (dayKey) => `wills_hypertrophy_${dayKey.replace(/-/g, '_')}`;
@@ -46,7 +46,7 @@ export async function rebuildWillsHypertrophy(pool, { dryRun = false, log = () =
     const libId = new Map(libRows.map((r) => [r.name.toLowerCase(), r.id]));
     report.namesNotInLibrary = names.filter((n) => !libId.has(n.toLowerCase()));
 
-    let { rows: [prog] } = await client.query('SELECT id FROM programs WHERE name = $1 AND user_id IS NULL ORDER BY id LIMIT 1', [PROGRAM_NAME]);
+    let { rows: [prog] } = await client.query('SELECT id FROM programs WHERE name = ANY($1) AND user_id IS NULL ORDER BY (name = $2) DESC, id LIMIT 1', [[PROGRAM_NAME, PREVIOUS_PROGRAM_NAME], PROGRAM_NAME]);
     if (!prog) {
       ({ rows: [prog] } = await client.query(
         "INSERT INTO programs (user_id, name, description, is_featured, program_type, program_details) VALUES (NULL, $1, $2, TRUE, 'hypertrophy', $3) RETURNING id",
@@ -54,7 +54,7 @@ export async function rebuildWillsHypertrophy(pool, { dryRun = false, log = () =
       ));
       report.created = true;
     } else {
-      await client.query('UPDATE programs SET description = $1, is_featured = TRUE, program_details = $2 WHERE id = $3', [PROGRAM_DESCRIPTION, PROGRAM_DETAILS, prog.id]);
+      await client.query('UPDATE programs SET name = $1, description = $2, is_featured = TRUE, program_details = $3 WHERE id = $4', [PROGRAM_NAME, PROGRAM_DESCRIPTION, PROGRAM_DETAILS, prog.id]);
     }
     report.programId = prog.id;
 

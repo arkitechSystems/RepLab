@@ -37,6 +37,13 @@ test('Featured program: add to calendar, open the day from it, log and complete 
   await expect(startProgram).toBeInViewport({ ratio: 1 });
   await page.getByRole('button', { name: 'All Weeks' }).click();
 
+  // Download PDF is the ready-made printable program, not a page built on the spot.
+  const pdfHref = await page.getByRole('link', { name: 'Download PDF' }).getAttribute('href');
+  const pdf = await request.get(pdfHref);
+  expect(pdf.status()).toBe(200);
+  expect(pdf.headers()['content-type']).toContain('application/pdf');
+  expect((await pdf.body()).subarray(0, 5).toString()).toBe('%PDF-');
+
   // Sample calendar, as on every other program's page.
   const shots = process.env.E2E_SHOTS;
   await page.getByRole('button', { name: 'Weekly', exact: true }).click();
@@ -190,6 +197,9 @@ test('Featured program: logged sets survive other devices, other dates and midni
   const user = await previewUser(request, 'dfowler11');
   const headers = { authorization: `Bearer ${user.token}` };
   await signIn(page, user);
+  // Will's Beginner Program is for the owner only, even among preview accounts.
+  await page.goto('/pre-gym');
+  await page.waitForURL(/\/app$/);
   const templates = await (await request.get('/templates', { headers })).json();
   const dayId = (name) => templates.find((t) => t.name === `${name} (Week 1)`).id;
   const [chest, biceps, quads] = ['Chest', 'Biceps / Traps / Rear Delts', 'Quads'].map(dayId);

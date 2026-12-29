@@ -5788,10 +5788,10 @@ export function WorkoutSummary({ template, programName, entries, completedSets, 
   }
 
   // Append " program" after the program name unless the name already ends in
-  // "program" (case-insensitive) — guards against e.g. "Will's Hypertrophy
+  // "program" or "program (Phase One)" (case-insensitive) — guards against e.g. "Will's Hypertrophy
   // Program" rendering as "...Program program".
   const programLabel = programName
-    ? (/\bprogram\s*$/i.test(programName) ? programName : `${programName} program`)
+    ? (/\bprogram(\s*\([^)]*\))?\s*$/i.test(programName) ? programName : `${programName} program`)
     : '';
 
   // Stats

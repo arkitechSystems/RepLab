@@ -1,6 +1,6 @@
 import { useState, useRef, useEffect, useLayoutEffect, Fragment } from 'react';
 import { api } from '../api';
-import { exportProgramPDF } from '../utils/exportProgramPDF';
+import { Capacitor } from '@capacitor/core';
 import { useToast } from '../context/ToastContext';
 import { track } from '../utils/analytics';
 import { useNavigate, useParams, useLocation } from 'react-router-dom';
@@ -31,6 +31,10 @@ import {
 // as real workouts (POST /sessions), so they reach History, Progress and PRs.
 
 const XC_MONO = "'JetBrains Mono', ui-monospace, monospace";
+// The printable program (server/downloads). The apps open it in the phone's browser,
+// at the site's onrender.com address: Android sends replab-fitness.com links
+// straight back into the app.
+const PROGRAM_PDF_URL = `${Capacitor.isNativePlatform() ? 'https://willfit.onrender.com' : ''}/downloads/whp1.pdf`;
 const ink = (a) => `rgba(255,255,255,${a})`;
 
 // Start button pinned above the bottom menu on the program's week list, week and
@@ -41,15 +45,12 @@ function StartBar({ label, detail, onClick }) {
       <button
         type="button"
         onClick={onClick}
-        className="active:scale-[0.97] transition-all w-full pointer-events-auto block mx-auto"
-        style={{
-          maxWidth: 480, minHeight: 48, padding: '9px 16px', borderRadius: '100px', border: 'none',
-          background: 'linear-gradient(135deg, #fff 0%, #e0e0e0 100%)', color: '#000', cursor: 'pointer',
-          boxShadow: '0 8px 24px rgba(0,0,0,0.5)',
-        }}
+        // Same look as "Open Web App" on the website's home page.
+        className="btn-liquid active:scale-[0.97] transition-transform w-full pointer-events-auto block mx-auto"
+        style={{ maxWidth: 480, minHeight: 48, padding: '9px 16px', borderRadius: '999px', cursor: 'pointer' }}
       >
-        <span style={{ display: 'block', fontSize: 12, fontWeight: 700, letterSpacing: '1.5px', textTransform: 'uppercase' }}>{label}</span>
-        {detail && <span style={{ display: 'block', fontSize: 11, fontWeight: 500, color: 'rgba(0,0,0,0.6)', marginTop: 1 }}>{detail}</span>}
+        <span style={{ display: 'block', fontFamily: XC_MONO, fontSize: 14, fontWeight: 500, letterSpacing: '0.18em', textTransform: 'uppercase' }}>{label} <span aria-hidden="true">↗</span></span>
+        {detail && <span style={{ display: 'block', fontSize: 11, fontWeight: 600, marginTop: 1 }}>{detail}</span>}
       </button>
     </div>
   );
@@ -751,9 +752,8 @@ export default function FeaturedWorkoutSession() {
   }, []);
 
   // Shapes the week / day views below use.
-  const PROGRAM = programData?.program || { name: "Will's Hypertrophy Program", description: '', totalWeeks: 8, builtWeeks: 0, daysPerWeek: [] };
+  const PROGRAM = programData?.program || { name: "Will's Hypertrophy Program (Phase One)", description: '', totalWeeks: 8, builtWeeks: 0, daysPerWeek: [] };
   const WORKOUTS = programData?.weeks?.[1] || {};
-  const WEEKLY_SCHEDULE = PROGRAM.daysPerWeek;
   const resolveWorkout = (week, dayKey) => programData?.weeks?.[week]?.[dayKey]
     || { name: WORKOUTS[dayKey]?.name || '', subtitle: WORKOUTS[dayKey]?.subtitle || '', description: 'Coming soon. This week unlocks after Week 1.', exercises: [], steps: [] };
 
@@ -1341,6 +1341,7 @@ export default function FeaturedWorkoutSession() {
               }}
             >
               WILL'S<br />HYPERTROPHY<br />PROGRAM
+              <span style={{ display: 'block', fontSize: '0.45em', lineHeight: 1.1, marginTop: '0.3em', letterSpacing: '-0.01em' }}>(PHASE ONE)</span>
             </h1>
             <p className="text-[13px] text-white/35 font-light">
               {PROGRAM.description}
@@ -1361,19 +1362,12 @@ export default function FeaturedWorkoutSession() {
             >
               Add Program to Calendar
             </button>
-            <button
-              onClick={() => {
-                try {
-                  exportProgramPDF({
-                    program: PROGRAM,
-                    workouts: Object.fromEntries(Object.entries(WORKOUTS).map(([k, w]) => [k, { ...w, exercises: w.exercises.map((e) => ({ ...e, description: e.how })) }])),
-                    weeklySchedule: WEEKLY_SCHEDULE,
-                  });
-                } catch (err) {
-                  showToast(err.message || 'Failed to export PDF.', 'error');
-                }
-              }}
-              className="active:scale-[0.97] transition-all mt-5 flex items-center gap-2"
+            <a
+              href={PROGRAM_PDF_URL}
+              download
+              target="_blank"
+              rel="noreferrer"
+              className="active:scale-[0.97] transition-all mt-5 inline-flex items-center gap-2"
               style={{
                 padding: '10px 20px', borderRadius: '100px',
                 border: '1px solid rgba(255,255,255,0.25)',
@@ -1388,7 +1382,7 @@ export default function FeaturedWorkoutSession() {
                 <line x1="12" y1="15" x2="12" y2="3"/>
               </svg>
               Download PDF
-            </button>
+            </a>
           </div>
 
           {/* List / Weekly / Monthly, as on every other program's page */}
@@ -1607,6 +1601,7 @@ export default function FeaturedWorkoutSession() {
               }}
             >
               WILL'S<br />HYPERTROPHY<br />PROGRAM
+              <span style={{ display: 'block', fontSize: '0.45em', lineHeight: 1.1, marginTop: '0.3em', letterSpacing: '-0.01em' }}>(PHASE ONE)</span>
             </h1>
             {weightBonus > 0 && (
               <p className="text-[12px] text-white/35 font-light">

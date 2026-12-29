@@ -18,6 +18,8 @@ import { useAuth } from '../context/AuthContext';
 export const FF_FEATURED = 'featured';
 export const FF_CHALLENGES = 'challenges';
 export const FF_TRAINERS = 'trainers';
+// Will's Beginner Program (inside Featured Workouts): owner only for now.
+export const FF_BEGINNER = 'beginner';
 
 // Owner accounts see every gated section.
 const PREVIEW_USERNAMES = new Set(['wmartin']);
