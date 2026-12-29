@@ -74,9 +74,10 @@ pushing a tag that starts with `testflight-` archives `main` and uploads it (set
 `client/ios/App/ci_scripts/ci_post_clone.sh`). Before the first build:
 
 - [x] Shared `App` scheme in the repo (2026-12-29).
-- [ ] Commit `client/ios/App/App.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved` **from the
-  Mac** — Xcode Cloud doesn't resolve Swift packages without it. Re-commit it whenever a native plugin changes.
-- [ ] App Store Connect → Xcode Cloud → Settings → Build Number → Next Build Number: **27** or higher (it says 2).
+- [ ] Swift package versions: `Package.resolved` isn't in the repo, so the setup script creates it during each
+  build. Better: commit the copy the build log prints (or the Mac's) to
+  `client/ios/App/App.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/`, and again whenever a native plugin changes.
+- [x] App Store Connect → Xcode Cloud → Settings → Build Number → Next Build Number set to **27** (2026-12-29).
   Xcode Cloud uses this number instead of `CURRENT_PROJECT_VERSION`; the version still comes from `MARKETING_VERSION`.
 
 Error reports and analytics keys come from `client/.env.production`, so every build has them.

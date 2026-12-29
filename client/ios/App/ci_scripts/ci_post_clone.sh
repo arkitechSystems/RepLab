@@ -26,4 +26,17 @@ npm run build
 echo "== Syncing into the iOS project =="
 npx cap sync ios
 
+echo "== Resolving Swift packages =="
+# Xcode Cloud turns automatic package resolution off and expects a committed
+# Package.resolved. When the repo has none, turn it back on and create it here.
+RESOLVED="$CI_PRIMARY_REPOSITORY_PATH/client/ios/App/App.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved"
+if [ ! -f "$RESOLVED" ]; then
+  defaults write com.apple.dt.Xcode IDEPackageOnlyUseVersionsFromResolvedFile -bool NO
+  defaults write com.apple.dt.Xcode IDEDisableAutomaticPackageResolution -bool NO
+  xcodebuild -resolvePackageDependencies \
+    -project "$CI_PRIMARY_REPOSITORY_PATH/client/ios/App/App.xcodeproj" -scheme App
+  # Printed so it can be copied into the repo.
+  cat "$RESOLVED"
+fi
+
 echo "== Done =="
