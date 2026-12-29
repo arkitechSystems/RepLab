@@ -8,8 +8,8 @@ const plusDays = (n) => {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 };
 
-// Featured Workouts is limited to preview accounts (utils/featureFlags.js), so
-// this signs up one of those usernames in the throwaway test database.
+// Signs up a fixed username in the throwaway test database: wmartin is the owner
+// account, dfowler11 an ordinary one here.
 async function previewUser(request, username = 'wmartin') {
   const email = `e2e-featured-${Date.now()}@example.com`;
   const res = await request.post('/auth/signup', {
@@ -197,7 +197,7 @@ test('Featured program: logged sets survive other devices, other dates and midni
   const user = await previewUser(request, 'dfowler11');
   const headers = { authorization: `Bearer ${user.token}` };
   await signIn(page, user);
-  // Will's Beginner Program is for the owner only, even among preview accounts.
+  // Will's Beginner Program is for the owner only, not other accounts.
   await page.goto('/pre-gym');
   await page.waitForURL(/\/app$/);
   const templates = await (await request.get('/templates', { headers })).json();

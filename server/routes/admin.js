@@ -6449,8 +6449,8 @@ const ONGOING_PROJECTS = [
   {
     id: 'wills-hypertrophy', name: "Will's Hypertrophy Program (Phase One)", status: 'in_progress',
     summary: 'The flagship featured program and launch marketing hook.',
-    built: 'Featured Workouts section and featured session flow (FeaturedWorkoutSession.jsx); visible to Wmartin only.',
-    left: 'Finalise the program content and videos, open Featured Workouts to everyone.',
+    built: 'Phase One (8 weeks), videos, printable PDF and the guided session flow; Featured Workouts open to everyone on the website since 2026-12-28.',
+    left: 'New iOS and Android builds so the phone apps show it.',
   },
   {
     id: 'challenges', name: 'Challenges', status: 'in_progress',

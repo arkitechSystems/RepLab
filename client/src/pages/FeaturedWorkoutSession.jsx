@@ -9,6 +9,7 @@ import StickyHeader from '../components/StickyHeader';
 import ExerciseCard from '../components/ExerciseCard';
 import SetRestRow from '../components/SetRestRow';
 import SectionHeaderCard from '../components/SectionHeaderCard';
+import AddButton from '../components/AddButton';
 import AddWorkoutModal from '../components/AddWorkoutModal';
 import DateConfirmModal from '../components/DateConfirmModal';
 import RepeatProgramModal from '../components/RepeatProgramModal';
@@ -54,24 +55,6 @@ function StartBar({ label, detail, onClick }) {
         {detail && <span style={{ display: 'block', fontSize: 11, fontWeight: 600, marginTop: 1 }}>{detail}</span>}
       </button>
     </div>
-  );
-}
-
-// "Add +" on a workout's card: puts that one workout on the calendar.
-function AddButton({ name, onClick }) {
-  return (
-    <button
-      type="button"
-      onClick={(e) => { e.stopPropagation(); onClick(); }}
-      aria-label={`Add ${name} to calendar`}
-      className="active:scale-[0.95] transition-transform shrink-0 inline-flex items-center gap-2 text-white"
-      style={{ minHeight: 44, padding: '0 2px 0 8px', fontSize: 11, fontWeight: 700, letterSpacing: '0.12em', textTransform: 'uppercase', cursor: 'pointer' }}
-    >
-      Add
-      <span aria-hidden="true" className="inline-flex items-center justify-center rounded-full" style={{ width: 26, height: 26, background: 'linear-gradient(135deg, #ef4444 0%, #dc2626 100%)', boxShadow: '0 4px 14px rgba(239,68,68,0.35)' }}>
-        <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={3} strokeLinecap="round"><path d="M12 5v14M5 12h14" /></svg>
-      </span>
-    </button>
   );
 }
 

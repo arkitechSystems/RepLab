@@ -12,7 +12,7 @@ import { ConfirmProvider } from './context/ConfirmContext';
 import { HelpChatProvider } from './context/HelpChatContext';
 import Layout from './components/Layout';
 import ErrorBoundary from './components/ErrorBoundary';
-import { useFeatureFlag, FF_FEATURED, FF_BEGINNER } from './utils/featureFlags';
+import { useFeatureFlag, FF_BEGINNER } from './utils/featureFlags';
 import { useFeaturedDay } from './hooks/useFeaturedDay';
 import { initDeepLinks } from './utils/deepLink';
 
@@ -58,7 +58,7 @@ import WorkoutSession from './pages/WorkoutSession';
 function KeyedWorkoutSession() {
   const { templateId, date } = useParams();
   // A day of the Featured program opens in its guided session instead.
-  const featured = useFeaturedDay(templateId, date, useFeatureFlag(FF_FEATURED));
+  const featured = useFeaturedDay(templateId, date);
   if (featured) return <Navigate to="/featured-session" replace state={featured} />;
   return <WorkoutSession key={`${templateId}-${date}`} />;
 }
@@ -145,15 +145,10 @@ function TestRoute({ children }) {
   return children;
 }
 
-// Pre-launch gate for the Featured Workouts experience. Renders the
-// wrapped page only when the `featured` client-side feature flag is set
-// (see client/src/utils/featureFlags.js for unlock instructions). For
-// every other visitor — including the Apple App Review demo account and
-// any deep-link / stale navigation that lands on /featured-session —
-// silently redirects back to /app, so the feature is unreachable from
-// any entry point until launch.
-function FeaturedGate({ children, flag = FF_FEATURED }) {
-  const unlocked = useFeatureFlag(flag);
+// Will's Beginner Program is owner-only for now (utils/featureFlags.js): anyone
+// else landing on /pre-gym goes back to /app.
+function BeginnerGate({ children }) {
+  const unlocked = useFeatureFlag(FF_BEGINNER);
   if (!unlocked) return <Navigate to="/app" replace />;
   return children;
 }
@@ -345,15 +340,15 @@ export default function App() {
         <Route path="/my-clients/:clientId/sessions/:sessionId" element={<ClientSessionDetail />} />
         <Route path="/summary/:id" element={<SessionSummary />} />
         <Route path="/utilities" element={<Utilities />} />
-        <Route path="/pre-gym" element={<FeaturedGate flag={FF_BEGINNER}><PreGymProgram /></FeaturedGate>} />
+        <Route path="/pre-gym" element={<BeginnerGate><PreGymProgram /></BeginnerGate>} />
         <Route path="/community" element={<Community />} />
         <Route path="/plate-calculator" element={<PlateCalculator />} />
         <Route path="/progress" element={<Progress />} />
         <Route path="/profile" element={<Profile />} />
         <Route path="/upgrade" element={<Upgrade />} />
         <Route path="/tutorial/workout" element={<TutorialWorkout />} />
-        <Route path="/featured-session" element={<FeaturedGate><FeaturedWorkoutSession /></FeaturedGate>} />
-        <Route path="/featured-session/:workoutId" element={<FeaturedGate><FeaturedWorkoutSession /></FeaturedGate>} />
+        <Route path="/featured-session" element={<FeaturedWorkoutSession />} />
+        <Route path="/featured-session/:workoutId" element={<FeaturedWorkoutSession />} />
         <Route path="/test" element={<TestRoute><Test /></TestRoute>} />
         <Route path="/test/cards" element={<TestRoute><CardsTest /></TestRoute>} />
         <Route path="/test/workout-session" element={<TestRoute><WorkoutSessionTest /></TestRoute>} />

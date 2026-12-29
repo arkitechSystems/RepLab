@@ -14,10 +14,9 @@ import TrainerProfile from '../components/TrainerProfile';
 import TrainerCentral from './TrainerCentral';
 import { TRAINER_TYPES } from '../components/trainerUi';
 import { useAuth } from '../context/AuthContext';
-import { useFeatureFlag, FF_FEATURED, FF_CHALLENGES, FF_TRAINERS, FF_BEGINNER } from '../utils/featureFlags';
+import { useFeatureFlag, FF_CHALLENGES, FF_TRAINERS, FF_BEGINNER } from '../utils/featureFlags';
 
-// Featured Workouts card on the Workouts home. Off = hidden for everyone,
-// even when the `featured` flag is unlocked (dev builds unlock all flags).
+// Featured Workouts card on the Workouts home. Off = hidden for everyone.
 const SHOW_FEATURED_CARD = true;
 import SharePRModal from '../components/SharePRModal';
 import { useTutorial } from '../context/TutorialContext';
@@ -27,6 +26,7 @@ import UndoToast from '../components/UndoToast';
 import LoadingSpinnerOverlay from '../components/LoadingSpinnerOverlay';
 import { track } from '../utils/analytics';
 import useFocusTrap from '../hooks/useFocusTrap';
+import AddButton from '../components/AddButton';
 import AddWorkoutModal from '../components/AddWorkoutModal';
 import MissedWorkoutsModal from '../components/MissedWorkoutsModal';
 import useMissedWorkoutsPrompt, { localDateStr } from '../hooks/useMissedWorkoutsPrompt';
@@ -1134,7 +1134,6 @@ export default function Workouts() {
   // instructions. Apple App Review's demo account never has these flags,
   // so reviewers see the consistent "Coming Soon" state across Featured
   // Workouts, Challenges, and Trainers.
-  const featuredUnlocked = useFeatureFlag(FF_FEATURED);
   const beginnerUnlocked = useFeatureFlag(FF_BEGINNER);
   const challengesUnlocked = useFeatureFlag(FF_CHALLENGES);
   const trainersUnlocked = useFeatureFlag(FF_TRAINERS);
@@ -2036,8 +2035,8 @@ export default function Workouts() {
   }
 
   const enrichedPrograms = getEnrichedPrograms();
-  // Featured programs (Will's Hypertrophy) are listed in Browse only for
-  // accounts that can open Featured Workouts.
+  // Featured programs (Will's Hypertrophy) are listed in Browse too, except during
+  // the tutorial: they open their own page, which its steps don't cover.
   // Client-side ordering pin for the Browse Library. Programs not listed
   // here fall to the bottom and keep their existing sort_order. Match by
   // case-insensitive substring so quote/character variants don't break the
@@ -2058,7 +2057,7 @@ export default function Workouts() {
     return idx === -1 ? Number.MAX_SAFE_INTEGER : idx;
   };
   const browsePrograms = enrichedPrograms
-    .filter((p) => p.userId === null && (!p.isFeatured || featuredUnlocked))
+    .filter((p) => p.userId === null && (!p.isFeatured || !tutorial.active))
     .slice()
     .sort((a, b) => {
       const ra = browseLibraryRank(a);
@@ -3034,23 +3033,11 @@ export default function Workouts() {
                       // the program is the admin/seed, so users can only Add
                       // to calendar + Invite a friend. No Move/Delete since
                       // they don't own the underlying template.
-                      <div className="flex items-center gap-2 mt-3" onClick={(e) => e.stopPropagation()}>
-                        <button
-                          onClick={() => openAddWorkout(t)}
-                          className="active:scale-[0.97] transition-all text-white text-[10px] font-bold uppercase px-3 py-2 whitespace-nowrap"
-                          style={{
-                            letterSpacing: '0.15em',
-                            borderRadius: '2px',
-                            background: 'linear-gradient(135deg, rgba(239,68,68,0.9) 0%, rgba(220,38,38,0.9) 100%)',
-                            boxShadow: '0 4px 14px rgba(239,68,68,0.35), inset 0 1px 0 rgba(255,255,255,0.15)',
-                          }}
-                          title="Add to calendar"
-                        >
-                          + Calendar
-                        </button>
+                      <div className="flex items-center justify-end gap-3 mt-3" onClick={(e) => e.stopPropagation()}>
+                        <AddButton name={t.name} onClick={() => openAddWorkout(t)} />
                         <button
                           onClick={() => { openInviteModal(t); }}
-                          className="ml-auto w-9 h-9 flex items-center justify-center shrink-0 active:bg-blue-500/25 transition-colors"
+                          className="w-9 h-9 flex items-center justify-center shrink-0 active:bg-blue-500/25 transition-colors"
                           style={{
                             borderRadius: '2px',
                             background: 'rgba(59,130,246,0.12)',
@@ -5712,11 +5699,11 @@ export default function Workouts() {
               transition: featuredTransition === 'card' ? 'none' : 'top 0.8s cubic-bezier(0.4, 0, 0.2, 1), left 0.8s cubic-bezier(0.4, 0, 0.2, 1), width 0.8s cubic-bezier(0.4, 0, 0.2, 1), height 0.8s cubic-bezier(0.4, 0, 0.2, 1), border-radius 0.8s ease',
               overflow: 'hidden',
             }}>
-              {/* Video background — continues playing from the card */}
+              {/* Video background — #t=0.5 starts it half a second into the clip (Will) */}
               <video
                 className="absolute inset-0 w-full h-full object-cover"
                 autoPlay loop muted playsInline
-                src="https://replab-videos.onrender.com/Gym cinematic promotion video.mp4"
+                src="https://replab-videos.onrender.com/Gym cinematic promotion video.mp4#t=0.5"
               />
               <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/40 to-black/20" />
               {/* Text overlay — fades out as it grows */}
@@ -6178,10 +6165,8 @@ export default function Workouts() {
                               onClick: () => navigateToWorkout(info.templateId, info.date),
                             }
                           : {
-                              // Opens the Featured Workouts library once that
-                              // flag is unlocked; the Browse library until then.
                               label: 'Browse Library',
-                              onClick: () => { setSelectedGroup(featuredUnlocked ? 'featured' : 'browse'); completeTutorialAction?.('browse-library-tap'); },
+                              onClick: () => { setSelectedGroup('browse'); completeTutorialAction?.('browse-library-tap'); },
                             };
                         // Buttons match the pre-redesign Your Next Workout CTA
                         // pair: full-rounded pills, 11px uppercase, 0.15em
@@ -6417,24 +6402,9 @@ export default function Workouts() {
               </div>
             </div>
 
-            {/* Featured Workouts card — gated as "Coming Soon" pre-launch.
-                Shown only to preview accounts (see utils/featureFlags.js).
-                Apple's App Review demo account isn't one, so
-                the reviewer sees a clean "COMING SOON"-tagged card with no
-                interaction — keeps the review story consistent. */}
-            {/* Pre-launch this card is locked, so the autoplaying CDN
-                background video used to play with no way to dismiss it —
-                read like a debug build to reviewers and wasted bandwidth
-                on every Workouts visit. Replaced with the same dark
-                gradient + "COMING SOON" treatment as Challenges and
-                Trainers so the three gated tiles read as a consistent
-                pre-launch set. The unlock path (featuredUnlocked === true)
-                is preserved; when launched, the autoplay video can come
-                back behind this gradient if desired. */}
-            {/* Hidden everywhere for now (2026-09-24), including dev builds
-                where feature flags auto-unlock. Flip SHOW_FEATURED_CARD to
-                restore the flag-gated behavior. */}
-            {SHOW_FEATURED_CARD && featuredUnlocked && (
+            {/* Featured Workouts card — open to everyone since 2026-12-28.
+                Flip SHOW_FEATURED_CARD to hide it. */}
+            {SHOW_FEATURED_CARD && (
             <div
               ref={featuredCardRef}
               onClick={() => {
@@ -6462,16 +6432,10 @@ export default function Workouts() {
                 animationDelay: '0ms',
               }}
             >
-              {/* Cinematic background video — only renders when FF_FEATURED is
-                  unlocked. Sits at z-index 0 with a darkening overlay on top
-                  so the COMING SOON / FEATURED WORKOUTS headlines stay legible
-                  against any frame of the loop. muted + playsInline are
-                  required for iOS autoplay to start without a user gesture.
-                  preload="metadata" keeps locked-user bandwidth at zero
-                  (this branch can't be reached when locked anyway, but it
-                  also means slow networks load just the first frame quickly). */}
-              {featuredUnlocked && (
-                <>
+              {/* Cinematic background video. Sits at z-index 0 with a darkening
+                  overlay on top so the headline stays legible against any
+                  frame. muted + playsInline are required for iOS autoplay. */}
+              <>
                   <video
                     autoPlay
                     muted
@@ -6497,8 +6461,7 @@ export default function Workouts() {
                     zIndex: 0,
                     pointerEvents: 'none',
                   }} />
-                </>
-              )}
+              </>
               {/* Red accent bar — matches Featured's red brand tone */}
               <div style={{ height: '3px', background: 'linear-gradient(90deg, #ef4444, rgba(239,68,68,0.5), transparent)', position: 'relative', zIndex: 1 }} />
               {/* Ambient red spotlight (mirrors Challenges/Trainers spotlight) */}
@@ -6521,14 +6484,12 @@ export default function Workouts() {
                 <p className="text-[11px] text-white/40 font-light mt-3 max-w-[280px] leading-relaxed">
                   RepLab signature programs &mdash; guided sessions with video demos.
                 </p>
-                {featuredUnlocked && (
-                  <div className="flex items-center gap-1.5 mt-4">
-                    <span className="text-[10px] text-white/40 uppercase font-medium" style={{ letterSpacing: '0.2em' }}>Explore</span>
-                    <svg className="w-3 h-3 text-white/40" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
-                      <path strokeLinecap="round" strokeLinejoin="round" d="M8.25 4.5l7.5 7.5-7.5 7.5" />
-                    </svg>
-                  </div>
-                )}
+                <div className="flex items-center gap-1.5 mt-4">
+                  <span className="text-[10px] text-white/40 uppercase font-medium" style={{ letterSpacing: '0.2em' }}>Explore</span>
+                  <svg className="w-3 h-3 text-white/40" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
+                    <path strokeLinecap="round" strokeLinejoin="round" d="M8.25 4.5l7.5 7.5-7.5 7.5" />
+                  </svg>
+                </div>
               </div>
             </div>
             )}

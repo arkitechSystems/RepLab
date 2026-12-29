@@ -10,8 +10,8 @@ import { featuredSessionState } from '../utils/featuredProgram';
 // through that route, so a featured day always gets the guided session.
 // Uses the lists already loaded; fetches them only when there are none yet
 // (app opened from a notification).
-export function useFeaturedDay(templateId, date, enabled) {
-  const id = enabled && /^\d+$/.test(templateId || '') ? Number(templateId) : null;
+export function useFeaturedDay(templateId, date) {
+  const id = /^\d+$/.test(templateId || '') ? Number(templateId) : null;
   const templates = id ? queryClient.getQueryData(pathKey('/templates')) : null;
   const programs = id ? queryClient.getQueryData(pathKey('/programs')) : null;
   const known = !!(templates && programs);

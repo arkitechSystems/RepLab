@@ -1,7 +1,8 @@
 import { useEffect } from 'react';
 import { useAuth } from '../context/AuthContext';
 
-// Pre-launch feature gates for Featured Workouts, Challenges and Trainers.
+// Pre-launch feature gates for Challenges, Trainers and Will's Beginner Program.
+// (Featured Workouts opened to everyone on 2026-12-28.)
 // They're account-based: only the owner's account sees these sections, on
 // any device. Everyone else — including the Apple App Review demo account —
 // sees them locked/hidden.
@@ -15,7 +16,6 @@ import { useAuth } from '../context/AuthContext';
 // Replaced the old per-device `?ff=<key>` URL unlock (2026-10-04), which
 // worked for whoever opened the link regardless of account.
 
-export const FF_FEATURED = 'featured';
 export const FF_CHALLENGES = 'challenges';
 export const FF_TRAINERS = 'trainers';
 // Will's Beginner Program (inside Featured Workouts): owner only for now.
@@ -26,7 +26,6 @@ const PREVIEW_USERNAMES = new Set(['wmartin']);
 
 // Extra accounts that can see only some sections (lowercase usernames).
 const SECTION_PREVIEW_USERNAMES = {
-  [FF_FEATURED]: new Set(['dfowler11']),
   [FF_TRAINERS]: new Set(['dfowler11', 'jmartin']),
   [FF_CHALLENGES]: new Set(),
 };

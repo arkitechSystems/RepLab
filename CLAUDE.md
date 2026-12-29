@@ -59,7 +59,7 @@ The in-app Help chat (`client/src/components/HelpChat.jsx`, opened from the "?" 
 Profile > Help & FAQ and the Support page) answers from `client/src/data/helpFaq.js` — offline, no AI.
 When a user-facing flow, button label or route changes, update the matching FAQ answers (and any
 "Show me" route) in that file too, then run `npm test` in `client/` (every question must still find itself).
-Don't mention owner-only features (Featured, Challenges, Trainer Central) there.
+Don't mention owner-only features (Challenges, Trainer Central, Will's Beginner Program) there.
 
 ## Next project: functionality improvement plan
 

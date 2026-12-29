@@ -1,6 +1,5 @@
 import { useState, useEffect, useRef } from 'react';
 import { featuredDayKey } from '../utils/featuredProgram';
-import { useFeatureFlag, FF_FEATURED } from '../utils/featureFlags';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { startOfWeek, startOfMonth, endOfMonth, addDays, format, isToday, isSameWeek, isSameMonth, isSameDay, isBefore, parseISO, differenceInCalendarWeeks, differenceInCalendarMonths, isValid } from 'date-fns';
 import { api, markShowingCached, clearShowingCached } from '../api';
@@ -54,7 +53,6 @@ function readCalendarPosition() {
 }
 
 export default function Calendar() {
-  const featuredUnlocked = useFeatureFlag(FF_FEATURED);
   // Missed-workouts prompt before starting a workout from here. Unlike the
   // Workouts page it doesn't pop up on page open — only on a start.
   const missedPromptCtl = useMissedWorkoutsPrompt({
@@ -740,9 +738,7 @@ export default function Calendar() {
   }
 
   const enrichedPrograms = getEnrichedPrograms();
-  // Programs in the add-a-workout picker: all of them, Featured ones only for
-  // accounts that can open Featured Workouts.
-  const pickerPrograms = enrichedPrograms.filter((p) => !p.isFeatured || featuredUnlocked);
+  const pickerPrograms = enrichedPrograms; // add-a-workout picker: all of them
 
   return (
     <div className="pb-24">

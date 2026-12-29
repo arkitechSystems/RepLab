@@ -3,7 +3,7 @@
 // KEEP IN SYNC: every answer describes how the app works today, using the
 // real button labels. When a user-facing flow, button label or route changes,
 // update the matching entry here too (see CLAUDE.md "Keep in sync: help FAQ").
-// Don't mention Featured Workouts, Challenges or Trainer Central — those are
+// Don't mention Challenges, Trainer Central or Will's Beginner Program — those are
 // feature-flagged to the owner only (utils/featureFlags.js).
 //
 // Entry shape:
@@ -167,6 +167,21 @@ export const HELP_FAQ = [
     action: { label: 'Show me', to: '/app' },
   },
 
+  {
+    id: 'featured-workouts',
+    category: 'Workouts',
+    question: 'What are Featured Workouts?',
+    alternates: ["Will's Hypertrophy Program", 'WHP1', 'guided workouts', 'guided walkthrough', 'start the featured program', 'download the program PDF'],
+    keywords: ['featured', 'guided', 'walkthrough', 'whp1', 'pdf', 'phase one'],
+    answer:
+      'RepLab programs with a guided walkthrough: one exercise at a time, with video demos and how each set works.\n' +
+      '1. On the Workouts tab, tap the Featured Workouts card.\n' +
+      '2. Tap Start Program to schedule all of it, or Program Overview to look inside.\n' +
+      '3. In a week, tap Add + to put a single workout on your calendar.\n' +
+      'Program Overview also has Download PDF, a printable log.',
+    action: { label: 'Show me', to: '/featured-session' },
+  },
+
   // ── Calendar ───────────────────────────────────────────────────────────
   {
     id: 'schedule-workout',
@@ -183,7 +198,7 @@ export const HELP_FAQ = [
     keywords: ['calendar', 'schedule', 'date', 'day', '+ calendar', 'assign'],
     answer:
       'From a workout card:\n' +
-      '1. Tap + Calendar.\n' +
+      '1. Tap + Calendar (in the Workout Library, tap Add +).\n' +
       '2. Tap Begin Today, or Choose Date and then Schedule.\n' +
       'From the Calendar:\n' +
       '1. Open the Calendar tab (Weekly view).\n' +
