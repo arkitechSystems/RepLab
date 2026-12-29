@@ -4,6 +4,7 @@ import { validateBody } from '../validation.js';
 import { shareProgramBody, inviteBody } from '../schemas/misc.js';
 import db, { copyTemplateToMyWorkouts } from '../db.js';
 import pool from '../dbPool.js';
+import { isBlockedBetween } from '../communityModeration.js';
 
 const router = Router();
 
@@ -46,6 +47,11 @@ router.get('/users', authMiddleware, async (req, res) => {
            OR last_name ILIKE $2
            OR (COALESCE(first_name, '') || ' ' || COALESCE(last_name, '')) ILIKE $2
          )
+         AND NOT EXISTS (
+           SELECT 1 FROM community_blocks cb
+            WHERE (cb.blocker_id = $1 AND cb.blocked_id = users.id)
+               OR (cb.blocker_id = users.id AND cb.blocked_id = $1)
+         )
        ORDER BY username ASC NULLS LAST
        LIMIT 25`,
       [req.userId, pattern]
@@ -74,8 +80,9 @@ router.post('/send', authMiddleware, validateBody(shareProgramBody), async (req,
     }
 
     // Find recipient
+    // Someone blocked (either way) looks the same as someone who isn't here.
     const recipient = await db.findUserByUsernameOrEmail(recipientIdentifier);
-    if (!recipient) {
+    if (!recipient || await isBlockedBetween(req.userId, recipient.id)) {
       return res.status(404).json({ error: 'User not found. Check the username, email, or phone number and try again.' });
     }
     if (recipient.id === req.userId) {
@@ -194,8 +201,9 @@ router.post('/invite', authMiddleware, validateBody(inviteBody), async (req, res
     }
 
     // Find recipient
+    // Someone blocked (either way) looks the same as someone who isn't here.
     const recipient = await db.findUserByUsernameOrEmail(recipientIdentifier);
-    if (!recipient) {
+    if (!recipient || await isBlockedBetween(req.userId, recipient.id)) {
       return res.status(404).json({ error: 'User not found. Check the username, email, or phone number and try again.' });
     }
     if (recipient.id === req.userId) {

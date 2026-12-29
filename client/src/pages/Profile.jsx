@@ -17,6 +17,7 @@ import { APP_VERSION } from '../version';
 import { getWorkoutColor } from '../utils/workoutColors';
 import { signInWithProvider, finishSocialAccountDeletion, signOutSocial, isSocialCancel } from '../utils/socialAuth';
 import PasswordInput from '../components/PasswordInput';
+import BlockedPeople from '../components/BlockedPeople';
 
 import { useFeatureFlag, FF_COMMUNITY } from '../utils/featureFlags';
 import { COMMUNITY_SHARE_CATEGORIES, applyCommunityToggle } from '../utils/communitySharing';
@@ -1044,6 +1045,8 @@ export default function Profile() {
                   </div>
                   <p className="text-[11px] text-white/40 leading-snug pl-[1px]">Push notification when someone applauds your activity</p>
                 </div>
+
+                <BlockedPeople />
 
                 {communitySharingError && (
                   <p className="text-[11px] text-red-400 leading-snug">{communitySharingError}</p>

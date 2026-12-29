@@ -983,7 +983,7 @@ router.get('/export-data', authMiddleware, async (req, res) => {
       programs, templates, sessions, schedule, pbs, metrics,
       aiUsage, feedback, challengeEntries, pageVisits, loginHistory,
       deviceTokens, trainerClients, trainerApplications, trainerRequests, subscriptions,
-      sharesSent, sharesReceived, customExercises,
+      sharesSent, sharesReceived, customExercises, communityBlocks, communityReports,
     ] = await Promise.all([
       pool.query('SELECT id, name, description, created_at FROM programs WHERE user_id = $1 ORDER BY created_at', [userId]),
       pool.query('SELECT t.id, t.name, t.program_id, t.is_rest, t.sort_order FROM templates t JOIN programs p ON t.program_id = p.id WHERE p.user_id = $1 ORDER BY t.id', [userId]),
@@ -1009,6 +1009,8 @@ router.get('/export-data', authMiddleware, async (req, res) => {
       pool.query('SELECT recipient_id, type, template_id, source_program_id, status, created_at FROM shared_programs WHERE sender_id = $1 ORDER BY created_at', [userId]).catch(() => ({ rows: [] })),
       pool.query('SELECT sender_id, type, template_id, source_program_id, status, created_at FROM shared_programs WHERE recipient_id = $1 ORDER BY created_at', [userId]).catch(() => ({ rows: [] })),
       pool.query('SELECT id, name, muscle, tags, created_at FROM exercises WHERE created_by = $1 ORDER BY created_at', [userId]).catch(() => ({ rows: [] })),
+      pool.query('SELECT blocked_id, created_at FROM community_blocks WHERE blocker_id = $1 ORDER BY created_at', [userId]).catch(() => ({ rows: [] })),
+      pool.query('SELECT item_type, item_id, reason, details, status, created_at FROM community_reports WHERE reporter_id = $1 ORDER BY created_at', [userId]).catch(() => ({ rows: [] })),
     ]);
 
     const exportData = {
@@ -1046,6 +1048,8 @@ router.get('/export-data', authMiddleware, async (req, res) => {
       sharesSent: sharesSent.rows,
       sharesReceived: sharesReceived.rows,
       customExercises: customExercises.rows,
+      communityBlocks: communityBlocks.rows,
+      communityReports: communityReports.rows,
     };
 
     res.setHeader('Content-Disposition', `attachment; filename="replab-data-${new Date().toISOString().slice(0, 10)}.json"`);

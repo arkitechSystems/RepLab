@@ -14,7 +14,7 @@
 // - /workouts/* dashboard forms — redirect back with a message instead of 400.
 
 import { z } from 'zod';
-import { COMMUNITY_ITEM_TYPES } from '../communityItems.js';
+import { COMMUNITY_ITEM_TYPES, REPORT_REASONS } from '../communityItems.js';
 import {
   id, optionalId, optionalText, optionalTextish, MAX_NAME_LEN, MAX_DESCRIPTION_LEN,
 } from '../validation.js';
@@ -191,6 +191,13 @@ export const communitySettingsBody = z.looseObject({
 
 export const communityNotificationsBody = z.looseObject({
   likes: z.boolean({ error: 'likes must be a boolean' }),
+});
+
+// POST /community/reports
+export const communityReportBody = z.looseObject({
+  itemKey: z.string({ error: 'Invalid item' }).max(40, 'Invalid item'),
+  reason: z.string({ error: 'Pick a reason' }).refine((r) => Object.hasOwn(REPORT_REASONS, r), 'Pick a reason'),
+  details: z.string({ error: 'details must be text' }).trim().max(500, 'Details must be 500 characters or fewer').nullable().optional(),
 });
 
 // ── Feed reactions (PUT /feed-reactions) ──

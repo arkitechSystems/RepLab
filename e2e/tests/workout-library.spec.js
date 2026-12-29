@@ -45,7 +45,7 @@ test('any user can open Featured Workouts; Browse Library still opens the librar
   await expect(page.getByRole('link', { name: 'Download PDF' })).toBeVisible();
   await page.goto('/pre-gym');
   await page.waitForURL(/\/app$/);
-  // Community is owner-only until it has Report and Block.
+  // Community is owner-only: see docs/community-moderation.md for what is left.
   await page.goto('/community');
   await page.waitForURL(/\/app$/);
   await page.goto('/utilities');

@@ -35,6 +35,20 @@ vi.mock('../email.js', () => ({
   sendPasswordResetEmail: vi.fn(),
   sendNewSignupNotification: vi.fn(),
   sendDailySummaryEmail: vi.fn(),
+  sendCommunityReportEmail: vi.fn(),
+}));
+
+// Report and Block queries; the real SQL is covered in communityModeration.test.js.
+vi.mock('../communityModeration.js', () => ({
+  createReport: vi.fn(),
+  listBlocks: vi.fn(),
+  blockUser: vi.fn(),
+  unblockUser: vi.fn(),
+  isBlockedBetween: vi.fn().mockResolvedValue(false),
+  listReports: vi.fn(),
+  countOpenReports: vi.fn(),
+  reviewReport: vi.fn(),
+  REPORT_ACTIONS: new Set(),
 }));
 
 // Mock Sentry so it doesn't initialize
@@ -168,6 +182,8 @@ const { default: db } = await import('../db.js');
 const { verifyFirebaseIdToken } = await import('../firebaseAuth.js');
 const { default: pool } = await import('../dbPool.js');
 const { notifyCommunityLike } = await import('../communityLikeNotifier.js');
+const moderation = await import('../communityModeration.js');
+const { sendCommunityReportEmail } = await import('../email.js');
 
 // --- Helpers ---
 
@@ -1122,7 +1138,7 @@ describe('Community Likes', () => {
 
     expect(res.status).toBe(200);
     expect(res.body).toEqual({ liked: true, likeCount: 3 });
-    expect(db.getCommunityItem).toHaveBeenCalledWith('pr', 42);
+    expect(db.getCommunityItem).toHaveBeenCalledWith('pr', 42, 1);
     expect(db.likeCommunityItem).toHaveBeenCalledWith(1, 'pr', 42, 2);
     expect(notifyCommunityLike).toHaveBeenCalledWith(1, PR_ITEM);
   });
@@ -1196,8 +1212,73 @@ describe('Community Likes', () => {
       .put('/community/likes/st-3')
       .set('Authorization', authHeader(1));
     expect(res.status).toBe(200);
-    expect(db.getCommunityItem).toHaveBeenCalledWith('streak', 3);
+    expect(db.getCommunityItem).toHaveBeenCalledWith('streak', 3, 1);
     expect(db.likeCommunityItem).toHaveBeenCalledWith(1, 'streak', 3, 2);
+  });
+});
+
+describe('Community report and block', () => {
+  const PR_ITEM = { type: 'pr', id: 42, ownerId: 2, exercise: 'Bench Press', weight: 225, reps: 3 };
+  const report = (body) => request(app).post('/community/reports').set('Authorization', authHeader(1)).send(body);
+  const block = (method, id) => request(app)[method](`/community/blocks/${id}`).set('Authorization', authHeader(1));
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    mockAuthPoolQuery(1);
+  });
+
+  it('saves a report and emails the admin only the first time', async () => {
+    db.getCommunityItem.mockResolvedValue(PR_ITEM);
+    moderation.createReport.mockResolvedValueOnce({ created: true, report: { id: 9 } }).mockResolvedValueOnce({ created: false });
+
+    const res = await report({ itemKey: 'pr-42', reason: 'spam', details: '  fake  ' });
+    expect(res.status).toBe(201);
+    expect(moderation.createReport).toHaveBeenCalledWith(1, PR_ITEM, { reason: 'spam', details: 'fake' });
+    expect(sendCommunityReportEmail).toHaveBeenCalledWith({ id: 9 });
+
+    expect((await report({ itemKey: 'pr-42', reason: 'spam' })).status).toBe(201);
+    expect(sendCommunityReportEmail).toHaveBeenCalledTimes(1);
+  });
+
+  it('refuses bad reports, your own activity and activity you cannot see', async () => {
+    expect((await report({ itemKey: 'nope', reason: 'spam' })).status).toBe(400);
+    expect((await report({ itemKey: 'pr-42', reason: 'toString' })).status).toBe(400);
+    expect((await report({ itemKey: 'pr-42', reason: 'other', details: 'x'.repeat(501) })).status).toBe(400);
+    db.getCommunityItem.mockResolvedValue({ ...PR_ITEM, ownerId: 1 });
+    expect((await report({ itemKey: 'pr-42', reason: 'spam' })).status).toBe(403);
+    db.getCommunityItem.mockResolvedValue(null);
+    expect((await report({ itemKey: 'pr-42', reason: 'spam' })).status).toBe(404);
+    expect(moderation.createReport).not.toHaveBeenCalled();
+  });
+
+  it('blocks, lists and unblocks', async () => {
+    moderation.blockUser.mockResolvedValue(true);
+    moderation.listBlocks.mockResolvedValue([{ id: 2, name: 'jane', photoUrl: null }]);
+    expect((await block('put', 2)).body).toEqual({ blocked: true });
+    expect(moderation.blockUser).toHaveBeenCalledWith(1, 2);
+    const list = await request(app).get('/community/blocks').set('Authorization', authHeader(1));
+    expect(list.body.users).toHaveLength(1);
+    expect((await block('delete', 2)).body).toEqual({ blocked: false });
+    expect(moderation.unblockUser).toHaveBeenCalledWith(1, 2);
+  });
+
+  it('refuses blocking yourself, a missing user or a bad id', async () => {
+    expect((await block('put', 1)).status).toBe(400);
+    expect((await block('put', 'abc')).status).toBe(400);
+    expect((await block('put', '99999999999')).status).toBe(400);
+    moderation.blockUser.mockResolvedValue(false);
+    expect((await block('put', 77)).status).toBe(404);
+  });
+
+  it('a blocked person looks missing when sharing with them', async () => {
+    pool.query
+      .mockResolvedValueOnce({ rows: [{ id: 1, token_version: 0 }] })
+      .mockResolvedValueOnce({ rows: [{ id: 99, name: 'Push Day', user_id: null }] });
+    db.findUserByUsernameOrEmail.mockResolvedValue({ id: 2, first_name: 'Jane', username: 'jane' });
+    moderation.isBlockedBetween.mockResolvedValueOnce(true);
+    const res = await request(app).post('/sharing/invite').set('Authorization', authHeader(1))
+      .send({ templateId: 99, recipientIdentifier: 'jane' });
+    expect(res.status).toBe(404);
   });
 });
 

@@ -76,6 +76,11 @@ const DEPENDENT_TABLES = [
   ['community_likes', 'owner_user_id'],
   ['community_like_notices', 'user_id'],
   ['community_like_notices', 'owner_user_id'],
+  ['community_blocks', 'blocker_id'],
+  ['community_blocks', 'blocked_id'],
+  ['community_reports', 'reporter_id'],
+  ['community_reports', 'owner_user_id'],
+  ['community_removed_items', 'owner_user_id'],
   ['user_identities', 'user_id'],
   ['exercise_favorites', 'user_id'],
   ['trainer_profiles', 'user_id'],
@@ -422,6 +427,18 @@ describeIfDb('db.deleteUser cascade (integration)', () => {
     );
     await pool.query(
       `INSERT INTO community_like_notices (user_id, item_type, item_id, owner_user_id) VALUES ($1, 'custom', 1, $1)`,
+      [testUserId]
+    );
+
+    // Community report and block — CASCADEd from either side.
+    await pool.query('INSERT INTO community_blocks (blocker_id, blocked_id) VALUES ($1, $1)', [testUserId]);
+    await pool.query(
+      `INSERT INTO community_reports (reporter_id, owner_user_id, item_type, item_id, reason)
+       VALUES ($1, $1, 'pr', 1, 'spam')`,
+      [testUserId]
+    );
+    await pool.query(
+      `INSERT INTO community_removed_items (item_type, item_id, owner_user_id) VALUES ('cascade-test', 1, $1)`,
       [testUserId]
     );
 

@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import StickyHeader from '../components/StickyHeader';
+import CommunityItemMenu from '../components/CommunityItemMenu';
 import { api } from '../api';
 import { loadPathOrSaved } from '../queries/data';
 import { track } from '../utils/analytics';
@@ -188,7 +189,7 @@ function ActivityTicker({ messages }) {
   );
 }
 
-function CommunityTimeline({ items, onToggleLike, highlightId }) {
+function CommunityTimeline({ items, onToggleLike, onOpenMenu, highlightId }) {
   if (!items || items.length === 0) {
     return (
       <div>
@@ -266,8 +267,21 @@ function CommunityTimeline({ items, onToggleLike, highlightId }) {
                     </p>
                   </>
                 )}
-                <div className="mt-2">
+                <div className="mt-2 flex items-center justify-between min-h-[1px]">
                   <ApplauseButton item={item} onToggle={onToggleLike} />
+                  {!item.isMine && (
+                    <button
+                      type="button"
+                      onClick={() => onOpenMenu(item)}
+                      aria-label={`Report or block ${item.author}`}
+                      aria-haspopup="dialog"
+                      className="-my-2 -mr-2 p-2 text-white/40 active:text-white transition-colors"
+                    >
+                      <svg className="w-5 h-5" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                        <circle cx="5" cy="12" r="1.7" /><circle cx="12" cy="12" r="1.7" /><circle cx="19" cy="12" r="1.7" />
+                      </svg>
+                    </button>
+                  )}
                 </div>
               </div>
             );
@@ -287,6 +301,8 @@ export default function Community() {
   const [highlightId, setHighlightId] = useState(null);
   // Items with a like/unlike request in flight — ignore taps until it settles.
   const pendingLikes = useRef(new Set());
+  // Item whose Report / Block menu is open.
+  const [menuItem, setMenuItem] = useState(null);
 
   useEffect(() => { window.scrollTo(0, 0); }, []);
 
@@ -338,6 +354,13 @@ export default function Community() {
     } finally {
       pendingLikes.current.delete(item.id);
     }
+  }
+
+  // Reported or blocked: take it off the screen now, then reload so the saved
+  // copy (shown offline) doesn't bring it back.
+  function hideItems(matches) {
+    setFeed((f) => ({ ...f, items: f.items.filter((i) => !matches(i)) }));
+    loadPathOrSaved('/community/feed').catch(() => {});
   }
 
   const items = useMemo(() => {
@@ -417,9 +440,18 @@ export default function Community() {
         {loading ? (
           <p className="text-[12px] text-white/40 font-light py-8 text-center">Loading activity…</p>
         ) : (
-          <CommunityTimeline items={items} onToggleLike={toggleLike} highlightId={highlightId} />
+          <CommunityTimeline items={items} onToggleLike={toggleLike} onOpenMenu={setMenuItem} highlightId={highlightId} />
         )}
       </div>
+
+      {menuItem && (
+        <CommunityItemMenu
+          item={menuItem}
+          onClose={() => setMenuItem(null)}
+          onReported={(item) => hideItems((i) => i.id === item.id)}
+          onBlocked={(item) => hideItems((i) => i.userId === item.userId)}
+        />
+      )}
     </div>
   );
 }

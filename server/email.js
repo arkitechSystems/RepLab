@@ -655,3 +655,33 @@ export async function sendTrainerRequestEmail(email, { trainerName, clientName, 
     console.error('Trainer request email failed:', err.message);
   }
 }
+
+// Someone reported a Community item (communityModeration.js). Goes to the
+// admin, linking to the page where it's removed or dismissed. Apple expects
+// reports to be acted on within 24 hours.
+export async function sendCommunityReportEmail({ ownerName, summary, reason, details }) {
+  if (!process.env.RESEND_API_KEY || !process.env.ADMIN_EMAIL) {
+    console.log('Skipping community report email: RESEND_API_KEY or ADMIN_EMAIL not set');
+    return;
+  }
+  const line = (label, value) => `<p style="font-size:15px;line-height:1.6;margin:0 0 8px;"><strong>${label}:</strong> ${escapeEmailText(value)}</p>`;
+  try {
+    await deliver(new Resend(process.env.RESEND_API_KEY), {
+      from: config.EMAIL_FROM_TRANSACTIONAL,
+      to: process.env.ADMIN_EMAIL,
+      subject: 'RepLab Community: new report to review',
+      html: `
+        <div style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; max-width: 560px; margin: 0 auto; padding: 32px 20px;">
+          <h2 style="margin:0 0 16px;">New Community report</h2>
+          ${line('Person', ownerName)}
+          ${line('Activity', summary)}
+          ${line('Reason', reason)}
+          ${details ? line('Details', details) : ''}
+          <p style="margin:24px 0;"><a href="${config.APP_URL}/admin/community-reports" style="background:#ef4444;color:#fff;text-decoration:none;font-weight:700;padding:14px 28px;border-radius:8px;">Review it</a></p>
+          <p style="font-size:13px;color:#666;">Apple expects reports to be reviewed within 24 hours.</p>
+        </div>`,
+    });
+  } catch (err) {
+    console.error('Community report email failed:', err.message);
+  }
+}

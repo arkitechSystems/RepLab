@@ -61,6 +61,11 @@ When a user-facing flow, button label or route changes, update the matching FAQ 
 "Show me" route) in that file too, then run `npm test` in `client/` (every question must still find itself).
 Don't mention owner-only features (Challenges, Trainer Central, Community, Will's Beginner Program) there.
 
+## Community: before opening it to everyone
+
+Report and Block are built; Community is still owner-only. `docs/community-moderation.md` has how they work
+and the checklist to finish first.
+
 ## Next project: functionality improvement plan
 
 `docs/functionality-improvement-plan.md` — replace hand-built backend code with tested libraries,

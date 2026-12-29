@@ -22,6 +22,7 @@ export const FF_TRAINERS = 'trainers';
 export const FF_BEGINNER = 'beginner';
 // Community feed: hidden 2026-12-29 until it has Report and Block (Apple guideline
 // 1.2 and Google's user-content rule require them).
+// Report and Block were built 2026-12-29; what is left: docs/community-moderation.md.
 export const FF_COMMUNITY = 'community';
 
 // Owner accounts see every gated section.

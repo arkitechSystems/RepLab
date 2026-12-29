@@ -14,6 +14,8 @@ import { evaluateAndMaybeNotify as evaluateStreakReminder } from '../streakRemin
 import { validateBody } from '../validation.js';
 import { platformLabel } from '../signupPlatform.js';
 import { TRAINER_TYPES, cleanTrainerTypes } from '../trainerTypes.js';
+import { REPORT_REASONS } from '../communityItems.js';
+import { listReports, countOpenReports, reviewReport, REPORT_ACTIONS } from '../communityModeration.js';
 import {
   staffCreateExerciseBody, staffCreateProgramBody, adminResetPasswordBody, exerciseVideoBody,
   exerciseAddBody, exerciseRenameBody, codeErrorUpdateBody,
@@ -400,6 +402,7 @@ function adminPage(title, body) {
     <a href="/admin/trainers"${title === 'Trainer Central' ? ' class="active"' : ''}>Trainer Central</a>
     <a href="/admin/correspondence"${title === 'User Correspondence' ? ' class="active"' : ''}>Correspondence</a>
     <a href="/admin/feedback"${title === 'Feedback' ? ' class="active"' : ''}>Feedback</a>
+    <a href="/admin/community-reports"${title === 'Community Reports' ? ' class="active"' : ''}>Community Reports</a>
     <a href="/admin/retention"${title === 'Retention' ? ' class="active"' : ''}>Retention</a>
     <a href="/admin/active"${title === 'Active Users' ? ' class="active"' : ''}>Active Users</a>
     <a href="/admin/referrals"${title === 'Referrals' ? ' class="active"' : ''}>Referrals</a>
@@ -768,6 +771,11 @@ router.get('/', adminAuth, async (req, res) => {
       <div class="card-icon">${ICONS.chat}</div>
       <div class="card-title">Feedback</div>
       <div class="card-desc">View bug reports and improvement ideas submitted by users.</div>
+    </a>
+    <a class="card glass" href="/admin/community-reports">
+      <div class="card-icon">${ICONS.chat}</div>
+      <div class="card-title">Community Reports</div>
+      <div class="card-desc">Review activity users reported in the RepLab Community.</div>
     </a>
     <a class="card glass" href="/admin/pro-waiting-list">
       <div class="card-icon">${ICONS.clipboard}</div>
@@ -1499,6 +1507,61 @@ router.get('/feedback', adminAuth, async (req, res) => {
   </table>
   </div>
   ${helpBlock('The Feedback page displays every bug report and improvement idea submitted by users through the Send Feedback form in their Profile tab. Each submission is saved to your database with the user\'s name, the type of feedback (Bug Report or Improvement Idea), their full message, and the date and time it was submitted. Feedback is not visible to other users — only you can see it here. Use this page to prioritize which bugs to fix and which features to build next based on real user input. The stats at the top give you a quick breakdown of total submissions, bug reports, and ideas. This replaced the old FormSubmit integration, so all feedback is now stored internally and never leaves your server.')}`));
+  } catch (err) {
+    console.error(err);
+    res.status(500).json({ error: 'Internal server error' });
+  }
+});
+
+// ============================================================
+// Community reports — what users reported in the RepLab Community, and the
+// buttons that act on it (see communityModeration.js for what each one does).
+// ============================================================
+router.get('/community-reports', adminAuth, async (req, res) => {
+  try {
+    const status = req.query.status === 'reviewed' ? 'reviewed' : 'open';
+    const [reports, openCount] = await Promise.all([listReports(status), countOpenReports()]);
+    const button = (r, action, label, color) => `<form method="POST" action="/admin/community-reports/${r.id}/${action}" style="display:inline-block;margin:2px;"><button type="submit" style="padding:6px 12px;border-radius:6px;border:1px solid ${color};background:transparent;color:${color};font-size:12px;font-weight:700;cursor:pointer;font-family:inherit;">${label}</button></form>`;
+    const OUTCOME = { removed: 'Activity removed', suspended: 'Person removed', dismissed: 'Left up' };
+    const rows = reports.map((r) => `<tr>
+        <td>${r.owner_photo ? `<img src="${esc(r.owner_photo)}" alt="" style="width:36px;height:36px;border-radius:50%;object-fit:cover;vertical-align:middle;margin-right:8px;">` : ''}${esc(r.owner_name)}${r.current_name !== r.owner_name ? `<br><span style="color:#888;">now ${esc(r.current_name)}</span>` : ''}</td>
+        <td>${esc(r.summary)}</td>
+        <td>${esc(REPORT_REASONS[r.reason] || r.reason)}${r.details ? `<br><span style="color:#888;">${esc(r.details)}</span>` : ''}</td>
+        <td>${esc(r.reporter_name)}</td>
+        <td>${new Date(r.created_at).toLocaleString('en-US', { timeZone: 'America/Chicago', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })}</td>
+        <td>${r.status === 'open'
+          ? button(r, 'remove', 'Remove activity', '#f87171') + button(r, 'suspend', 'Remove person from Community', '#ef4444') + button(r, 'dismiss', 'Leave it up', '#9ca3af')
+          : `${OUTCOME[r.status]}${r.status === 'dismissed' ? '' : button(r, 'restore', 'Undo', '#9ca3af')}`}</td>
+      </tr>`).join('');
+    const tab = (key, label) => `<a href="?status=${key}" style="margin-right:16px;${status === key ? 'color:#ef4444;font-weight:700;' : 'color:#888;'}">${label}</a>`;
+    res.send(adminPage('Community Reports', `
+  <div class="breadcrumb"><a href="/admin">Dashboard</a> / Community Reports</div>
+  <div class="header">
+    <h1>Admin Dashboard</h1>
+    <h2>Community Reports</h2>
+  </div>
+  <p style="margin-bottom:16px;">${tab('open', `To review (${openCount})`)}${tab('reviewed', 'Reviewed')}</p>
+  <div class="glass table-wrap" style="border-radius:16px;">
+  <table>
+    <thead><tr><th>Person</th><th>Activity</th><th>Reason</th><th>Reported by</th><th>When (Central)</th><th>Action</th></tr></thead>
+    <tbody>${rows || '<tr><td colspan="6" style="text-align:center;color:rgba(255,255,255,0.3);">Nothing here</td></tr>'}</tbody>
+  </table>
+  </div>
+  ${helpBlock('Users report activity from the menu on each item in the RepLab Community. A reported item disappears for the person who reported it right away, and stays visible to everyone else until you act on it here. Remove activity takes that one item out of the feed for everyone. Remove person from Community hides everything that person shares and closes the Community to them; the rest of their account is untouched. Leave it up closes the report with no change. Undo, on the Reviewed tab, puts the activity (and the person) back. You get an email for each new report. Apple expects reports to be reviewed within 24 hours.')}`));
+  } catch (err) {
+    console.error(err);
+    res.status(500).json({ error: 'Internal server error' });
+  }
+});
+
+router.post('/community-reports/:id/:action', adminAuth, async (req, res) => {
+  try {
+    const id = Number(req.params.id);
+    if (!Number.isInteger(id) || id <= 0 || id > 2147483647 || !REPORT_ACTIONS.has(req.params.action)) {
+      return res.status(400).json({ error: 'Invalid request' });
+    }
+    if (!(await reviewReport(id, req.params.action))) return res.status(404).json({ error: 'Report not found' });
+    res.redirect('/admin/community-reports');
   } catch (err) {
     console.error(err);
     res.status(500).json({ error: 'Internal server error' });

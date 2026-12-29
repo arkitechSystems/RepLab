@@ -2,9 +2,11 @@ import { Router } from 'express';
 import db from '../db.js';
 import { authMiddleware } from '../middleware/auth.js';
 import { validateBody } from '../validation.js';
-import { communitySettingsBody, communityNotificationsBody, RETIRED_COMMUNITY_SETTING_KEYS } from '../schemas/misc.js';
+import { communitySettingsBody, communityNotificationsBody, communityReportBody, RETIRED_COMMUNITY_SETTING_KEYS } from '../schemas/misc.js';
 import { parseCommunityItemKey } from '../communityItems.js';
 import { notifyCommunityLike } from '../communityLikeNotifier.js';
+import { createReport, listBlocks, blockUser, unblockUser } from '../communityModeration.js';
+import { sendCommunityReportEmail } from '../email.js';
 
 const router = Router();
 
@@ -68,7 +70,7 @@ router.put('/likes/:itemKey', authMiddleware, async (req, res) => {
   try {
     const key = parseCommunityItemKey(req.params.itemKey);
     if (!key) return res.status(400).json({ error: 'Invalid item' });
-    const item = await db.getCommunityItem(key.type, key.id);
+    const item = await db.getCommunityItem(key.type, key.id, req.userId);
     if (!item) return res.status(404).json({ error: 'That activity is no longer available' });
     if (item.ownerId === req.userId) {
       return res.status(403).json({ error: "You can't like your own activity" });
@@ -111,6 +113,72 @@ router.put('/notifications', authMiddleware, validateBody(communityNotifications
   try {
     const { likes } = req.body;
     res.json(await db.setCommunityLikeNotifications(req.userId, likes));
+  } catch (err) {
+    console.error(err);
+    res.status(500).json({ error: 'Internal server error' });
+  }
+});
+
+// POST /community/reports  body: { itemKey, reason, details? }
+// The item disappears for the reporter right away and the admin is emailed;
+// see /admin/community-reports. Reporting the same item again is harmless.
+router.post('/reports', authMiddleware, validateBody(communityReportBody), async (req, res) => {
+  try {
+    const { itemKey, reason, details } = req.body;
+    const key = parseCommunityItemKey(itemKey);
+    if (!key) return res.status(400).json({ error: 'Invalid item' });
+    const item = await db.getCommunityItem(key.type, key.id, req.userId);
+    if (!item) return res.status(404).json({ error: 'That activity is no longer available' });
+    if (item.ownerId === req.userId) {
+      return res.status(403).json({ error: "You can't report your own activity" });
+    }
+    const { created, report } = await createReport(req.userId, item, { reason, details: details || '' });
+    // Fire-and-forget; the email logs its own failures.
+    if (created) sendCommunityReportEmail(report);
+    res.status(201).json({ reported: true });
+  } catch (err) {
+    console.error(err);
+    res.status(500).json({ error: 'Internal server error' });
+  }
+});
+
+// GET /community/blocks -> { users: [{ id, name, photoUrl }] } this user blocked
+router.get('/blocks', authMiddleware, async (req, res) => {
+  try {
+    res.json({ users: await listBlocks(req.userId) });
+  } catch (err) {
+    console.error(err);
+    res.status(500).json({ error: 'Internal server error' });
+  }
+});
+
+function parseUserId(value) {
+  const id = /^\d{1,10}$/.test(value) ? Number(value) : 0;
+  return id > 0 && id <= 2147483647 ? id : null;
+}
+
+// PUT /community/blocks/:userId — block (idempotent). Hides each person from
+// the other in the feed and in sharing; the blocked person isn't told.
+router.put('/blocks/:userId', authMiddleware, async (req, res) => {
+  try {
+    const id = parseUserId(req.params.userId);
+    if (!id) return res.status(400).json({ error: 'Invalid user' });
+    if (id === req.userId) return res.status(400).json({ error: "You can't block yourself" });
+    if (!(await blockUser(req.userId, id))) return res.status(404).json({ error: 'User not found' });
+    res.json({ blocked: true });
+  } catch (err) {
+    console.error(err);
+    res.status(500).json({ error: 'Internal server error' });
+  }
+});
+
+// DELETE /community/blocks/:userId — unblock (no-op if not blocked).
+router.delete('/blocks/:userId', authMiddleware, async (req, res) => {
+  try {
+    const id = parseUserId(req.params.userId);
+    if (!id) return res.status(400).json({ error: 'Invalid user' });
+    await unblockUser(req.userId, id);
+    res.json({ blocked: false });
   } catch (err) {
     console.error(err);
     res.status(500).json({ error: 'Internal server error' });

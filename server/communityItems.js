@@ -28,3 +28,13 @@ export function parseCommunityItemKey(key) {
 export function communityItemKey(type, id) {
   return `${TYPE_TO_PREFIX[type]}-${id}`;
 }
+
+// Reason keys the app sends, with the wording shown in the admin and email.
+// Keep in step with REASONS in client/src/components/CommunityItemMenu.jsx.
+export const REPORT_REASONS = {
+  offensive: 'Offensive or inappropriate',
+  harassment: 'Harassment or bullying',
+  profile: 'Offensive username or photo',
+  spam: 'Spam or fake',
+  other: 'Something else',
+};

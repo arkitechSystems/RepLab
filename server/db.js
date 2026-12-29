@@ -445,6 +445,32 @@ function communityVisibleSql(userCol, category, timeExprs) {
           )`;
 }
 
+// SQL predicate: true when moderation lets `viewerParam` see this item (see
+// communityModeration.js). Hidden when an admin removed the item, either
+// person is suspended from the Community, either has blocked the other, or the
+// viewer reported it. A NULL viewer only gets the first two checks.
+// All arguments are code constants, never user input.
+function communityAllowedSql(userCol, category, idCol, viewerParam) {
+  const viewer = `${viewerParam}::int`;
+  return `NOT EXISTS (
+            SELECT 1 FROM community_removed_items cri
+             WHERE cri.item_type = '${category}' AND cri.item_id = ${idCol}
+          )
+          AND NOT EXISTS (
+            SELECT 1 FROM users csu
+             WHERE csu.id IN (${userCol}, ${viewer}) AND csu.community_suspended_at IS NOT NULL
+          )
+          AND NOT EXISTS (
+            SELECT 1 FROM community_blocks cb
+             WHERE (cb.blocker_id = ${viewer} AND cb.blocked_id = ${userCol})
+                OR (cb.blocker_id = ${userCol} AND cb.blocked_id = ${viewer})
+          )
+          AND NOT EXISTS (
+            SELECT 1 FROM community_reports cr
+             WHERE cr.reporter_id = ${viewer} AND cr.item_type = '${category}' AND cr.item_id = ${idCol}
+          )`;
+}
+
 // Counts users by signup platform, always in the same order with every
 // platform listed (zeros included): [{ platform, label, count }] for
 // 'ios', 'android', 'web', then null = Unknown. Rows carry signup_platform
@@ -2687,6 +2713,11 @@ const db = {
        LEFT JOIN programs p ON p.id = sp.source_program_id
        LEFT JOIN templates t ON t.id = sp.template_id
        WHERE sp.recipient_id = $1 AND sp.status = 'pending'
+         AND NOT EXISTS (
+           SELECT 1 FROM community_blocks cb
+            WHERE (cb.blocker_id = $1 AND cb.blocked_id = sp.sender_id)
+               OR (cb.blocker_id = sp.sender_id AND cb.blocked_id = $1)
+         )
        ORDER BY sp.created_at DESC`,
       [userId]
     );
@@ -2965,7 +2996,7 @@ const db = {
   // author in `authors` rather than repeated per item. Emails are never
   // selected.
   async getCommunityFeed({ limit = 50, sinceDays = 30, viewerId = null } = {}) {
-    const params = [sinceDays, limit];
+    const params = [sinceDays, limit, viewerId];
 
     // Latest PR per (user, exercise) in the window, with delta vs that
     // user's prior best on the same exercise (mirrors the old client logic).
@@ -2991,6 +3022,7 @@ const db = {
          FROM recent r
         WHERE r.rn = 1
           AND ${communityVisibleSql('r.user_id', 'pr', ['r.achieved_at'])}
+          AND ${communityAllowedSql('r.user_id', 'pr', 'r.id', '$3')}
         ORDER BY r.achieved_at DESC
         LIMIT $2`,
       params
@@ -3003,6 +3035,7 @@ const db = {
          LEFT JOIN program_name_abbreviations pna ON pna.full_name = ps.program_name
         WHERE ps.started_at >= NOW() - ($1::int * INTERVAL '1 day')
           AND ${communityVisibleSql('ps.user_id', 'program', ['ps.started_at'])}
+          AND ${communityAllowedSql('ps.user_id', 'program', 'ps.id', '$3')}
         ORDER BY ps.started_at DESC
         LIMIT $2`,
       params
@@ -3017,6 +3050,7 @@ const db = {
          LEFT JOIN program_name_abbreviations pna ON pna.full_name = pc.program_name
         WHERE pc.completed_at >= NOW() - ($1::int * INTERVAL '1 day')
           AND ${communityVisibleSql('pc.user_id', 'programComplete', ['pc.completed_at'])}
+          AND ${communityAllowedSql('pc.user_id', 'programComplete', 'pc.id', '$3')}
         ORDER BY pc.completed_at DESC
         LIMIT $2`,
       params
@@ -3028,6 +3062,7 @@ const db = {
          FROM streak_milestones sm
         WHERE sm.created_at >= NOW() - ($1::int * INTERVAL '1 day')
           AND ${communityVisibleSql('sm.user_id', 'streak', ['sm.created_at'])}
+          AND ${communityAllowedSql('sm.user_id', 'streak', 'sm.id', '$3')}
         ORDER BY sm.created_at DESC
         LIMIT $2`,
       params
@@ -3119,36 +3154,41 @@ const db = {
   // One community item, only if it's currently shown to others in the feed:
   // within the like window and allowed by the owner's sharing settings (same
   // communityVisibleSql rules as getCommunityFeed). Returns the owner plus
-  // the fields the feed displays (used for like push text), or null.
-  async getCommunityItem(type, id) {
+  // the fields the feed displays (used for like push text), or null. With a
+  // viewerId, also null when that viewer can't see it (blocked, reported).
+  async getCommunityItem(type, id, viewerId = null) {
     const since = `NOW() - (${COMMUNITY_LIKE_MAX_DAYS} * INTERVAL '1 day')`;
     let sql;
     if (type === 'pr') {
       sql = `SELECT pb.user_id, pb.exercise_name, pb.best_weight, pb.best_reps
                FROM personal_bests pb
               WHERE pb.id = $1 AND pb.achieved_at >= ${since}
-                AND ${communityVisibleSql('pb.user_id', 'pr', ['pb.achieved_at'])}`;
+                AND ${communityVisibleSql('pb.user_id', 'pr', ['pb.achieved_at'])}
+                AND ${communityAllowedSql('pb.user_id', 'pr', 'pb.id', '$2')}`;
     } else if (type === 'program') {
       sql = `SELECT ps.user_id, COALESCE(pna.short_name, ps.program_name) AS program_name
                FROM program_starts ps
                LEFT JOIN program_name_abbreviations pna ON pna.full_name = ps.program_name
               WHERE ps.id = $1 AND ps.started_at >= ${since}
-                AND ${communityVisibleSql('ps.user_id', 'program', ['ps.started_at'])}`;
+                AND ${communityVisibleSql('ps.user_id', 'program', ['ps.started_at'])}
+                AND ${communityAllowedSql('ps.user_id', 'program', 'ps.id', '$2')}`;
     } else if (type === 'programComplete') {
       sql = `SELECT pc.user_id, COALESCE(pna.short_name, pc.program_name) AS program_name
                FROM program_completions pc
                LEFT JOIN program_name_abbreviations pna ON pna.full_name = pc.program_name
               WHERE pc.id = $1 AND pc.completed_at >= ${since}
-                AND ${communityVisibleSql('pc.user_id', 'programComplete', ['pc.completed_at'])}`;
+                AND ${communityVisibleSql('pc.user_id', 'programComplete', ['pc.completed_at'])}
+                AND ${communityAllowedSql('pc.user_id', 'programComplete', 'pc.id', '$2')}`;
     } else if (type === 'streak') {
       sql = `SELECT sm.user_id, sm.milestone
                FROM streak_milestones sm
               WHERE sm.id = $1 AND sm.created_at >= ${since}
-                AND ${communityVisibleSql('sm.user_id', 'streak', ['sm.created_at'])}`;
+                AND ${communityVisibleSql('sm.user_id', 'streak', ['sm.created_at'])}
+                AND ${communityAllowedSql('sm.user_id', 'streak', 'sm.id', '$2')}`;
     } else {
       return null;
     }
-    const { rows } = await pool.query(sql, [id]);
+    const { rows } = await pool.query(sql, [id, viewerId]);
     const r = rows[0];
     if (!r) return null;
     return {
