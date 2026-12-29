@@ -454,6 +454,10 @@ test('Featured program: Add + puts one workout on the calendar, with the library
   await page.waitForURL('**/featured-session');
   await expect(page.getByText('Exercise 1 of', { exact: false })).toBeVisible({ timeout: 15_000 });
 
+  // The program decides the set types: shown on each set, not changeable.
+  await expect(page.getByText('WU', { exact: true }).first()).toBeVisible();
+  await expect(page.getByLabel(/^Set \d+ type$/)).toHaveCount(0);
+
   // From a week's page, onto the same day: warns first. Cancel keeps the day.
   await page.goto('/app'); // the same address again would just reload the open workout
   await page.goto('/featured-session');

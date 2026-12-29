@@ -1980,6 +1980,7 @@ export default function FeaturedWorkoutSession() {
               inputsLocked={isCompleted}
               onLockedTap={isCompleted ? showLocked : undefined}
               demoOpenByDefault
+              lockSetType
               aboveNotes={(() => {
                 // Finisher: the 2-minute clock sits in the card, above Add Notes.
                 const timed = ex.sets.find((s) => s.setTimerSeconds);

@@ -45,4 +45,10 @@ test('any user can open Featured Workouts; Browse Library still opens the librar
   await expect(page.getByRole('link', { name: 'Download PDF' })).toBeVisible();
   await page.goto('/pre-gym');
   await page.waitForURL(/\/app$/);
+  // Community is owner-only until it has Report and Block.
+  await page.goto('/community');
+  await page.waitForURL(/\/app$/);
+  await page.goto('/utilities');
+  await expect(page.getByText('HIIT Timer')).toBeVisible();
+  await expect(page.getByText('Community')).toHaveCount(0);
 });

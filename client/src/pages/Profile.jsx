@@ -18,6 +18,7 @@ import { getWorkoutColor } from '../utils/workoutColors';
 import { signInWithProvider, finishSocialAccountDeletion, signOutSocial, isSocialCancel } from '../utils/socialAuth';
 import PasswordInput from '../components/PasswordInput';
 
+import { useFeatureFlag, FF_COMMUNITY } from '../utils/featureFlags';
 import { COMMUNITY_SHARE_CATEGORIES, applyCommunityToggle } from '../utils/communitySharing';
 
 // Touch-reactive ticker for the Personal Records strip. Scrolls left at a
@@ -244,6 +245,7 @@ function HeightInput({ label, value, onChange }) {
 }
 
 export default function Profile() {
+  const communityUnlocked = useFeatureFlag(FF_COMMUNITY);
   const { user, logout, updateUser, setPassword: setAccountPassword } = useAuth();
   const confirmDialog = useConfirm();
   const showToast = useToast();
@@ -972,6 +974,7 @@ export default function Profile() {
                   Master off switches every category off; master on switches
                   them all back on. A category can be turned on by itself
                   (which turns the master back on). */}
+              {communityUnlocked && (
               <div className="pt-3 border-t border-white/10 -mx-6 px-6 space-y-4">
                 <p className="text-[10px] uppercase font-bold" style={{ color: 'rgba(255,255,255,0.4)', letterSpacing: '0.2em' }}>
                   RepLab Community
@@ -1046,6 +1049,7 @@ export default function Profile() {
                   <p className="text-[11px] text-red-400 leading-snug">{communitySharingError}</p>
                 )}
               </div>
+              )}
 
               {/* Other settings — non-session preferences (Bible verses,
                   future misc toggles). Same wrapper pattern as Workout
