@@ -219,6 +219,17 @@ function mockAuthPoolQuery(userId = 1) {
   pool.query.mockResolvedValue({ rows: [{ id: userId }] });
 }
 
+// Sharing: answers by query, not by position, so a leftover or stray query from
+// another test can't shift the answers (that failed on GitHub 2026-12-29).
+function mockSharedTemplate(template) {
+  pool.query.mockReset();
+  pool.query.mockImplementation(async (sql) => {
+    if (sql.includes('token_version FROM users')) return { rows: [{ id: 1, token_version: 0 }] };
+    if (sql.includes('FROM templates')) return { rows: [template] };
+    return { rows: [] };
+  });
+}
+
 // --- Tests ---
 
 describe('Auth Routes', () => {
@@ -1271,9 +1282,7 @@ describe('Community report and block', () => {
   });
 
   it('a blocked person looks missing when sharing with them', async () => {
-    pool.query
-      .mockResolvedValueOnce({ rows: [{ id: 1, token_version: 0 }] })
-      .mockResolvedValueOnce({ rows: [{ id: 99, name: 'Push Day', user_id: null }] });
+    mockSharedTemplate({ id: 99, name: 'Push Day', user_id: null });
     db.findUserByUsernameOrEmail.mockResolvedValue({ id: 2, first_name: 'Jane', username: 'jane' });
     moderation.isBlockedBetween.mockResolvedValueOnce(true);
     const res = await request(app).post('/sharing/invite').set('Authorization', authHeader(1))
@@ -1490,13 +1499,7 @@ describe('Security regressions', () => {
     });
 
     it('allows inviting to a global library template (user_id NULL)', async () => {
-      mockAuthPoolQuery(1);
-      // First pool.query after auth: template lookup. Override after auth runs.
-      pool.query
-        .mockResolvedValueOnce({ rows: [{ id: 1, token_version: 0 }] }) // auth check
-        .mockResolvedValueOnce({ rows: [{ id: 99, name: 'Push Day', user_id: null }] }) // template lookup
-        .mockResolvedValueOnce({ rows: [] }) // existing invite check
-        .mockResolvedValueOnce({ rows: [] }); // insert
+      mockSharedTemplate({ id: 99, name: 'Push Day', user_id: null });
       db.findUserByUsernameOrEmail.mockResolvedValue({ id: 2, first_name: 'Jane', username: 'jane' });
       db.findUserById.mockResolvedValue({ id: 1, firstName: 'Alice', lastName: 'A', username: 'alice' });
 
@@ -1509,12 +1512,7 @@ describe('Security regressions', () => {
     });
 
     it('allows inviting to a template owned by the caller', async () => {
-      mockAuthPoolQuery(1);
-      pool.query
-        .mockResolvedValueOnce({ rows: [{ id: 1, token_version: 0 }] })
-        .mockResolvedValueOnce({ rows: [{ id: 42, name: 'My Workout', user_id: 1 }] })
-        .mockResolvedValueOnce({ rows: [] })
-        .mockResolvedValueOnce({ rows: [] });
+      mockSharedTemplate({ id: 42, name: 'My Workout', user_id: 1 });
       db.findUserByUsernameOrEmail.mockResolvedValue({ id: 2, first_name: 'Jane', username: 'jane' });
       db.findUserById.mockResolvedValue({ id: 1, firstName: 'Alice', lastName: 'A', username: 'alice' });
 
