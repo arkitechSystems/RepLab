@@ -26,6 +26,7 @@ import LoadingSpinnerOverlay from '../components/LoadingSpinnerOverlay';
 import { iosFocusRef } from '../utils/iosFocus';
 import { getWeightSuggestion } from '../utils/weightSuggestion';
 import { goalsFromWorkoutData } from '../utils/copyWorkout';
+import { keepProgramFields, keepProgramSetFields, withProgramRows } from '../utils/programRows';
 import { buildCreateWorkoutBody, hasRealExercise, parseCreateWorkoutParams } from '../utils/createWorkout';
 import { useToast } from '../context/ToastContext';
 import { APP_SHARE_FOOTER, workoutLabel } from '../utils/shareText';
@@ -381,6 +382,8 @@ export default function WorkoutSession({ createMode = false }) {
     return 90;
   });
   const restDurationRef = useRef(restDuration); // ref so interval always reads current value
+  // Length of a rest the program set (a set's restSeconds); null = the user's own rest length.
+  const [programRest, setProgramRest] = useState(null);
   const [restRemaining, setRestRemaining] = useState(null); // null = not running
   const restTimerRef = useRef(null);
   // Manual ±15s offset folded into the wall-clock countdown calc each tick.
@@ -778,12 +781,15 @@ export default function WorkoutSession({ createMode = false }) {
   // or otherwise re-triggers a state change while restRemaining is already 0.
   const restEndFiredRef = useRef(false);
 
-  function startRestTimer() {
+  // `programSeconds` = the checked set's own rest, used instead of the user's length.
+  function startRestTimer(programSeconds) {
     if (restTimerRef.current) clearInterval(restTimerRef.current);
     initAudio(); // ensure audio context is ready (iOS)
     restEndFiredRef.current = false; // new countdown → arm the one-shot cue
     restAdjustRef.current = 0;       // reset manual ±15s offset
-    const duration = restDurationRef.current;
+    const fromProgram = typeof programSeconds === 'number' && programSeconds > 0;
+    const duration = fromProgram ? programSeconds : restDurationRef.current;
+    setProgramRest(fromProgram ? programSeconds : null);
     const startedAt = Date.now();
     setRestRemaining(duration);
     // Recompute remaining from wall-clock each tick so iOS background-suspend
@@ -828,7 +834,9 @@ export default function WorkoutSession({ createMode = false }) {
   function adjustRest(delta) {
     restAdjustRef.current += delta;
     setRestRemaining((r) => Math.max(0, (r ?? 0) + delta));
-    adjustRestDuration(delta);
+    // A rest the program set: this one only, the user's own length stays.
+    if (programRest) setProgramRest((d) => Math.max(1, d + delta));
+    else adjustRestDuration(delta);
   }
 
   // Bump the chosen rest *duration* (not an in-flight countdown) by ±15s.
@@ -2669,7 +2677,8 @@ export default function WorkoutSession({ createMode = false }) {
         // via the CardioAccelerationCard; don't spin up the generic rest
         // timer on top of it.
         if (!cardioEnabled) {
-          startRestTimer();
+          const doneEx = template?.exercises.find((e, i) => !e.isSectionHeader && exKey(template.exercises, e, i) === exerciseKey);
+          startRestTimer(doneEx?.sets?.[setIdx]?.restSeconds);
           // Capture "Up Next" context for the floating rest timer card:
           // if there's another set on the same exercise, that's next;
           // otherwise the first set of the next non-section exercise.
@@ -2914,6 +2923,7 @@ export default function WorkoutSession({ createMode = false }) {
             // is JSONB so the server retains arbitrary fields; only the client's
             // explicit-field map here would drop it.
             ...(ex.supersetLabel ? { supersetLabel: ex.supersetLabel } : {}),
+            ...keepProgramFields(ex),
             sets: ex.sets.map((s, i) => {
               const entry = entries[eKey]?.[i];
               // Persist this day's goals (copied via "Use Reps" or edited by
@@ -2926,6 +2936,7 @@ export default function WorkoutSession({ createMode = false }) {
                 plannedReps: s.plannedReps ?? 10,
                 suggestedWeight: (entry?.weight !== '' && entry?.weight != null) ? entry.weight : (s.suggestedWeight || 0),
                 setType: entry?.setType || s.setType || ex.setType || 'straight',
+                ...keepProgramSetFields(s),
                 ...(Number.isFinite(goalWeight) ? { goalWeight } : {}),
                 ...(Number.isFinite(goalReps) ? { goalReps } : {}),
               };
@@ -3439,7 +3450,7 @@ export default function WorkoutSession({ createMode = false }) {
           <div className="flex-1 min-h-0 overflow-y-auto">
             <ExerciseCard
               fullScreen={true}
-              exercise={fsExercise}
+              exercise={withProgramRows(fsExercise)}
               exerciseKey={fsKey}
               entries={entries[fsKey]}
               pbs={pbs}
@@ -3764,7 +3775,7 @@ export default function WorkoutSession({ createMode = false }) {
                       <div
                         className="h-full transition-all duration-1000 ease-linear"
                         style={{
-                          width: `${(restRemaining / restDuration) * 100}%`,
+                          width: `${Math.min(100, (restRemaining / (programRest || restDuration)) * 100)}%`,
                           background: 'linear-gradient(90deg, #ef4444, rgba(239,68,68,0.6))',
                         }}
                       />
@@ -4146,7 +4157,7 @@ export default function WorkoutSession({ createMode = false }) {
           {(supersetPos === 'start' || supersetPos === 'only') && <SupersetDivider number={supersetNumberAt(template.exercises, idx)} />}
           <div ref={(el) => { exerciseRefs.current[eKey] = el; }} className={introFadeFor(eKey)} data-intro-key={eKey} onAnimationEnd={endIntroFade} style={{ animationDelay: `${idx * 60}ms` }}>
             <ExerciseCard
-              exercise={exercise}
+              exercise={withProgramRows(exercise)}
               exerciseKey={eKey}
               entries={entries[eKey]}
               pbs={pbs}
@@ -5406,7 +5417,7 @@ export default function WorkoutSession({ createMode = false }) {
               column adapts: active shows Up Next + ±15s/Skip chips; idle/
               done shows a Ready eyebrow + single Start Rest CTA chip. */}
           {(() => {
-            const total = restDuration || 1;
+            const total = programRest || restDuration || 1;
             const isActive = restRemaining !== null && restRemaining > 0;
             const pct = isActive ? Math.max(0, Math.min(1, restRemaining / total)) : 0;
             const R = 36, C = 2 * Math.PI * R;

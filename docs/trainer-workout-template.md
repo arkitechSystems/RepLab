@@ -35,7 +35,16 @@ Where the app's options live (keep the template's lists equal to these):
 - Template exercise columns: `template_exercises` (`server/db-migrations/`): `exercise_id`,
   `name`, `set_type` (per set row — a set's own type, else the exercise's), `set_number`,
   `planned_reps`, `suggested_weight`, `rep_range`, `program_notes`, `is_section_header`,
-  `section_notes`, `sort_order`, `superset_label`.
+  `section_notes`, `sort_order`, `superset_label`, and since v2 (2026-12-29) `technique` (per exercise),
+  `target_text`, `rest_seconds`, `set_timer_seconds`, `set_label` (per set).
+- **v2 fields on the client's workout screen**: `client/src/utils/programRows.js` shows the technique as a
+  heading, "Rest 60 seconds" between sets and "Time limit 2 minutes" above a set; goal text shows in the
+  Goal Reps column (off by default for clients, like the other goals); checking a set starts the rest timer
+  at that set's rest. `WorkoutSession` rebuilds the workout on every save, so a new field must also be added
+  to `keepProgramFields` / `keepProgramSetFields` there or it disappears.
+- Techniques: `TECHNIQUE_OPTIONS` in `server/workoutOptions.js` = `SECTION_TITLE` in
+  `client/src/utils/featuredProgram.js` without `superset` (a test checks this). Limits for the optional
+  fields are in `workoutOptions.js` too; the generator, web page and API all use them.
 - Supersets: `supersetLabel` (A1, A2…) is set on the workout session screen. Since 2026-11-22
   templates keep it too (`template_exercises.superset_label`, migration
   `1795305600000_template-superset-label.js`): "Create a Workout" (built on the session screen)
@@ -64,14 +73,15 @@ Where the app's options live (keep the template's lists equal to these):
   that mimics the sheet: program name, description, program type (Start C5–C7), weeks + optional
   "Day 1 is"; distinct workouts as exercise cards (library exercise via autocomplete or a custom
   name, section headers + notes, superset letter → `A1`, `A2`…, coach notes, sets with Type / Goal
-  Wt / Goal Reps / Rep Range — the Workout N sheets); and a Week N × Day 1–7 schedule (workout or
+  Wt / Goal Reps / Rep Range, plus a technique and, under "More set options", goal text / rest / time limit /
+  label — the Workout N sheets); and a Week N × Day 1–7 schedule (workout or
   Rest — the Schedule sheet). The browser expands the schedule into one workout copy per day and
   posts it to `POST /trainer/api/clients/:clientId/programs` (body: `schemas/staff.js`
   `clientProgramBody`), which writes `programs.program_type` / `program_details.startWeekday`,
   `templates` (rest days = `isRest`, last week padded to 7) and every `template_exercises` column
   above. Option lists for the page live in `server/workoutOptions.js` (`SET_TYPE_OPTIONS`,
   `PROGRAM_TYPE_OPTIONS`) — **add them to the sync list**: change them together with
-  `ExerciseCard.jsx` `SET_TYPES`, `Workouts.jsx` `TYPE_DISPLAY` and the generator. The importer
+  `ExerciseCard.jsx` `SET_TYPES` and `Workouts.jsx` `TYPE_DISPLAY` (the generator imports them). The importer
   (still not built) can post the same body.
 
 ## Decisions (2026-10-11)
@@ -83,21 +93,25 @@ Where the app's options live (keep the template's lists equal to these):
 | 3 | Sets entry | First built as one row per set group; **changed same day at Will's request to exercise cards that look like the workout session**: exercise on top, one row per set below it (Set, Type, Goal Wt, Goal Reps, Rep Range). Sets/reps/weight are the GOAL columns, not actuals. |
 | 4 | Exercise list | Live library pulled from the production DB (read only, approved). 318 exercises on 2026-10-11. Library dropdown + separate Custom Exercise and Custom Muscle Group columns. |
 
-## Layout (v1) — what the importer reads
+## Layout (v2) — what the importer reads
+
+v2 (2026-12-29) only added cells: every v1 input is in the same place, so the importer can read a v1 sheet the
+same way (the new cells are empty; v1 checks were in column G, where v2 has Goal Text, and G3 / the exercise
+bar's G were formulas). The exercise list is still the one from 2026-10-11.
 
 - **Start**: C4 Single Workout | Program; C5 program name; C6 description; C7 program type
   (label); C8 weeks; C9 number of different workouts; C10 created by.
 - **Workout 1–12** (exercise cards, like the session screen): C3 workout name, C4 workout notes,
-  G3 workout check. 15 cards; card n starts at row k = 6 + (n−1)×14:
-  k: C section title (optional), E section notes · k+1: C library exercise (dark bar), G card check ·
-  k+2: C custom exercise, E custom muscle group · k+3: C superset letter, E coach notes ·
+  K3 workout check. 15 cards; card n starts at row k = 6 + (n−1)×14:
+  k: C section title (optional), E section notes · k+1: C library exercise (dark bar), K card check ·
+  k+2: C custom exercise, E custom muscle group · k+3: C superset letter, E coach notes, H technique (label) ·
   k+4: column titles · k+5…k+12: sets 1–8 — C Type (label; blank = Regular, or Super Set when a
-  superset letter is set), D Goal Wt (lbs), E Goal Reps, F Rep Range; a set counts when Goal Reps
-  is filled · k+13 spacer. Hidden: O1 = FILL/SKIP, O2 = problem count, P = superset helper,
-  Q = set-missing-reps helper.
+  superset letter is set), D Goal Wt (lbs), E Goal Reps, F Rep Range, G Goal Text, H Rest (sec), I Time Limit (sec), J Label; a set counts when Goal Reps or Goal
+  Text is filled · k+13 spacer. Hidden: O1 = FILL/SKIP, O2 = problem count, P = superset helper,
+  Q = set-missing-reps helper, R = set-counts helper.
 - **Schedule**: rows 6–57 = weeks 1–52, B–H = Day 1–7 (workout name or REST), I Check.
 - **Exercise Library**: A ID, B Exercise, C Muscle Group, D Demo Video.
-- **Lists** (hidden): dropdown sources, label ↔ key maps, J2 = template version.
+- **Lists** (hidden): dropdown sources, label ↔ key maps, J2 = template version, L / M techniques.
 - Importer should only trust the data cells, not the Check formulas, and re-check everything.
 
 ## Planned (2026-10-11): Program Builder web page + features both sides must get

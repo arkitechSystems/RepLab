@@ -1234,6 +1234,8 @@ function ExerciseCard({ exercise, exerciseKey, entries, pbs, onChange, onBlur, r
                   const overrideReps = goalOverrides?.[idx]?.reps;
                   const lastAt = lastEntries?.[idx]?.reps;
                   const lastFirstR = lastEntries?.[0]?.reps;
+                  // Goal text ('AMRAP', 'Fail') when the set has no number goal.
+                  const goalText = overrideReps === undefined && set.targetText ? set.targetText : null;
                   const displayValue = overrideReps !== undefined
                     ? overrideReps
                     : (lastAt !== undefined && lastAt !== null && lastAt !== ''
@@ -1270,9 +1272,9 @@ function ExerciseCard({ exercise, exerciseKey, entries, pbs, onChange, onBlur, r
                       onPointerCancel={editable ? cancelGoalLongPress : undefined}
                       onContextMenu={editable ? (e) => { e.preventDefault(); e.stopPropagation(); } : undefined}
                       className="xc-mono select-none"
-                      style={{ ...goalLineStyle, cursor: editable ? 'pointer' : 'default' }}
+                      style={{ ...goalLineStyle, ...(goalText ? { fontSize: 11, whiteSpace: 'normal', textAlign: 'center', lineHeight: 1.15 } : {}), cursor: editable ? 'pointer' : 'default' }}
                     >
-                      {fmtGoal(displayValue)}
+                      {goalText || fmtGoal(displayValue)}
                     </div>
                   );
                 })()}
@@ -1400,12 +1402,12 @@ function ExerciseCard({ exercise, exerciseKey, entries, pbs, onChange, onBlur, r
           const preRow = (beforeSet || set.groupHeader || set.restLineBefore) ? (
             <>
               {beforeSet}
-              {set.groupHeader && <SetBand set={set} />}
               {set.restLineBefore && (
                 <div style={{ background: 'var(--row)', padding: '1px 12px 2px', textAlign: 'center' }}>
                   <p style={{ fontSize: 11.5, lineHeight: 1.4, color: 'rgba(var(--ink),0.78)', margin: 0 }}>{set.restLineBefore}</p>
                 </div>
               )}
+              {set.groupHeader && <SetBand set={set} />}
             </>
           ) : null;
           // In session mode, wrap with swipe support. Action backgrounds

@@ -14,7 +14,10 @@ import {
   isTrainersClient, listTrainerClients, getClientProfile, listClientSessions, getClientSession,
   groupEntriesByExercise, removeTrainerClient,
 } from '../trainerClients.js';
-import { SET_TYPE_OPTIONS, PROGRAM_TYPE_OPTIONS, programTypeKey, setTypeKey } from '../workoutOptions.js';
+import {
+  SET_TYPE_OPTIONS, PROGRAM_TYPE_OPTIONS, TECHNIQUE_OPTIONS, programTypeKey, setTypeKey, techniqueKey,
+  MAX_GOAL_TEXT, MAX_SET_LABEL, MAX_REST_SECONDS, MAX_TIMER_SECONDS,
+} from '../workoutOptions.js';
 import { MAX_PROGRAM_WEEKS, REST_TEMPLATE_NAME } from '../programLayout.js';
 
 const router = Router();
@@ -633,7 +636,8 @@ router.get('/clients/:clientId/sessions/:sessionId', trainerAuth, async (req, re
 // workout template sheet (docs/trainer-workout-template.md): program name,
 // description, type and "Day 1 is"; distinct workouts as exercise cards
 // (library exercise or custom name, section headers + notes, superset
-// letter, coach notes, sets with type / goal weight / goal reps / rep range);
+// letter, technique, coach notes, sets with type / goal weight / goal reps /
+// rep range and optional goal text / rest / time limit / label);
 // and a Week N × Day 1–7 schedule where each day is a workout or Rest. The
 // browser expands the schedule into one workout copy per day (rest days are
 // rest templates) and posts it to POST /trainer/api/clients/:id/programs.
@@ -672,6 +676,8 @@ router.get('/clients/:clientId/create-program', trainerAuth, async (req, res) =>
         .cp-results button:hover { background:rgba(255,255,255,0.08); }
         .cp-sched { width:100%;padding:6px;border-radius:8px;border:1px solid rgba(255,255,255,0.08);background:rgba(255,255,255,0.04);color:#fff;font-size:12px;font-family:inherit; }
         .cp-sched.rest { color:rgba(255,255,255,0.35); }
+        .cp-extra { display:none; }
+        .cp-card.more .cp-extra { display:inline-block; }
         .cp-label { display:block;font-size:11px;color:rgba(255,255,255,0.45);text-transform:uppercase;letter-spacing:0.5px;margin-bottom:6px; }
       </style>
       <div class="header">
@@ -716,6 +722,7 @@ router.get('/clients/:clientId/create-program', trainerAuth, async (req, res) =>
       (function () {
         var CLIENT_ID = ${clientId};
         var SET_TYPES = ${JSON.stringify(SET_TYPE_OPTIONS)};
+        var TECHNIQUES = ${JSON.stringify(TECHNIQUE_OPTIONS)};
         var MAX_WEEKS = ${MAX_PROGRAM_WEEKS};
         var SUPERSET_LETTERS = 'ABCDEFGHIJ'.split('');
         var WEEKDAYS = ${JSON.stringify(weekdays.map((d) => d.slice(0, 3)))};
@@ -747,11 +754,19 @@ router.get('/clients/:clientId/create-program', trainerAuth, async (req, res) =>
           var wt = input('cp-small', 'Goal wt', { 'data-f': 'weight', inputmode: 'decimal', 'aria-label': 'Goal weight (lbs)', style: 'width:90px' });
           var reps = input('cp-small', 'Goal reps', { 'data-f': 'reps', inputmode: 'numeric', 'aria-label': 'Goal reps', style: 'width:90px' });
           var range = input('cp-small', 'Rep range', { 'data-f': 'range', maxlength: '20', 'aria-label': 'Rep range', style: 'width:100px' });
+          // Hidden until "More set options" is tapped.
+          var extras = [
+            input('cp-small cp-extra', 'Goal text', { 'data-f': 'goalText', maxlength: '${MAX_GOAL_TEXT}', 'aria-label': 'Goal text', title: 'Shown instead of goal reps, e.g. AMRAP or Fail', style: 'width:90px' }),
+            input('cp-small cp-extra', 'Rest (sec)', { 'data-f': 'rest', inputmode: 'numeric', 'aria-label': 'Rest after this set (seconds)', style: 'width:90px' }),
+            input('cp-small cp-extra', 'Time limit (sec)', { 'data-f': 'timer', inputmode: 'numeric', 'aria-label': 'Time limit for this set (seconds)', style: 'width:120px' }),
+            input('cp-small cp-extra', 'Label', { 'data-f': 'label', maxlength: '${MAX_SET_LABEL}', 'aria-label': 'Set label', title: 'Shown instead of the set number, e.g. 2A', style: 'width:60px' }),
+          ];
+          if (prefill) { extras.forEach(function (x) { if (x.getAttribute('data-f') !== 'label') x.value = prefill[x.getAttribute('data-f')] || ''; }); }
           if (prefill) { wt.value = prefill.weight || ''; reps.value = prefill.reps || ''; range.value = prefill.range || ''; }
           var row = h('div', { className: 'cp-set', style: 'display:flex;gap:8px;align-items:center;margin-bottom:6px;flex-wrap:wrap' }, [
             h('span', { className: 'cp-setnum', style: 'width:44px;color:rgba(255,255,255,0.45);font-size:12px' }),
             type, wt, reps, range,
-          ]);
+          ].concat(extras));
           row.appendChild(h('button', { type: 'button', className: 'cp-x', title: 'Remove set', onclick: function () { row.remove(); numberSets(setsBox); } }, ['×']));
           setsBox.appendChild(row);
           numberSets(setsBox);
@@ -824,18 +839,24 @@ router.get('/clients/:clientId/create-program', trainerAuth, async (req, res) =>
           var superset = h('select', { className: 'cp-small', 'data-f': 'superset', 'aria-label': 'Superset group' },
             [h('option', { value: '' }, ['No superset'])].concat(SUPERSET_LETTERS.map(function (l) { return h('option', { value: l }, ['Superset ' + l]); })));
           var notes = input('cp-small', 'Coach notes (optional)', { 'data-f': 'coachNotes', maxlength: '2000', style: 'flex:1;min-width:180px' });
+          var technique = h('select', { className: 'cp-small', 'data-f': 'technique', 'aria-label': 'Technique' },
+            [h('option', { value: '' }, ['No technique'])].concat(TECHNIQUES.map(function (t) { return h('option', { value: t.value }, [t.label]); })));
           var setsBox = h('div', { className: 'cp-sets', style: 'margin-top:10px' });
 
           card.appendChild(h('div', { style: 'display:flex;gap:8px;align-items:center' }, [
             h('div', { style: 'position:relative;flex:1' }, [nameInput, results]), badge, cardButtons(card),
           ]));
-          card.appendChild(h('div', { style: 'display:flex;gap:8px;margin-top:8px;flex-wrap:wrap' }, [superset, notes]));
+          card.appendChild(h('div', { style: 'display:flex;gap:8px;margin-top:8px;flex-wrap:wrap' }, [superset, technique, notes]));
           card.appendChild(setsBox);
           card.appendChild(h('button', { type: 'button', className: 'cp-link', onclick: function () {
             var rows = setsBox.querySelectorAll('.cp-set');
             var last = rows[rows.length - 1];
-            setRow(setsBox, last ? { setType: last.querySelector('[data-f=setType]').value, weight: last.querySelector('[data-f=weight]').value, reps: last.querySelector('[data-f=reps]').value, range: last.querySelector('[data-f=range]').value } : null);
+            setRow(setsBox, last ? { setType: last.querySelector('[data-f=setType]').value, weight: last.querySelector('[data-f=weight]').value, reps: last.querySelector('[data-f=reps]').value, range: last.querySelector('[data-f=range]').value, goalText: last.querySelector('[data-f=goalText]').value, rest: last.querySelector('[data-f=rest]').value, timer: last.querySelector('[data-f=timer]').value } : null);
           } }, ['+ Add set']));
+          card.appendChild(h('button', { type: 'button', className: 'cp-link', style: 'margin-left:16px;color:rgba(255,255,255,0.6)', onclick: function (e) {
+            card.classList.toggle('more');
+            e.target.textContent = card.classList.contains('more') ? 'Fewer set options' : 'More set options (rest, time limit, goal text)';
+          } }, ['More set options (rest, time limit, goal text)']));
           setRow(setsBox); setRow(setsBox); setRow(setsBox);
           list.appendChild(card);
           nameInput.focus();
@@ -938,12 +959,20 @@ router.get('/clients/:clientId/create-program', trainerAuth, async (req, res) =>
             Array.prototype.forEach.call(card.querySelectorAll('.cp-set'), function (row) {
               var reps = num(row.querySelector('[data-f=reps]').value);
               var weight = num(row.querySelector('[data-f=weight]').value);
-              if (reps === null && weight === null) return;
+              var goalText = row.querySelector('[data-f=goalText]').value.trim();
+              var rest = num(row.querySelector('[data-f=rest]').value);
+              var timer = num(row.querySelector('[data-f=timer]').value);
+              if (reps === null && weight === null && !goalText) {
+                if (rest !== null || timer !== null) problems.push(name + ': a set with a rest or time limit needs goal reps or goal text');
+                return;
+              }
+              if (rest !== null && (!Number.isInteger(rest) || rest < 1 || rest > ${MAX_REST_SECONDS})) problems.push(name + ': rest must be from 1 to ${MAX_REST_SECONDS} seconds');
+              if (timer !== null && (!Number.isInteger(timer) || timer < 1 || timer > ${MAX_TIMER_SECONDS})) problems.push(name + ': time limit must be from 1 to ${MAX_TIMER_SECONDS} seconds');
               if (reps !== null && (!Number.isInteger(reps) || reps < 0 || reps > 100)) problems.push(name + ': goal reps must be a whole number from 0 to 100');
               if (weight !== null && (weight < 0 || weight > 2000)) problems.push(name + ': goal weight must be from 0 to 2000 lbs');
-              sets.push({ setType: row.querySelector('[data-f=setType]').value, plannedReps: reps === null ? 0 : reps, suggestedWeight: weight === null ? 0 : weight, repRange: row.querySelector('[data-f=range]').value.trim() });
+              sets.push({ setType: row.querySelector('[data-f=setType]').value, plannedReps: reps === null ? 0 : reps, suggestedWeight: weight === null ? 0 : weight, repRange: row.querySelector('[data-f=range]').value.trim(), targetText: goalText, restSeconds: rest, setTimerSeconds: timer, setLabel: row.querySelector('[data-f=label]').value.trim() });
             });
-            if (!sets.length) problems.push(name + ' (' + workoutName(w, i) + '): add at least one set with goal reps');
+            if (!sets.length) problems.push(name + ' (' + workoutName(w, i) + '): add at least one set with goal reps or goal text');
             var letter = card.querySelector('[data-f=superset]').value;
             var label = null;
             if (letter) { supersetCount[letter] = (supersetCount[letter] || 0) + 1; label = letter + supersetCount[letter]; }
@@ -952,6 +981,7 @@ router.get('/clients/:clientId/create-program', trainerAuth, async (req, res) =>
               exerciseId: card.dataset.exerciseId ? Number(card.dataset.exerciseId) : null,
               supersetLabel: label,
               programNotes: card.querySelector('[data-f=coachNotes]').value.trim(),
+              technique: card.querySelector('[data-f=technique]').value || null,
               sets: sets,
             });
           });
@@ -1963,8 +1993,9 @@ router.get('/api/clients/:clientId/sessions/:sessionId', trainerAuth, async (req
 //   { name, description?, programType?, startWeekday? (0–6 | null),
 //     workouts: [{ name, description?, isRest?, exercises?: [
 //       { name, isSectionHeader: true, sectionNotes? }
-//     | { name, exerciseId?, supersetLabel?, programNotes?, repRange?, setType?,
-//         sets: [{ setType?, setNumber?, plannedReps?, suggestedWeight?, repRange? }] }
+//     | { name, exerciseId?, supersetLabel?, programNotes?, repRange?, setType?, technique?,
+//         sets: [{ setType?, setNumber?, plannedReps?, suggestedWeight?, repRange?,
+//                  targetText?, restSeconds?, setTimerSeconds?, setLabel? }] }
 //     ] }] }
 // workouts are the program's days in order (rest days = isRest); a partial
 // last week is filled with rest days, since programs are whole weeks.
@@ -2030,12 +2061,13 @@ router.post('/api/clients/:clientId/programs', trainerAuth, express.json(), vali
             await client.query(
               `INSERT INTO template_exercises
                  (template_id, exercise_id, name, set_type, set_number, planned_reps, suggested_weight, sort_order,
-                  rep_range, program_notes, superset_label)
-               VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)`,
+                  rep_range, program_notes, superset_label, technique, target_text, rest_seconds, set_timer_seconds, set_label)
+               VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16)`,
               [
                 tmpl.id, exerciseId, exName, setTypeKey(s.setType || ex.setType), si + 1,
-                Math.max(0, Math.round(s.plannedReps ?? 10)), Math.max(0, s.suggestedWeight ?? 0), sortOrder,
+                Math.max(0, Math.round(s.plannedReps ?? (s.targetText?.trim() ? 0 : 10))), Math.max(0, s.suggestedWeight ?? 0), sortOrder,
                 (s.repRange ?? ex.repRange ?? '').trim(), ex.programNotes?.trim() || '', ex.supersetLabel?.trim() || null,
+                techniqueKey(ex.technique), s.targetText?.trim() || null, s.restSeconds || null, s.setTimerSeconds || null, s.setLabel?.trim() || null,
               ]
             );
           }

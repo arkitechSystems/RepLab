@@ -15,6 +15,7 @@ import { z } from 'zod';
 import {
   optionalId, optionalText, optionalAmount, optionalBoolean, MAX_NAME_LEN, MAX_DESCRIPTION_LEN,
 } from '../validation.js';
+import { MAX_GOAL_TEXT, MAX_SET_LABEL, MAX_REST_SECONDS, MAX_TIMER_SECONDS } from '../workoutOptions.js';
 
 const MUSCLE = 100;
 const VIDEO_ID = 200;
@@ -59,12 +60,23 @@ const REP_RANGE = 20;
 const COACH_NOTES = 2000;
 const SUPERSET_LABEL = 10;
 
+// Whole seconds from 1 to `max`; '' / null / missing = not set.
+const optionalSeconds = (max) => z.preprocess(
+  (v) => (v === '' || v === undefined ? null : v),
+  z.number({ error: 'must be a number of seconds' }).int('must be whole seconds')
+    .min(1, `must be from 1 to ${max} seconds`).max(max, `must be from 1 to ${max} seconds`).nullable(),
+).optional();
+
 const clientSet = z.looseObject({
   setType: optionalText(50),
   setNumber: optionalAmount(),
   plannedReps: optionalAmount(),
   suggestedWeight: optionalAmount(),
   repRange: optionalText(REP_RANGE),
+  targetText: optionalText(MAX_GOAL_TEXT),
+  setLabel: optionalText(MAX_SET_LABEL),
+  restSeconds: optionalSeconds(MAX_REST_SECONDS),
+  setTimerSeconds: optionalSeconds(MAX_TIMER_SECONDS),
 }, { error: 'must be an object' });
 
 const clientExercise = z.looseObject({
@@ -76,6 +88,7 @@ const clientExercise = z.looseObject({
   programNotes: optionalText(COACH_NOTES),
   repRange: optionalText(REP_RANGE),
   setType: optionalText(50),
+  technique: optionalText(50),
   sets: z.array(clientSet, { error: 'must be a list' }).max(100, 'must have 100 sets or fewer').nullable().optional(),
 }, { error: 'must be an object' });
 

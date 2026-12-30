@@ -256,3 +256,36 @@ describe('Create a Workout (create mode)', () => {
     expect(screen.getByText('Back to Workouts')).toBeInTheDocument();
   });
 });
+
+describe('Trainer program fields', () => {
+  it('shows technique, goal text, rest and time limit, and keeps them when a set is saved', async () => {
+    signIn();
+    localStorage.setItem('wf-default-show-goal-reps', 'true'); // the Goal Reps column is off by default
+    const saved = [];
+    const exercise = {
+      name: 'Pushups', setType: 'straight', technique: 'finisher', programNotes: 'Chest to the floor', sets: [
+        { setNumber: 1, plannedReps: 0, suggestedWeight: 0, setType: 'straight', targetText: 'AMRAP', restSeconds: 45 },
+        { setNumber: 2, plannedReps: 0, suggestedWeight: 0, setType: 'straight', targetText: 'Fail', setTimerSeconds: 120, setLabel: '2A' },
+      ],
+    };
+    const state = { log: [], session: { ...SESSION, workoutData: { name: 'Push', exercises: [exercise] } } };
+    fakeServer(state);
+    server.use(http.post('*/sessions', async ({ request }) => {
+      saved.push(await request.json());
+      return HttpResponse.json({ id: 77 }, { status: 201 });
+    }));
+    await openWorkout();
+    for (const text of ['Finisher', 'AMRAP', 'Fail', 'Rest 45 seconds', 'Time limit 2 minutes', '2A', 'Chest to the floor']) {
+      expect(screen.getAllByText(text).length).toBeGreaterThan(0);
+    }
+
+    logSet(1, 20);
+    expect((await screen.findAllByText(/0:4[45]/)).length).toBeGreaterThan(0); // the set's own rest, not the default
+    await waitFor(() => expect(saved.length).toBeGreaterThan(0));
+    const ex = saved.at(-1).workoutData.exercises[0];
+    expect(ex).toMatchObject({ technique: 'finisher', programNotes: 'Chest to the floor' });
+    expect(ex.sets[0]).toMatchObject({ targetText: 'AMRAP', restSeconds: 45 });
+    expect(ex.sets[1]).toMatchObject({ targetText: 'Fail', setTimerSeconds: 120, setLabel: '2A' });
+    expect(JSON.stringify(ex)).not.toContain('groupHeader'); // display rows aren't saved
+  }, 15000);
+});

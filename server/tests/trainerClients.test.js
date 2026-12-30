@@ -7,6 +7,7 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 import express from 'express';
 import cookieParser from 'cookie-parser';
 import jwt from 'jsonwebtoken';
+import { TECHNIQUE_OPTIONS } from '../workoutOptions.js';
 
 process.env.JWT_SECRET = 'test-secret-key-at-least-thirty-two-chars-long';
 
@@ -229,10 +230,11 @@ describe('website: POST /trainer/api/clients/:clientId/programs', () => {
       { name: 'Upper A', exercises: [
         { name: 'Warm Up', isSectionHeader: true, sectionNotes: '5 min bike' },
         { name: 'Bench Press', exerciseId: 101, supersetLabel: 'A1', programNotes: 'Pause at the chest', sets: [
-          { setType: 'warm_up', plannedReps: 10, suggestedWeight: 95, repRange: '8-12' },
+          { setType: 'warm_up', plannedReps: 10, suggestedWeight: 95, repRange: '8-12', restSeconds: 60, setLabel: '1A' },
           { setType: 'nonsense', plannedReps: 8, suggestedWeight: 185 },
         ] },
-        { name: 'My Custom Move', exerciseId: 999, sets: [{ plannedReps: 12 }] },
+        { name: 'My Custom Move', exerciseId: 999, technique: 'nonsense', sets: [{ plannedReps: 12 }] },
+        { name: 'Pushups', technique: 'finisher', sets: [{ targetText: 'AMRAP', setTimerSeconds: 120 }] },
       ] },
       { name: 'Rest', isRest: true },
       { name: 'Upper A', exercises: [] },
@@ -255,11 +257,13 @@ describe('website: POST /trainer/api/clients/:clientId/programs', () => {
     const header = rows.find((r) => r.sql.includes('is_section_header'));
     expect(header.params.slice(1)).toEqual(['Warm Up', 0, '5 min bike']);
     const sets = rows.filter((r) => r.sql.includes('superset_label'));
-    // [template, exercise_id, name, set_type, set_number, reps, weight, sort, rep_range, notes, superset]
+    // [template, exercise_id, name, set_type, set_number, reps, weight, sort, rep_range, notes, superset,
+    //  technique, goal text, rest, timer, label]
     expect(sets.map((r) => r.params.slice(1))).toEqual([
-      [101, 'Bench Press', 'warm_up', 1, 10, 95, 1, '8-12', 'Pause at the chest', 'A1'],
-      [101, 'Bench Press', 'straight', 2, 8, 185, 1, '', 'Pause at the chest', 'A1'],
-      [null, 'My Custom Move', 'straight', 1, 12, 0, 2, '', '', null],
+      [101, 'Bench Press', 'warm_up', 1, 10, 95, 1, '8-12', 'Pause at the chest', 'A1', null, null, 60, null, '1A'],
+      [101, 'Bench Press', 'straight', 2, 8, 185, 1, '', 'Pause at the chest', 'A1', null, null, null, null, null],
+      [null, 'My Custom Move', 'straight', 1, 12, 0, 2, '', '', null, null, null, null, null, null],
+      [null, 'Pushups', 'straight', 1, 0, 0, 3, '', '', null, 'finisher', 'AMRAP', null, 120, null],
     ]);
   });
 
@@ -286,6 +290,21 @@ describe('website: POST /trainer/api/clients/:clientId/programs', () => {
     expect(clientProgramBody.safeParse({ name: 'x', startWeekday: 9 }).success).toBe(false);
     expect(clientProgramBody.safeParse({ name: 'x', workouts: [{ exercises: [{ exerciseId: 'abc' }] }] }).success).toBe(false);
     expect(clientProgramBody.safeParse(body).success).toBe(true);
+  });
+
+  it('schema: checks the optional set fields', () => {
+    const ok = (set) => clientProgramBody.safeParse({ name: 'x', workouts: [{ exercises: [{ name: 'y', sets: [set] }] }] }).success;
+    expect(ok({ restSeconds: null, setTimerSeconds: '', targetText: '', setLabel: '2A' })).toBe(true);
+    expect(ok({ restSeconds: 601 })).toBe(false);
+    expect(ok({ restSeconds: 1.5 })).toBe(false);
+    expect(ok({ setTimerSeconds: 0 })).toBe(false);
+    expect(ok({ targetText: 'x'.repeat(13) })).toBe(false);
+  });
+
+  it('technique list matches the app', async () => {
+    const { SECTION_TITLE } = await import('../../client/src/utils/featuredProgram.js');
+    const { superset, ...app } = SECTION_TITLE;
+    expect(Object.fromEntries(TECHNIQUE_OPTIONS.map((t) => [t.value, t.label]))).toEqual(app);
   });
 });
 

@@ -17,8 +17,12 @@ import ExcelJS from 'exceljs';
 import fs from 'fs';
 import path from 'path';
 import { fileURLToPath } from 'url';
+import {
+  SET_TYPE_OPTIONS, PROGRAM_TYPE_OPTIONS, TECHNIQUE_OPTIONS,
+  MAX_GOAL_TEXT, MAX_SET_LABEL, MAX_REST_SECONDS, MAX_TIMER_SECONDS,
+} from '../workoutOptions.js';
 
-const TEMPLATE_VERSION = 'RepLab Workout Template v1';
+const TEMPLATE_VERSION = 'RepLab Workout Template v2';
 const WORKOUT_SHEETS = 12;
 const CARDS = 15;             // exercise cards per Workout sheet
 const SETS_PER_CARD = 8;      // set rows per card
@@ -28,18 +32,11 @@ const cardTop = (n) => FIRST_CARD_ROW + (n - 1) * CARD_ROWS;
 const LAST_ROW = cardTop(CARDS) + CARD_ROWS - 2; // last set row of the last card
 const MAX_WEEKS = 52;
 
-// Must match the app (client/src/components/ExerciseCard.jsx SET_TYPES).
-const SET_TYPES = [
-  ['Regular', 'straight'], ['Warm Up', 'warm_up'], ['Touch Up', 'touch_up'], ['Drop Set', 'drop'],
-  ['Rest Pause', 'rest_pause'], ['Super Set', 'superset'], ['Alternating Set', 'alternating'],
-  ['Pre-Exhaust', 'pre_exhaust'],
-];
-// Must match programs.program_type (labels as shown in client/src/pages/Workouts.jsx).
-const PROGRAM_TYPES = [
-  ['Hypertrophy', 'hypertrophy'], ['Strength', 'strength'], ['Hybrid', 'hybrid'],
-  ['Conditioning', 'conditioning'], ['Shred', 'strength_conditioning'],
-  ['Hypertrophy & Strength', 'hypertrophy_strength'], ['Glute-Focused', 'glute_focused'], ['Other', 'other'],
-];
+// The app's lists (server/workoutOptions.js), as [label, key].
+const pairs = (options) => options.map((o) => [o.label, o.value]);
+const SET_TYPES = pairs(SET_TYPE_OPTIONS);
+const PROGRAM_TYPES = pairs(PROGRAM_TYPE_OPTIONS);
+const TECHNIQUES = pairs(TECHNIQUE_OPTIONS);
 const SUPERSET_LETTERS = 'ABCDEFGHIJ'.split('');
 
 const args = process.argv.slice(2);
@@ -151,6 +148,8 @@ const LIST_SUPERSET = fillColumn('E', 'Superset groups', SUPERSET_LETTERS);
 const LIST_KIND = fillColumn('F', 'Creating', ['Single Workout', 'Program']);
 const LIST_PROGRAM_TYPES = fillColumn('G', 'Program types', PROGRAM_TYPES.map(([l]) => l));
 lists.getColumn('H').values = ['Program type keys', ...PROGRAM_TYPES.map(([, k]) => k)];
+const LIST_TECHNIQUES = fillColumn('L', 'Techniques', TECHNIQUES.map(([l]) => l));
+lists.getColumn('M').values = ['Technique keys', ...TECHNIQUES.map(([, k]) => k)];
 lists.getCell('J1').value = 'Template version';
 lists.getCell('J2').value = TEMPLATE_VERSION;
 
@@ -286,6 +285,7 @@ const HOW = [
   '3. Pick the exercise from the library dropdown on the dark bar (type to search) so clients get the demo video. Not in the library? Leave it blank and type it in “or Custom” with a muscle group.',
   '4. Under the exercise, fill one row per set (up to 8): Type, Goal Wt and Goal Reps become the goal columns clients see in the app. Goal Wt is in lbs; blank = bodyweight. Type blank = Regular.',
   '5. Mix set types freely, e.g. sets 1–2 Warm Up, sets 3–5 Regular, set 6 Drop Set.',
+  'Optional: Goal Text (“AMRAP”, “Fail”) instead of Goal Reps, Rest and Time Limit in seconds, and a Label shown instead of the set number (“2A”). Technique adds a heading above the sets, e.g. Pause Reps.',
   '6. Supersets: give the exercises the same Superset letter (A, B, …). They are paired in the order listed (A1, A2, …).',
   '7. Section titles (“Warm-Up”, “Finisher”…): type them in “Section” above the first exercise of that section.',
   '8. Program: on the Schedule sheet pick a workout or REST for each of the 7 days, for every week. Tip: fill Week 1, then copy it down.',
@@ -306,33 +306,36 @@ HOW.forEach((line, i) => {
 // ----- Workout sheets: one "card" per exercise, laid out like the workout session -----
 // Card rows (k = cardTop(n)):
 //   k+0  Section header (optional) + section notes        — sits above the card, like the app
-//   k+1  EXERCISE n  | Library exercise (dropdown, C:F)   | G = card check
+//   k+1  EXERCISE n  | Library exercise (dropdown, C:F)   | K = card check
 //   k+2  or Custom   | custom name (C:D) | muscle group (E)
-//   k+3  Superset    | letter (C)        | Notes (E:F)
-//   k+4  Set | Type | Goal Wt (lbs) | Goal Reps | Rep Range   (column titles)
+//   k+3  Superset    | letter (C)        | Notes (E:F)     | Technique (H:J)
+//   k+4  Set | Type | Goal Wt (lbs) | Goal Reps | Rep Range | Goal Text | Rest | Time Limit | Label
 //   k+5…k+4+SETS_PER_CARD   one row per set
 //   then one blank spacer row
 // Hidden helpers: P(k+1) = superset letter (for counting), Q(k+5…) = 1 when a set row has
-// data but no Goal Reps.
+// data but no Goal Reps / Goal Text, R(k+5…) = 1 when the set counts.
+// v2 (2026-12-29) added G–J and the technique, and moved the checks from G to K; every
+// v1 input cell is still in the same place.
 workouts.forEach((ws, i) => {
   const n = i + 1;
   ws.columns = [
-    { width: 2 }, { width: 13 }, { width: 18 }, { width: 14 }, { width: 14 }, { width: 14 }, { width: 40 },
+    { width: 2 }, { width: 13 }, { width: 18 }, { width: 14 }, { width: 14 }, { width: 14 },
+    { width: 13 }, { width: 11 }, { width: 15 }, { width: 9 }, { width: 40 },
   ];
-  for (const col of [14, 15, 16, 17]) ws.getColumn(col).hidden = true; // N–Q helpers
+  for (const col of [14, 15, 16, 17, 18]) ws.getColumn(col).hidden = true; // N–R helpers
 
   // Status (O1 = FILL / SKIP / "" ; O2 = problem count)
   ws.getCell('O1').value = { formula: n === 1
     ? `IF(Start!$C$4="Single Workout","FILL",IF(Start!$C$4="Program",IF(${n}<=N(Start!$C$9),"FILL","SKIP"),""))`
     : `IF(Start!$C$4="Single Workout","SKIP",IF(Start!$C$4="Program",IF(${n}<=N(Start!$C$9),"FILL","SKIP"),""))` };
-  ws.getCell('O2').value = { formula: `IF($O$1="FILL",COUNTIF($G$3:$G$${LAST_ROW},"⚠*"),0)` };
+  ws.getCell('O2').value = { formula: `IF($O$1="FILL",COUNTIF($K$3:$K$${LAST_ROW},"⚠*"),0)` };
 
-  ws.mergeCells('A1:G1');
+  ws.mergeCells('A1:K1');
   ws.getCell('A1').value = { formula: `IF($O$1="FILL","✅  FILL OUT THIS SHEET — Workout ${n}",IF($O$1="SKIP","⛔  NOT NEEDED — leave this sheet blank","Start on the Start sheet: answer question 1 first"))` };
   ws.getCell('A1').alignment = { horizontal: 'center', vertical: 'middle' };
   ws.getCell('A1').font = font({ size: 14, bold: true });
   ws.getRow(1).height = 30;
-  bannerRules(ws, 'A1:G1');
+  bannerRules(ws, 'A1:K1');
 
   ws.getCell('B3').value = 'WORKOUT NAME';
   ws.getCell('B3').font = font({ bold: true, size: 9, color: { argb: C.grey } });
@@ -341,8 +344,8 @@ workouts.forEach((ws, i) => {
   ws.getCell('C3').font = font({ size: 14, bold: true });
   ws.getRow(3).height = 26;
   ws.dataValidations.add('C3', { type: 'textLength', operator: 'lessThanOrEqual', formulae: [200], allowBlank: true, showErrorMessage: true, error: '200 characters or fewer.' });
-  ws.getCell('G3').value = { formula: `IF($O$1<>"FILL","",IF($C$3="","⚠ Name this workout",IF($C$3="REST","⚠ REST is reserved for rest days — pick another name",IF(COUNTIF(Lists!$A$3:$A$${WORKOUT_SHEETS + 2},$C$3)>1,"⚠ Another workout has this name",IF(COUNTA(${Array.from({ length: CARDS }, (_, c) => `$C$${cardTop(c + 1) + 1},$C$${cardTop(c + 1) + 2}`).join(',')})=0,"⚠ Add at least one exercise","✓ Looks good")))))` };
-  ws.getCell('G3').font = font({ bold: true });
+  ws.getCell('K3').value = { formula: `IF($O$1<>"FILL","",IF($C$3="","⚠ Name this workout",IF($C$3="REST","⚠ REST is reserved for rest days — pick another name",IF(COUNTIF(Lists!$A$3:$A$${WORKOUT_SHEETS + 2},$C$3)>1,"⚠ Another workout has this name",IF(COUNTA(${Array.from({ length: CARDS }, (_, c) => `$C$${cardTop(c + 1) + 1},$C$${cardTop(c + 1) + 2}`).join(',')})=0,"⚠ Add at least one exercise","✓ Looks good")))))` };
+  ws.getCell('K3').font = font({ bold: true });
   ws.getCell('B4').value = 'WORKOUT NOTES';
   ws.getCell('B4').font = font({ bold: true, size: 9, color: { argb: C.grey } });
   ws.mergeCells('C4:F4');
@@ -366,7 +369,7 @@ workouts.forEach((ws, i) => {
     // k+1 exercise band
     const band = ws.getRow(k + 1);
     band.height = 24;
-    for (let col = 2; col <= 6; col++) { band.getCell(col).fill = fill(C.dark); band.getCell(col).border = box; }
+    for (let col = 2; col <= 10; col++) { band.getCell(col).fill = fill(C.dark); band.getCell(col).border = box; }
     band.getCell(2).value = `EXERCISE ${c}`;
     band.getCell(2).font = font({ bold: true, color: { argb: C.white } });
     band.getCell(2).alignment = { vertical: 'middle' };
@@ -398,11 +401,16 @@ workouts.forEach((ws, i) => {
     ws.mergeCells(`E${k + 3}:F${k + 3}`);
     inputCell(ws.getCell(`E${k + 3}`));
     ws.getCell(`E${k + 3}`).note = 'Optional cues for the client: tempo, rest, form.';
+    label(ws.getCell(`G${k + 3}`), 'Technique');
+    ws.mergeCells(`H${k + 3}:J${k + 3}`);
+    inputCell(ws.getCell(`H${k + 3}`));
+    ws.getCell(`H${k + 3}`).note = 'Optional. Shown as a heading above the sets in the app.';
+    ws.dataValidations.add(`H${k + 3}`, list(null, LIST_TECHNIQUES, null));
     ws.getRow(k + 3).height = 22;
 
     // k+4 set column titles
     const titles = ws.getRow(k + 4);
-    ['Set', 'Type', 'Goal Wt (lbs)', 'Goal Reps', 'Rep Range'].forEach((t, j) => {
+    ['Set', 'Type', 'Goal Wt (lbs)', 'Goal Reps', 'Rep Range', 'Goal Text', 'Rest (sec)', 'Time Limit (sec)', 'Label'].forEach((t, j) => {
       const cell = titles.getCell(j + 2);
       cell.value = t;
       cell.font = font({ bold: true, size: 8, color: { argb: C.grey } });
@@ -412,8 +420,12 @@ workouts.forEach((ws, i) => {
     });
     titles.getCell(3).note = 'Blank = Regular (or Super Set when a superset letter is set).';
     titles.getCell(4).note = 'Optional goal weight. Blank = bodyweight / client chooses.';
-    titles.getCell(5).note = 'Goal reps for this set. A set row counts once Goal Reps is filled in.';
+    titles.getCell(5).note = 'Goal reps for this set. A set row counts once Goal Reps or Goal Text is filled in.';
     titles.getCell(6).note = 'Optional, e.g. 8-12.';
+    titles.getCell(7).note = 'Optional. Shown instead of a number, e.g. AMRAP or Fail. Leave Goal Reps blank.';
+    titles.getCell(8).note = 'Optional rest after this set, in seconds (60 = 1 minute).';
+    titles.getCell(9).note = 'Optional time limit for this set, in seconds (120 = 2 minutes).';
+    titles.getCell(10).note = 'Optional. Shown instead of the set number, e.g. 2A.';
 
     // set rows
     const s0 = k + 5;
@@ -424,47 +436,52 @@ workouts.forEach((ws, i) => {
       R.getCell(2).font = font({ bold: true, color: { argb: C.grey } });
       R.getCell(2).alignment = { horizontal: 'center', vertical: 'middle' };
       R.getCell(2).border = box;
-      for (let col = 3; col <= 6; col++) {
+      for (let col = 3; col <= 10; col++) {
         inputCell(R.getCell(col));
         R.getCell(col).alignment = { horizontal: 'center', vertical: 'middle' };
       }
-      ws.getCell(`Q${s}`).value = { formula: `IF(AND($E${s}="",COUNTA($C${s}:$D${s},$F${s})>0),1,0)` };
+      ws.getCell(`Q${s}`).value = { formula: `IF(AND($E${s}="",$G${s}="",COUNTA($C${s}:$D${s},$F${s},$H${s}:$J${s})>0),1,0)` };
+      ws.getCell(`R${s}`).value = { formula: `IF(OR($E${s}<>"",$G${s}<>""),1,0)` };
     }
     ws.dataValidations.add(`C${s0}:C${s1}`, list(null, LIST_SET_TYPES, null));
     ws.dataValidations.add(`D${s0}:D${s1}`, { type: 'decimal', operator: 'between', formulae: [0, 2000], allowBlank: true, showErrorMessage: true, error: 'Goal weight: a number from 0 to 2000 (lbs).' });
     ws.dataValidations.add(`E${s0}:E${s1}`, { type: 'whole', operator: 'between', formulae: [0, 100], allowBlank: true, showErrorMessage: true, error: 'Goal reps: a whole number from 0 to 100.' });
     ws.dataValidations.add(`F${s0}:F${s1}`, { type: 'textLength', operator: 'lessThanOrEqual', formulae: [20], allowBlank: true, showErrorMessage: true, error: 'Keep the rep range short, e.g. 8-12.' });
+    ws.dataValidations.add(`G${s0}:G${s1}`, { type: 'textLength', operator: 'lessThanOrEqual', formulae: [MAX_GOAL_TEXT], allowBlank: true, showErrorMessage: true, error: `${MAX_GOAL_TEXT} characters or fewer, e.g. AMRAP.` });
+    ws.dataValidations.add(`H${s0}:H${s1}`, { type: 'whole', operator: 'between', formulae: [1, MAX_REST_SECONDS], allowBlank: true, showErrorMessage: true, error: `Rest: whole seconds from 1 to ${MAX_REST_SECONDS}.` });
+    ws.dataValidations.add(`I${s0}:I${s1}`, { type: 'whole', operator: 'between', formulae: [1, MAX_TIMER_SECONDS], allowBlank: true, showErrorMessage: true, error: `Time limit: whole seconds from 1 to ${MAX_TIMER_SECONDS}.` });
+    ws.dataValidations.add(`J${s0}:J${s1}`, { type: 'textLength', operator: 'lessThanOrEqual', formulae: [MAX_SET_LABEL], allowBlank: true, showErrorMessage: true, error: `${MAX_SET_LABEL} characters or fewer, e.g. 2A.` });
 
-    // Card check (G, on the exercise band)
+    // Card check (K, on the exercise band)
     const lib = `$C$${k + 1}`, custom = `$C$${k + 2}`, group = `$E$${k + 2}`, ss = `$C$${k + 3}`;
-    const sets = `$E$${s0}:$E$${s1}`;
-    const anyInput = `COUNTA($C$${k}:$F$${k},$E$${k + 3},$C$${s0}:$F$${s1})+COUNTA(${group},${ss})`;
+    const setCount = `SUM($R$${s0}:$R$${s1})`;
+    const anyInput = `COUNTA($C$${k}:$F$${k},$E$${k + 3},$H$${k + 3},$C$${s0}:$J$${s1})+COUNTA(${group},${ss})`;
     const lookup = `MATCH(${lib},${LIB('B')},0)`;
     ws.getCell(`P${k + 1}`).value = { formula: `IF(OR(${lib}<>"",${custom}<>""),${ss},"")` };
     const supersetCount = `COUNTIF($P$${cardTop(1) + 1}:$P$${LAST_ROW},${ss})`;
-    ws.getCell(`G${k + 1}`).value = { formula:
+    ws.getCell(`K${k + 1}`).value = { formula:
       `IF(AND(${lib}="",${custom}=""),IF(${anyInput}>0,"⚠ Pick an exercise for this card",""),` +
       `IF(AND(${lib}<>"",${custom}<>""),"⚠ Use the library OR a custom exercise, not both",` +
       `IF(AND(${custom}<>"",${group}=""),"⚠ Pick a muscle group for the custom exercise",` +
-      `IF(COUNT(${sets})=0,"⚠ Enter Goal Reps for at least one set",` +
-      `IF(SUM($Q$${s0}:$Q$${s1})>0,"⚠ A set is missing Goal Reps",` +
+      `IF(${setCount}=0,"⚠ Enter Goal Reps or Goal Text for at least one set",` +
+      `IF(SUM($Q$${s0}:$Q$${s1})>0,"⚠ A set is missing Goal Reps or Goal Text",` +
       `IF(IF(${ss}="",1=0,${supersetCount}<2),"⚠ Superset "&${ss}&" needs 2+ exercises",` +
-      `IF(${lib}<>"",IFERROR("✓ "&INDEX(${LIB('C')},${lookup})&IF(INDEX(${LIB('D')},${lookup})="Yes"," · demo video","")&" · "&COUNT(${sets})&" sets","⚠ Not in the library — use Custom"),` +
-      `"✓ Custom ("&${group}&") · "&COUNT(${sets})&" sets")))))))` };
-    ws.getCell(`G${k + 1}`).font = font({ bold: true });
-    ws.getCell(`G${k + 1}`).alignment = { vertical: 'middle', wrapText: true };
+      `IF(${lib}<>"",IFERROR("✓ "&INDEX(${LIB('C')},${lookup})&IF(INDEX(${LIB('D')},${lookup})="Yes"," · demo video","")&" · "&${setCount}&" sets","⚠ Not in the library — use Custom"),` +
+      `"✓ Custom ("&${group}&") · "&${setCount}&" sets")))))))` };
+    ws.getCell(`K${k + 1}`).font = font({ bold: true });
+    ws.getCell(`K${k + 1}`).alignment = { vertical: 'middle', wrapText: true };
   }
 
   ws.addConditionalFormatting({
-    ref: `G3:G${LAST_ROW}`,
+    ref: `K3:K${LAST_ROW}`,
     rules: [
-      { type: 'expression', priority: 1, formulae: ['LEFT(G3,1)="⚠"'], style: { fill: fill(C.red), font: { bold: true, color: { argb: C.redInk } } } },
-      { type: 'expression', priority: 2, formulae: ['LEFT(G3,1)="✓"'], style: { font: { color: { argb: C.greenInk } } } },
+      { type: 'expression', priority: 1, formulae: ['LEFT(K3,1)="⚠"'], style: { fill: fill(C.red), font: { bold: true, color: { argb: C.redInk } } } },
+      { type: 'expression', priority: 2, formulae: ['LEFT(K3,1)="✓"'], style: { font: { color: { argb: C.greenInk } } } },
     ],
   });
   // Greyed out when this sheet isn't needed.
   ws.addConditionalFormatting({
-    ref: `C3:F${LAST_ROW}`,
+    ref: `C3:J${LAST_ROW}`,
     rules: [{ type: 'expression', priority: 1, formulae: ['$O$1="SKIP"'], style: { fill: fill(C.muted), font: { color: { argb: 'FFAAAAAA' } } } }],
   });
 });
@@ -525,7 +542,7 @@ sched.addConditionalFormatting({
 const wrapCheck = (cell) => {
   if (cell.value && cell.value.formula) cell.value = { formula: `IFERROR(${cell.value.formula},"⚠ Check this row")` };
 };
-workouts.forEach((ws) => { wrapCheck(ws.getCell('G3')); for (let c = 1; c <= CARDS; c++) wrapCheck(ws.getCell(`G${cardTop(c) + 1}`)); });
+workouts.forEach((ws) => { wrapCheck(ws.getCell('K3')); for (let c = 1; c <= CARDS; c++) wrapCheck(ws.getCell(`K${cardTop(c) + 1}`)); });
 for (let row = 6; row <= SCHED_LAST; row++) wrapCheck(sched.getCell(`I${row}`));
 
 fs.mkdirSync(path.dirname(outPath), { recursive: true });
