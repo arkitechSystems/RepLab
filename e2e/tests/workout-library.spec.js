@@ -45,10 +45,8 @@ test('any user can open Featured Workouts; Browse Library still opens the librar
   await expect(page.getByRole('link', { name: 'Download PDF' })).toBeVisible();
   await page.goto('/pre-gym');
   await page.waitForURL(/\/app$/);
-  // Community is owner-only: see docs/community-moderation.md for what is left.
-  await page.goto('/community');
-  await page.waitForURL(/\/app$/);
+  // Community is open to everyone since 2026-12-29.
   await page.goto('/utilities');
-  await expect(page.getByText('HIIT Timer')).toBeVisible();
-  await expect(page.getByText('Community')).toHaveCount(0);
+  await page.getByText('Feed, friends & leaderboards').click();
+  await page.waitForURL(/\/community$/);
 });

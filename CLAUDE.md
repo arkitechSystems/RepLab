@@ -59,12 +59,12 @@ The in-app Help chat (`client/src/components/HelpChat.jsx`, opened from the "?" 
 Profile > Help & FAQ and the Support page) answers from `client/src/data/helpFaq.js` — offline, no AI.
 When a user-facing flow, button label or route changes, update the matching FAQ answers (and any
 "Show me" route) in that file too, then run `npm test` in `client/` (every question must still find itself).
-Don't mention owner-only features (Challenges, Trainer Central, Community, Will's Beginner Program) there.
+Don't mention owner-only features (Challenges, Trainer Central, Will's Beginner Program) there.
 
-## Community: before opening it to everyone
+## Community
 
-Report and Block are built; Community is still owner-only. `docs/community-moderation.md` has how they work
-and the checklist to finish first.
+Open to everyone since 2026-12-29, with Report, Block and an offensive-word filter. `docs/community-moderation.md`
+has how they work. Terms section 6 promises reports are reviewed within 24 hours.
 
 ## Next project: functionality improvement plan
 

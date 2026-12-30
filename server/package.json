@@ -28,6 +28,7 @@
     "jose": "^6.2.12",
     "jsonwebtoken": "^9.0.2",
     "node-pg-migrate": "^9.0.0",
+    "obscenity": "^0.4.6",
     "pdfkit": "^0.18.0",
     "pg": "^8.18.0",
     "pg-boss": "^12.37.1",

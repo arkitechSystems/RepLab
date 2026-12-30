@@ -24,6 +24,7 @@ import pool from './dbPool.js';
 import db from './db.js';
 import { sendPushToUser } from './routes/push.js';
 import { communityItemKey } from './communityItems.js';
+import { communityName } from './contentFilter.js';
 
 const WINDOW_MIN = 15;
 const TICK_MS = 60 * 1000;
@@ -70,7 +71,7 @@ async function displayName(client, userId) {
   );
   const u = rows[0];
   if (!u) return 'Someone';
-  return u.username || (u.account_id ? `Lifter #${u.account_id}` : 'A lifter');
+  return communityName(u, 'A lifter');
 }
 
 async function lockItem(client, type, id) {

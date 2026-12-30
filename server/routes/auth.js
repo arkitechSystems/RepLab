@@ -14,6 +14,7 @@ import {
   signupBody, loginBody, socialBody, socialLinkBody, signupProfileBody, refreshBody, requestResetBody,
   resetPasswordBody, changePasswordBody, setPasswordBody, planBody, applyTrainerBody, deleteAccountBody,
 } from '../schemas/auth.js';
+import { isOffensive } from '../contentFilter.js';
 
 const router = Router();
 
@@ -169,6 +170,9 @@ router.post('/signup', validateBody(signupBody), async (req, res) => {
     if (!finalUsername) {
       finalUsername = await generateUsername(firstName, lastName);
     } else {
+      if (isOffensive(finalUsername)) {
+        return res.status(400).json({ error: 'Please choose a different username' });
+      }
       const existingUsername = await db.findUserByUsername(finalUsername);
       if (existingUsername) {
         return res.status(409).json({ error: 'Username already taken' });

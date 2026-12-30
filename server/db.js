@@ -5,6 +5,7 @@ import { DAY_SESSION_NAME_JOIN, sessionDisplayNameSql } from './workoutDayName.j
 import { searchExercises } from './exerciseSearch.js';
 import { COMMUNITY_ITEM_TYPES } from './communityItems.js';
 import { applyProgramLayout, placeTemplateAtSlot } from './programLayout.js';
+import { communityName, isOffensive } from './contentFilter.js';
 
 // Password reset tokens are high-entropy random strings. We hash them with
 // SHA-256 before storing so a DB leak can't be used to reset any account.
@@ -3108,6 +3109,8 @@ const db = {
         days: r.milestone,
       })),
     ]
+      // An offensive exercise or program name is only shown to its owner.
+      .filter((i) => i.userId === viewerId || !(isOffensive(i.exercise) || isOffensive(i.programName)))
       .sort((a, b) => new Date(b.occurredAt) - new Date(a.occurredAt))
       .slice(0, limit);
 
@@ -3142,7 +3145,7 @@ const db = {
       );
       for (const u of userRows) {
         authors[u.id] = {
-          name: u.username || (u.account_id ? `Lifter #${u.account_id}` : 'Lifter'),
+          name: communityName(u),
           photoUrl: u.profile_photo || null,
         };
       }

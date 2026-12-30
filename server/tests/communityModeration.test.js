@@ -158,4 +158,13 @@ describeIfDb('community report and block (integration)', () => {
     expect((await act(r.id, 'explode')).status).toBe(400);
     expect((await act(2147483647, 'remove')).status).toBe(404);
   });
+
+  it('word filter: an offensive exercise name shows only to its owner, an offensive username as Lifter #', async () => {
+    const bad = await addPr(bob, 'Fuck You Curl');
+    expect(await seenBy(ann)).not.toContain(`pr-${bad}`);
+    expect(await seenBy(bob)).toContain(`pr-${bad}`);
+    await pool.query('UPDATE users SET username = $2 WHERE id = $1', [bob, `shithead${key}`]);
+    const { authors } = await db.getCommunityFeed({ limit: 100, viewerId: ann });
+    expect(authors[bob].name).toMatch(/^Lifter/);
+  });
 });

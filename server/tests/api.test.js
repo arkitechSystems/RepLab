@@ -238,6 +238,14 @@ describe('Auth Routes', () => {
   });
 
   describe('POST /auth/signup', () => {
+    it('refuses an offensive username', async () => {
+      const res = await request(app).post('/auth/signup').send({
+        identifier: 'filter@example.com', username: 'fuckface', password: 'Password1', firstName: 'A', lastName: 'B', zipCode: '75001',
+      });
+      expect(res.status).toBe(400);
+      expect(res.body.error).toBe('Please choose a different username');
+    });
+
     it('returns 201 with token for valid input', async () => {
       db.findUserByIdentifier.mockResolvedValue(null); // no existing user
       db.findUserByUsername.mockResolvedValue(null); // username available

@@ -28,7 +28,7 @@ export default function Terms() {
             TERMS OF SERVICE
           </h1>
           <p className="text-[11px] uppercase text-white/40 mt-3 font-light" style={{ letterSpacing: '0.25em' }}>
-            Last updated: May 12, 2026
+            Last updated: December 29, 2026
           </p>
         </div>
       </div>
@@ -75,6 +75,7 @@ export default function Terms() {
             <h2 className="text-[11px] uppercase font-semibold text-white mb-3" style={{ letterSpacing: '0.25em' }}>5. User Content</h2>
             <div className="border-t border-white/5 pt-3">
               <p>You retain ownership of any content you create within the App, including workout programs and exercise data. By using the App, you grant us a limited license to store and process your content solely to provide the service.</p>
+              <p className="mt-2">The RepLab Community shows some of your activity (personal records, programs you start or complete, and workout streaks) to other users with your username and profile photo. You can turn this off at any time in your Profile. By sharing activity, you allow us to show it to other users of the App.</p>
             </div>
           </div>
         </section>
@@ -83,7 +84,8 @@ export default function Terms() {
           <div className="relative p-6">
             <h2 className="text-[11px] uppercase font-semibold text-white mb-3" style={{ letterSpacing: '0.25em' }}>6. Prohibited Conduct</h2>
             <div className="border-t border-white/5 pt-3">
-              <p>You agree not to: (a) use the App for any unlawful purpose; (b) attempt to gain unauthorized access to the App or its systems; (c) interfere with or disrupt the App's functionality; (d) share your account credentials with others; or (e) use the App to distribute spam or malicious content.</p>
+              <p>You agree not to: (a) use the App for any unlawful purpose; (b) attempt to gain unauthorized access to the App or its systems; (c) interfere with or disrupt the App's functionality; (d) share your account credentials with others; (e) use the App to distribute spam or malicious content; or (f) use a username, photo, exercise name, program name, or any other content that is hateful, harassing, threatening, sexually explicit, or otherwise objectionable, or abuse other users in any way.</p>
+              <p className="mt-2">We have no tolerance for objectionable content or abusive users. You can report activity or block a user with the "…" button in the RepLab Community. We review reports within 24 hours, remove content that breaks these Terms, and may remove the person responsible from the Community or close their account.</p>
             </div>
           </div>
         </section>
