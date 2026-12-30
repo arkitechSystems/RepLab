@@ -64,7 +64,7 @@ const SYNONYMS = {
   rest: 'rest', break: 'rest', pause: 'rest',
   video: 'video', demo: 'video', clip: 'video',
   share: 'share', send: 'share', friend: 'share',
-  feed: 'community', social: 'community',
+  feed: 'community', social: 'community', // no answer while Community is hidden
   wifi: 'offline', internet: 'offline', connection: 'offline', signal: 'offline',
   email: 'email', mail: 'email', contact: 'support', bug: 'support', crash: 'support',
   feedback: 'support',

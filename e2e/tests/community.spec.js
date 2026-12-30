@@ -1,7 +1,7 @@
 import { test, expect } from '@playwright/test';
 import { PASSWORD, createWorkout, signIn, today } from './helpers.js';
 
-// Report and Block in the RepLab Community, as an ordinary user.
+// Report and Block in the RepLab Community, as wmartin (it's owner-only).
 async function namedUser(request, username) {
   const email = `e2e-community-${username}-${Date.now()}@example.com`;
   const res = await request.post('/auth/signup', {
@@ -12,7 +12,7 @@ async function namedUser(request, username) {
 }
 
 test('report an activity, block a person, and unblock them in Profile', async ({ page, request }) => {
-  const me = await namedUser(request, 'steadylifter');
+  const me = await namedUser(request, 'wmartin');
   const other = await namedUser(request, 'rudelifter');
   const headers = { authorization: `Bearer ${other.token}` };
   const names = ['Barbell Bench Press', 'Barbell Row'];
@@ -46,7 +46,7 @@ test('report an activity, block a person, and unblock them in Profile', async ({
   await expect(page.getByText(/No activity yet/)).toBeVisible();
 
   // The blocked person can't find them when sharing, either.
-  const found = await (await request.get('/sharing/users?q=steadylifter', { headers })).json();
+  const found = await (await request.get('/sharing/users?q=wmartin', { headers })).json();
   expect(found).toHaveLength(0);
 
   await page.goto('/profile');

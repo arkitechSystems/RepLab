@@ -3,7 +3,7 @@
 // KEEP IN SYNC: every answer describes how the app works today, using the
 // real button labels. When a user-facing flow, button label or route changes,
 // update the matching entry here too (see CLAUDE.md "Keep in sync: help FAQ").
-// Don't mention Challenges, Trainer Central or Will's Beginner Program — those are
+// Don't mention Challenges, Trainer Central, Community or Will's Beginner Program — those are
 // feature-flagged to the owner only (utils/featureFlags.js).
 //
 // Entry shape:
@@ -713,42 +713,6 @@ export const HELP_FAQ = [
     answer:
       'On the workout summary, tap the share icon.\n' +
       'Choose Share Image, Save to Camera Roll or Share as Text, or send it to a RepLab user.',
-  },
-  {
-    id: 'community',
-    category: 'Sharing',
-    question: 'What is the Community feed?',
-    alternates: ['community', 'RepLab feed', 'see what others are doing', 'applause'],
-    keywords: ['community', 'feed', 'applaud', 'applause', 'social'],
-    answer:
-      'Open Utilities → Community to see the RepLab Feed.\n' +
-      'It shows PRs, programs started or completed, and workout streaks from RepLab members. Tap the clap button to applaud someone.\n' +
-      'Posts are added automatically — you don\'t have to post anything.',
-    action: { label: 'Show me', to: '/community' },
-  },
-  {
-    id: 'community-privacy',
-    category: 'Sharing',
-    question: 'How do I stop sharing my activity to the Community?',
-    alternates: ['hide my PRs from the feed', 'community privacy', 'turn off community sharing'],
-    keywords: ['privacy', 'private', 'hide', 'stop sharing', 'community'],
-    answer:
-      '1. Open the Profile tab.\n' +
-      '2. Under RepLab Community, turn off Share to RepLab Community — or just the types you don\'t want shared (PRs, Programs started, Programs completed, Workout streaks).',
-    action: { label: 'Show me', to: '/profile' },
-  },
-  {
-    id: 'community-report',
-    category: 'Sharing',
-    question: 'How do I report or block someone in the Community?',
-    alternates: ['report a post', 'block a user', 'unblock someone', 'offensive username', 'someone is harassing me'],
-    keywords: ['report', 'block', 'unblock', 'offensive', 'abuse', 'harass', 'inappropriate'],
-    answer:
-      '1. In the Community feed, tap the … button on their activity.\n' +
-      '2. Tap Report this activity, pick a reason and tap Send Report — or tap Block.\n' +
-      'Reported activity disappears for you right away, and we review every report. When you block someone, neither of you sees the other, and they aren\'t told.\n' +
-      'To unblock someone, open the Profile tab and look under RepLab Community.',
-    action: { label: 'Show me', to: '/community' },
   },
 
   // ── Exercises ──────────────────────────────────────────────────────────

@@ -1,6 +1,7 @@
 # RepLab Community: Report and Block
 
-Built 2026-12-29 and opened to everyone the same day (website; phones get it with the next app builds).
+Built 2026-12-29. Opened on the website that day, then hidden again (owner-only, `FF_COMMUNITY`) at Will's request;
+the 1.4.0 phone apps ship without it. To reopen, undo the commit that hid it and do the age rating below.
 
 | What | Where |
 |---|---|
@@ -21,7 +22,7 @@ Rules:
 
 - [x] A filter for offensive usernames and custom exercise names (App Store guideline 1.2 asks for one)
 - [x] Terms of Service: no tolerance for objectionable content or abusive users (Will approved the wording 2026-12-29)
-- [ ] Apple age rating: redo the Social Media and User-Generated Content answers; check Google Play's
-- [x] Put the Community entries back in `client/src/data/helpFaq.js`, with Report and Block, and update the
+- [ ] Apple age rating: answer Yes to Social Media and User-Generated Content (13+ in most countries, higher in Brazil, South Korea and Vietnam). Google Play already says "Users Interact"
+- [ ] Put the Community entries back in `client/src/data/helpFaq.js`, with Report and Block, and update the
       help rule in `CLAUDE.md` and the ban in `helpSearch.test.js`
-- [x] Remove the `FF_COMMUNITY` gate, and update `workout-library.spec.js`, which checked it was hidden
+- [ ] Remove the `FF_COMMUNITY` gate, and update `workout-library.spec.js`, which checked it was hidden

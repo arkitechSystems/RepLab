@@ -28,15 +28,9 @@ describe('helpFaq data', () => {
 
   it('never mentions owner-only features', () => {
     const text = JSON.stringify(HELP_FAQ).toLowerCase();
-    expect(text).not.toMatch(/challenge|trainer|beginner program/);
+    expect(text).not.toMatch(/challenge|trainer|community|beginner program/);
     expect(JSON.stringify(HELP_FAQ)).not.toMatch(/REPLAB|Replab/);
   });
-});
-
-it('finds the Community answers', () => {
-  expect(answerId('what is the community feed')).toBe('community');
-  expect(answerId('how do I block someone')).toBe('community-report');
-  expect(answerId('report an offensive username')).toBe('community-report');
 });
 
 describe('tokenize', () => {

@@ -12,7 +12,7 @@ import { ConfirmProvider } from './context/ConfirmContext';
 import { HelpChatProvider } from './context/HelpChatContext';
 import Layout from './components/Layout';
 import ErrorBoundary from './components/ErrorBoundary';
-import { useFeatureFlag, FF_BEGINNER } from './utils/featureFlags';
+import { useFeatureFlag, FF_BEGINNER, FF_COMMUNITY } from './utils/featureFlags';
 import { useFeaturedDay } from './hooks/useFeaturedDay';
 import { initDeepLinks } from './utils/deepLink';
 
@@ -341,7 +341,7 @@ export default function App() {
         <Route path="/summary/:id" element={<SessionSummary />} />
         <Route path="/utilities" element={<Utilities />} />
         <Route path="/pre-gym" element={<FlagGate flag={FF_BEGINNER}><PreGymProgram /></FlagGate>} />
-        <Route path="/community" element={<Community />} />
+        <Route path="/community" element={<FlagGate flag={FF_COMMUNITY}><Community /></FlagGate>} />
         <Route path="/plate-calculator" element={<PlateCalculator />} />
         <Route path="/progress" element={<Progress />} />
         <Route path="/profile" element={<Profile />} />

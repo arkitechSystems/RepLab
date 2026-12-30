@@ -2,7 +2,7 @@ import { useEffect } from 'react';
 import { useAuth } from '../context/AuthContext';
 
 // Pre-launch feature gates for Challenges, Trainers and Will's Beginner Program.
-// (Featured Workouts opened to everyone on 2026-12-28, Community on 2026-12-29.)
+// (Featured Workouts opened to everyone on 2026-12-28.)
 // They're account-based: only the owner's account sees these sections, on
 // any device. Everyone else — including the Apple App Review demo account —
 // sees them locked/hidden.
@@ -20,6 +20,11 @@ export const FF_CHALLENGES = 'challenges';
 export const FF_TRAINERS = 'trainers';
 // Will's Beginner Program (inside Featured Workouts): owner only for now.
 export const FF_BEGINNER = 'beginner';
+// Community feed: hidden 2026-12-29 until it has Report and Block (Apple guideline
+// 1.2 and Google's user-content rule require them).
+// Report, Block and the word filter are built. Opened on the website for a few hours on
+// 2026-12-29, then hidden again by Will (Apple age rating). To reopen: docs/community-moderation.md.
+export const FF_COMMUNITY = 'community';
 
 // Owner accounts see every gated section.
 const PREVIEW_USERNAMES = new Set(['wmartin']);
