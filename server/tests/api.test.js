@@ -269,6 +269,29 @@ describe('Auth Routes', () => {
       expect(typeof res.body.token).toBe('string');
     });
 
+    it('still signs up, without a location, when the location lookup never answers', async () => {
+      db.findUserByIdentifier.mockResolvedValue(null);
+      db.findUserByUsername.mockResolvedValue(null);
+      db.createUser.mockResolvedValue({ ...TEST_USER, id: 42 });
+      db.setDefaultSchedule.mockResolvedValue(undefined);
+      db.getAllUsers.mockResolvedValue([{ id: 42 }]);
+      const stalled = vi.fn((_url, { signal } = {}) => new Promise((_resolve, reject) => {
+        signal?.addEventListener('abort', () => reject(signal.reason));
+      }));
+      vi.stubGlobal('fetch', stalled);
+      try {
+        const res = await request(app)
+          .post('/auth/signup')
+          .set('X-Forwarded-For', '203.0.113.7')
+          .send({ identifier: 'slow@example.com', password: 'StrongPass1', firstName: 'Jane', lastName: 'Doe', zipCode: '02101' });
+        expect(res.status).toBe(201);
+        expect(stalled).toHaveBeenCalledTimes(1);
+        expect(db.createUser).toHaveBeenLastCalledWith(expect.objectContaining({ signupCity: null, signupState: null }));
+      } finally {
+        vi.unstubAllGlobals();
+      }
+    });
+
     it('returns 400 for missing identifier', async () => {
       const res = await request(app)
         .post('/auth/signup')

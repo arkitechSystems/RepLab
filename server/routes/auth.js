@@ -92,12 +92,13 @@ async function generateUsername(firstName, lastName) {
   return finalUsername;
 }
 
-// Look up city/state from IP (best-effort — failures return nulls)
+// Look up city/state from IP (best-effort — failures return nulls). At most 2
+// seconds, so signing up or in never waits on the lookup service.
 async function lookupCityState(req) {
   try {
     const ip = req.ip === '::1' || req.ip === '127.0.0.1' ? '' : req.ip;
     if (ip) {
-      const geoRes = await fetch(`https://ip-api.com/json/${ip}?fields=city,regionName,status`);
+      const geoRes = await fetch(`https://ip-api.com/json/${ip}?fields=city,regionName,status`, { signal: AbortSignal.timeout(2000) });
       const geo = await geoRes.json();
       if (geo.status === 'success') return { city: geo.city || null, state: geo.regionName || null };
     }
