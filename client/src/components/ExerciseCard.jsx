@@ -300,7 +300,7 @@ function startMuted(video) {
   video.play()?.catch(() => {}); // blocked (Low Power Mode): the play button is there
 }
 
-function ExerciseCard({ exercise, exerciseKey, entries, pbs, onChange, onBlur, readOnly, inputsLocked, onLockedTap, onCompletedSetTap, completedSets, autoFilled, userEdited, onToggleComplete, onAddSet, onDeleteSet, onReorderSets, onSwapExercise, onAddExercise, onDeleteExercise, onMoveUp, onMoveDown, onShowPRs, note, onNoteChange, weightSuggestion, onApplySuggestion, onApplyCalculatedWeight, goalOverrides, onGoalChange, allWorkoutExercises, lastEntries, forceShowDemo, mode = 'session', dataTutorial, showGoalWeight = true, showGoalReps = true, showSetType = true, lockSetType = false, exerciseNumber, cardioEnabled = false, cardioSelections, onCardioChange, cardTheme = 'light', onEnterFullScreen, fullScreen = false, onOpenSupersetPicker, supersetPosition = null, layoutKey = null, editableAfterCheck = false, demoOpenByDefault = false, demoAutoPlay = false, spotlightInputs = false, renderBeforeSet, aboveNotes = null }) {
+function ExerciseCard({ exercise, exerciseKey, entries, pbs, onChange, onBlur, readOnly, inputsLocked, onLockedTap, onCompletedSetTap, completedSets, autoFilled, userEdited, onToggleComplete, onAddSet, onDeleteSet, onReorderSets, onSwapExercise, onAddExercise, onDeleteExercise, onMoveUp, onMoveDown, onShowPRs, note, onNoteChange, weightSuggestion, onApplySuggestion, onApplyCalculatedWeight, goalOverrides, onGoalChange, allWorkoutExercises, lastEntries, forceShowDemo, mode = 'session', dataTutorial, showGoalWeight = true, showGoalReps = true, showSetType = true, lockSetType = false, exerciseNumber, cardioEnabled = false, cardioSelections, onCardioChange, cardTheme = 'light', onEnterFullScreen, fullScreen = false, onOpenSupersetPicker, supersetPosition = null, layoutKey = null, editableAfterCheck = false, demoOpenByDefault = false, demoAutoPlay = false, spotlightInputs = false, onSpotlightUsed, renderBeforeSet, aboveNotes = null }) {
   // 'light' = #e8e8e8 card with dark text (default)
   // 'dark'  = transparent card, white text — page bg shows through
   // Card colour follows the page: the session's default black page gets
@@ -348,7 +348,6 @@ function ExerciseCard({ exercise, exerciseKey, entries, pbs, onChange, onBlur, r
     setShowDemoLocal(!!videoId);
   }, [exerciseKey, fullScreen, demoOpenByDefault, videoId]);
   const showDemo = forceShowDemo || showDemoLocal;
-  const [spotted, setSpotted] = useState(() => new Set()); // boxes selected so far (spotlightInputs)
   const [deleteIdx, setDeleteIdx] = useState(null);
   const deleteSetTrapRef = useFocusTrap(deleteIdx !== null);
   const [confirmDeleteLast, setConfirmDeleteLast] = useState(false);
@@ -999,13 +998,12 @@ function ExerciseCard({ exercise, exerciseKey, entries, pbs, onChange, onBlur, r
           const entry = entries?.[idx] || {};
           const setKey = `${keyName}-${idx}`;
           const isCompleted = !isTemplate && completedSets?.has(setKey);
-          // spotlightInputs: a box glows until it's selected or its set is checked.
-          const spotlight = (field) => {
-            const key = `${setKey}:${field}`;
-            return {
-              className: `xc-cell${spotlightInputs && !isCompleted && !spotted.has(key) ? ' xc-spotlight' : ''}`,
-              onFocus: spotlightInputs ? () => setSpotted((prev) => (prev.has(key) ? prev : new Set(prev).add(key))) : undefined,
-            };
+          // spotlightInputs: the first row's weight and reps boxes glow. Selecting
+          // either one calls onSpotlightUsed, and the page turns both off.
+          const glows = spotlightInputs && idx === 0;
+          const spotlight = {
+            className: `xc-cell${glows ? ' xc-spotlight' : ''}`,
+            onFocus: glows ? onSpotlightUsed : undefined,
           };
           const isAutoFill = !isTemplate && autoFilled?.has(setKey) && !isCompleted;
           // Optional program row fields (Featured program; off for every
@@ -1190,7 +1188,7 @@ function ExerciseCard({ exercise, exerciseKey, entries, pbs, onChange, onBlur, r
               </div>
               )}
               {showFirstCol && (
-              <div {...spotlight('weight')} style={cellStyle}>
+              <div {...spotlight} style={cellStyle}>
                 <input
                   type="number"
                   inputMode="decimal"
@@ -1302,7 +1300,7 @@ function ExerciseCard({ exercise, exerciseKey, entries, pbs, onChange, onBlur, r
               )}
 
               {/* Reps cell */}
-              <div {...spotlight('reps')} style={cellStyle}>
+              <div {...spotlight} style={cellStyle}>
                 {isTemplate ? (
                   /* Template mode: editable Reps input */
                   <input

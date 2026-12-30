@@ -817,6 +817,11 @@ export default function FeaturedWorkoutSession() {
   // Goes up with every edit the user makes; 0 = nothing changed since the day was
   // opened. Only edits are saved, so opening a workout never writes anything.
   const [editVersion, setEditVersion] = useState(0);
+  // The glow on the first weight and reps boxes: off for this workout once either
+  // box is selected or any set is checked, even if the set is unchecked later.
+  const [glowUsed, setGlowUsed] = useState(false);
+  const stopGlow = () => setGlowUsed(true);
+  useEffect(() => { if (completedSets.size > 0) setGlowUsed(true); }, [completedSets]);
   const markEdited = () => setEditVersion((v) => v + 1);
   const backupKey = templateId ? featuredBackupKey(templateId, sessionDate) : null;
   useEffect(() => {
@@ -830,6 +835,7 @@ export default function FeaturedWorkoutSession() {
     setExtraSets({});
     leftoverRef.current = null;
     setEditVersion(0);
+    setGlowUsed(false);
     setRestoring(false);
     setHighlightNext(false);
     setRest(null);
@@ -1988,7 +1994,8 @@ export default function FeaturedWorkoutSession() {
               onLockedTap={isCompleted ? showLocked : undefined}
               demoOpenByDefault
               demoAutoPlay
-              spotlightInputs={currentIdx === 0 && !isCompleted} // exercise 1
+              spotlightInputs={currentIdx === 0 && i === 0 && !isCompleted && !glowUsed && !completedSets.size} // exercise 1, first row
+              onSpotlightUsed={stopGlow}
               lockSetType
               aboveNotes={(() => {
                 // Finisher: the 2-minute clock sits in the card, above Add Notes.

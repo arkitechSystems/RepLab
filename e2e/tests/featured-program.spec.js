@@ -366,9 +366,12 @@ test('Featured program: each set keeps its own goal, and single workouts stay ou
   await expect.poll(async () => (await goals())[0]).toBe('95 x 12');
   const boxes = () => page.evaluate(() => [...document.querySelectorAll('input[aria-label$=" weight"]')].map((w) =>
     `${w.value} x ${document.querySelector(`input[aria-label="${w.getAttribute('aria-label').replace('weight', 'reps')}"]`).value}`));
-  await expect(page.locator('.xc-spotlight')).toHaveCount(6); // 3 sets, weight and reps
+  await expect(page.locator('.xc-spotlight')).toHaveCount(2); // the first row's weight and reps
+  await expect(page.locator('.xc-spotlight input')).toHaveCount(2);
+  expect(await page.locator('.xc-spotlight input').evaluateAll((els) => els.map((el) => el.getAttribute('aria-label')))).toEqual(['Set 1 weight', 'Set 1 reps']);
+  if (shots) await page.screenshot({ path: `${shots}/glow.png` });
   await page.getByLabel('Set 1 weight').first().focus();
-  await expect(page.locator('.xc-spotlight')).toHaveCount(5); // a selected box stops glowing
+  await expect(page.locator('.xc-spotlight')).toHaveCount(0); // selecting either box stops both
   await expect(page.getByText('How This One Works', { exact: true }).locator('..')).toHaveText('How This One Works2 warm-up sets + 1 touch-up set');
   if (shots) await page.screenshot({ path: `${shots}/week2-first.png`, fullPage: true });
   await jumpTo(page, 'Rest-pause');
@@ -418,6 +421,43 @@ test('Featured program: each set keeps its own goal, and single workouts stay ou
   await open(byName('Chest (Week 3)'));
   await jumpTo(page, 'Rest-pause');
   await expect.poll(async () => (await goals())[0]).toBe('185 x 8');
+});
+
+test('Featured program: the first row\'s glow stops for both boxes', async ({ page, request }) => {
+  const user = await previewUser(request, 'wmartin');
+  const days = await programDays(request, { authorization: `Bearer ${user.token}` });
+  const named = (name) => days.find((t) => t.name === name);
+  await signIn(page, user);
+  const glow = page.locator('.xc-spotlight');
+  const open = async (t) => {
+    await page.goto('/app');
+    await page.goto(`/session/${t.id}/${today()}`);
+    await page.waitForURL('**/featured-session');
+    await expect(glow).toHaveCount(2, { timeout: 15_000 });
+  };
+  // Selecting the reps box stops both, and they stay off after leaving the exercise.
+  await open(named('Chest (Week 1)'));
+  await page.getByLabel('Set 1 reps').first().focus();
+  await expect(glow).toHaveCount(0);
+  await jumpTo(page, 'Rest-pause');
+  await page.locator('ol button').first().click();
+  await expect(page.getByLabel('Set 1 weight').first()).toBeVisible();
+  await expect(glow).toHaveCount(0);
+  // Checking a set stops both too, and unchecking it doesn't bring them back.
+  await open(named('Back (Week 1)'));
+  const checked = page.getByLabel('Mark set incomplete');
+  await expect(async () => { // the page may still be scrolling into place
+    if (!(await checked.count())) {
+      const box = setCheckbox(page).first();
+      await box.evaluate((el) => el.scrollIntoView({ block: 'center', behavior: 'instant' }));
+      await box.click({ force: true });
+    }
+    await expect(checked).toHaveCount(1, { timeout: 1000 });
+  }).toPass({ timeout: 15_000 });
+  await expect(glow).toHaveCount(0);
+  await page.getByLabel('Mark set incomplete').first().click({ force: true });
+  await expect(page.getByLabel('Mark set incomplete')).toHaveCount(0);
+  await expect(glow).toHaveCount(0);
 });
 
 test('Featured program: repeating it asks whose numbers are the goals', async ({ page, request }) => {

@@ -798,7 +798,7 @@ input[type="number"] {
   .timer-goal-flash { animation: none; }
 }
 
-/* Where to type: soft pulsing glow on the weight and reps boxes (Featured, exercise 1). */
+/* Where to type: soft pulsing glow on the first row's weight and reps boxes (Featured, exercise 1). */
 .xc-spotlight {
   animation: xcSpotlight 2s ease-in-out infinite;
 }
