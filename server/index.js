@@ -48,6 +48,8 @@ import { userGuidePage } from './userGuide.js';
 import { startBackgroundJobs } from './backgroundJobs.js';
 import { installErrorTracker, requestContext } from './errorTracker.js';
 import errorReportRoutes from './routes/errors.js';
+import { clientIp } from './clientIp.js';
+import { createAuthLimits } from './authLimits.js';
 
 // Record every Error logged with console.error for the admin Coding Errors page.
 installErrorTracker();
@@ -59,7 +61,8 @@ const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
 const app = express();
-app.set('trust proxy', 1); // Render uses 1 reverse proxy — trust only the first hop
+app.set('trust proxy', 1); // trust only the first hop
+app.use(clientIp); // req.ip = the visitor, not Cloudflare
 const PORT = process.env.PORT || 3024;
 
 // In production, client is served from same origin (no CORS needed)
@@ -173,17 +176,12 @@ app.use((req, res, next) => {
 });
 
 // Rate limiting
-const authLimiter = rateLimit({
-  windowMs: 15 * 60 * 1000, // 15 minutes
-  max: process.env.NODE_ENV === 'production' ? 15 : 100, // higher limit in dev
-  message: { error: 'Too many attempts. Please try again in 15 minutes.' },
-  standardHeaders: true,
-  legacyHeaders: false,
-});
+const authLimits = createAuthLimits(); // see authLimits.js
 
+// Per address, and phones on one carrier or gym Wi-Fi can share one.
 const apiLimiter = rateLimit({
   windowMs: 60 * 1000, // 1 minute
-  max: process.env.NODE_ENV === 'production' ? 100 : 500, // higher limit in dev
+  max: 600,
   message: { error: 'Too many requests. Please slow down.' },
   standardHeaders: true,
   legacyHeaders: false,
@@ -200,12 +198,9 @@ const aiLimiter = rateLimit({
   legacyHeaders: false,
 });
 
-// Apply strict limiter to auth endpoints (login, signup, reset)
-app.use('/auth/login', authLimiter);
-app.use('/auth/signup', authLimiter);
-app.use('/auth/social', authLimiter);
-app.use('/auth/request-reset', authLimiter);
-app.use('/admin/login', authLimiter);
+app.use('/auth/login', authLimits.loginAddress, authLimits.loginAccount);
+app.use(['/auth/signup', '/auth/social'], authLimits.signup);
+app.use(['/auth/request-reset', '/admin/login'], authLimits.strict);
 // Refresh limiter is keyed on the refresh token (hashed) rather than IP.
 // Per-token = effectively per-user-per-device, which is what we want — a heavy
 // multi-device user behind a shared IP (coffee shop / VPN / family) won't get
@@ -222,7 +217,7 @@ const refreshLimiter = rateLimit({
     if (typeof token === 'string' && token.length > 10) {
       return 'rf:' + crypto.createHash('sha256').update(token).digest('hex').slice(0, 32);
     }
-    return 'ip:' + ipKeyGenerator(req);
+    return 'ip:' + ipKeyGenerator(req.ip || '');
   },
 });
 app.use('/auth/refresh', refreshLimiter);
