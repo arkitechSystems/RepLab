@@ -207,7 +207,9 @@ describe('Create a Workout (create mode)', () => {
   function createServer(state) {
     server.use(
       http.all('*', ({ request }) => {
-        const { pathname } = new URL(request.url);
+        const { pathname, searchParams } = new URL(request.url);
+        // A late request from the test before (its workout, 835); create mode has no template.
+        if (searchParams.get('templateId') === '835') return undefined;
         if (!pathname.startsWith('/exercises')) state.calls.push(`${request.method} ${pathname}`);
         return undefined;
       }),
