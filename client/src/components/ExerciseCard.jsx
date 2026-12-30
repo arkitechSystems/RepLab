@@ -292,7 +292,15 @@ function SetBand({ set }) {
   );
 }
 
-function ExerciseCard({ exercise, exerciseKey, entries, pbs, onChange, onBlur, readOnly, inputsLocked, onLockedTap, onCompletedSetTap, completedSets, autoFilled, userEdited, onToggleComplete, onAddSet, onDeleteSet, onReorderSets, onSwapExercise, onAddExercise, onDeleteExercise, onMoveUp, onMoveDown, onShowPRs, note, onNoteChange, weightSuggestion, onApplySuggestion, onApplyCalculatedWeight, goalOverrides, onGoalChange, allWorkoutExercises, lastEntries, forceShowDemo, mode = 'session', dataTutorial, showGoalWeight = true, showGoalReps = true, showSetType = true, lockSetType = false, exerciseNumber, cardioEnabled = false, cardioSelections, onCardioChange, cardTheme = 'light', onEnterFullScreen, fullScreen = false, onOpenSupersetPicker, supersetPosition = null, layoutKey = null, editableAfterCheck = false, demoOpenByDefault = false, renderBeforeSet, aboveNotes = null }) {
+// demoAutoPlay: start the demo without sound; the controls turn it on.
+function startMuted(video) {
+  if (!video) return;
+  video.defaultMuted = true;
+  video.muted = true;
+  video.play()?.catch(() => {}); // blocked (Low Power Mode): the play button is there
+}
+
+function ExerciseCard({ exercise, exerciseKey, entries, pbs, onChange, onBlur, readOnly, inputsLocked, onLockedTap, onCompletedSetTap, completedSets, autoFilled, userEdited, onToggleComplete, onAddSet, onDeleteSet, onReorderSets, onSwapExercise, onAddExercise, onDeleteExercise, onMoveUp, onMoveDown, onShowPRs, note, onNoteChange, weightSuggestion, onApplySuggestion, onApplyCalculatedWeight, goalOverrides, onGoalChange, allWorkoutExercises, lastEntries, forceShowDemo, mode = 'session', dataTutorial, showGoalWeight = true, showGoalReps = true, showSetType = true, lockSetType = false, exerciseNumber, cardioEnabled = false, cardioSelections, onCardioChange, cardTheme = 'light', onEnterFullScreen, fullScreen = false, onOpenSupersetPicker, supersetPosition = null, layoutKey = null, editableAfterCheck = false, demoOpenByDefault = false, demoAutoPlay = false, spotlightInputs = false, renderBeforeSet, aboveNotes = null }) {
   // 'light' = #e8e8e8 card with dark text (default)
   // 'dark'  = transparent card, white text — page bg shows through
   // Card colour follows the page: the session's default black page gets
@@ -340,6 +348,7 @@ function ExerciseCard({ exercise, exerciseKey, entries, pbs, onChange, onBlur, r
     setShowDemoLocal(!!videoId);
   }, [exerciseKey, fullScreen, demoOpenByDefault, videoId]);
   const showDemo = forceShowDemo || showDemoLocal;
+  const [spotted, setSpotted] = useState(() => new Set()); // boxes selected so far (spotlightInputs)
   const [deleteIdx, setDeleteIdx] = useState(null);
   const deleteSetTrapRef = useFocusTrap(deleteIdx !== null);
   const [confirmDeleteLast, setConfirmDeleteLast] = useState(false);
@@ -840,7 +849,10 @@ function ExerciseCard({ exercise, exerciseKey, entries, pbs, onChange, onBlur, r
               src={videoId}
               poster={cdnPosterUrl(videoId) || undefined}
               className="w-full h-full object-contain"
-              controls playsInline preload="metadata" controlsList="nodownload"
+              controls playsInline preload={demoAutoPlay ? 'auto' : 'metadata'} controlsList="nodownload"
+              // Phones only start a video by itself when it's muted. React doesn't
+              // write the muted attribute, so set it on the element.
+              ref={demoAutoPlay ? startMuted : undefined}
               onLoadedMetadata={(e) => {
                 const { videoWidth: w, videoHeight: h } = e.currentTarget;
                 if (w && h) { videoShapeCache.set(videoId, h > w); setCdnVideoTall(h > w); }
@@ -855,7 +867,7 @@ function ExerciseCard({ exercise, exerciseKey, entries, pbs, onChange, onBlur, r
             <iframe
               src={Capacitor.isNativePlatform()
                 ? `https://replab-fitness.com/yt-embed/${videoId}`
-                : `https://www.youtube-nocookie.com/embed/${videoId}?playsinline=1&autoplay=1&rel=0&modestbranding=1`}
+                : `https://www.youtube-nocookie.com/embed/${videoId}?playsinline=1&autoplay=1${demoAutoPlay ? '&mute=1' : ''}&rel=0&modestbranding=1`}
               title={`${exercise.name} form video`}
               style={{ width: '100%', height: '100%', border: 0, display: 'block', background: '#000' }}
               allow="autoplay; encrypted-media; picture-in-picture; fullscreen"
@@ -987,6 +999,14 @@ function ExerciseCard({ exercise, exerciseKey, entries, pbs, onChange, onBlur, r
           const entry = entries?.[idx] || {};
           const setKey = `${keyName}-${idx}`;
           const isCompleted = !isTemplate && completedSets?.has(setKey);
+          // spotlightInputs: a box glows until it's selected or its set is checked.
+          const spotlight = (field) => {
+            const key = `${setKey}:${field}`;
+            return {
+              className: `xc-cell${spotlightInputs && !isCompleted && !spotted.has(key) ? ' xc-spotlight' : ''}`,
+              onFocus: spotlightInputs ? () => setSpotted((prev) => (prev.has(key) ? prev : new Set(prev).add(key))) : undefined,
+            };
+          };
           const isAutoFill = !isTemplate && autoFilled?.has(setKey) && !isCompleted;
           // Optional program row fields (Featured program; off for every
           // other workout): setLabel ('2A'), groupHeader (divider band above the set, see SetBand),
@@ -1170,7 +1190,7 @@ function ExerciseCard({ exercise, exerciseKey, entries, pbs, onChange, onBlur, r
               </div>
               )}
               {showFirstCol && (
-              <div className="xc-cell" style={cellStyle}>
+              <div {...spotlight('weight')} style={cellStyle}>
                 <input
                   type="number"
                   inputMode="decimal"
@@ -1282,7 +1302,7 @@ function ExerciseCard({ exercise, exerciseKey, entries, pbs, onChange, onBlur, r
               )}
 
               {/* Reps cell */}
-              <div className="xc-cell" style={cellStyle}>
+              <div {...spotlight('reps')} style={cellStyle}>
                 {isTemplate ? (
                   /* Template mode: editable Reps input */
                   <input

@@ -2,6 +2,7 @@ import { useState, useRef, useEffect, useLayoutEffect, Fragment } from 'react';
 import { api } from '../api';
 import { Capacitor } from '@capacitor/core';
 import { useToast } from '../context/ToastContext';
+import { useAuth } from '../context/AuthContext';
 import { track } from '../utils/analytics';
 import { useNavigate, useParams, useLocation } from 'react-router-dom';
 import StickyHeader from '../components/StickyHeader';
@@ -13,6 +14,7 @@ import AddButton from '../components/AddButton';
 import AddWorkoutModal from '../components/AddWorkoutModal';
 import DateConfirmModal from '../components/DateConfirmModal';
 import RepeatProgramModal from '../components/RepeatProgramModal';
+import WeekTwoGoalsModal from '../components/WeekTwoGoalsModal';
 import ProgramCalendar from '../components/ProgramCalendar';
 import { CalendarViewToggle } from '../components/calendar/CalendarViews';
 import { BibleVerseOverlay } from './BibleVerses';
@@ -24,7 +26,7 @@ import { loadPathOrSaved } from '../queries/data';
 import { queueEdit } from '../queries/edits';
 import { SAVE_SESSION, COMPLETE_SESSION, sessionScope, startMutation, latestPendingSave, pendingForDay, cancelPendingComplete, featuredBackupKey } from '../queries/sessionMutations';
 import {
-  buildFeaturedProgram, carryWeight, exerciseSummary, finisherGoal, goalCellsFor, nextProgramDay, programCompletedBefore, restoreFromBody, restPauseTarget, STEP_LABEL, SECTION_TITLE, todayLocal,
+  buildFeaturedProgram, carryWeight, exerciseSummary, filledRows, finisherGoal, goalCellsFor, nextProgramDay, programCompletedBefore, restoreFromBody, restPauseTarget, STEP_LABEL, SECTION_TITLE, TECHNIQUE_SUMMARY, todayLocal,
 } from '../utils/featuredProgram';
 
 // Will's Hypertrophy Program (Featured), Phase 1. The program comes from the
@@ -37,6 +39,8 @@ const XC_MONO = "'JetBrains Mono', ui-monospace, monospace";
 // at the site's onrender.com address: Android sends replab-fitness.com links
 // straight back into the app.
 const PROGRAM_PDF_URL = `${Capacitor.isNativePlatform() ? 'https://willfit.onrender.com' : ''}/downloads/whp1.pdf`;
+// How long starting a workout waits for its goals (slow or no signal).
+const GOALS_WAIT_MS = 4000;
 const ink = (a) => `rgba(255,255,255,${a})`;
 
 // Start button pinned above the bottom menu on the program's week list, week and
@@ -87,12 +91,12 @@ function CardRestTimer({ seconds, startedAt, label, onSkip }) {
   );
 }
 
-// "How This One Works" card, with one square tile per set (a rest-pause set's
-// tile shows its two rows). Long set lists (10 × 10) skip the tiles.
-// 5-Second Eccentric: "every" stands out in the description, in the red of the
-// card's "How This One Works" title.
+// "How This One Works" card: a line on what to do (TECHNIQUE_SUMMARY), else the
+// exercise's own text. 5-Second Eccentric: "every" stands out, in the red of the
+// card's title.
 const HOW_RED = 'rgba(239,68,68,0.75)';
 function howText(e) {
+  if (TECHNIQUE_SUMMARY[e.technique]) return TECHNIQUE_SUMMARY[e.technique];
   if (e.technique !== 'eccentric_5s') return e.how;
   return e.how.split(/\b(every)\b/i).map((part, i) => (i % 2
     ? <strong key={i} style={{ color: HOW_RED, fontWeight: 700, textDecoration: 'underline', textUnderlineOffset: 3 }}>{part}</strong>
@@ -100,42 +104,14 @@ function howText(e) {
 }
 
 function HowItWorks({ step }) {
-  const tiles = [];
-  step.forEach((e) => {
-    e.sets.forEach((s) => {
-      if (s.subRow && tiles.length) { tiles[tiles.length - 1].rows += 1; return; }
-      const t = s.setType === 'warm_up' ? 'Warm-up'
-        : s.setType === 'touch_up' ? 'Touch-up'
-          : s.setType === 'rest_pause' ? 'Rest-pause'
-            : 'Straight';
-      tiles.push({ t, rp: s.setType === 'rest_pause', rows: 1 });
-    });
-  });
-  const showTiles = tiles.length > 1 && tiles.length <= 6;
   const texts = step.filter((e) => e.how).map(howText);
-  if (!texts.length && !showTiles) return null;
+  if (!texts.length) return null;
   return (
     <div style={{ background: 'rgba(255,255,255,0.04)', borderRadius: 14, padding: 16, border: '1px solid rgba(255,255,255,0.08)', marginBottom: 16 }}>
-      <p style={{ fontSize: 9, color: HOW_RED, letterSpacing: 3, textTransform: 'uppercase', fontWeight: 600, margin: '0 0 8px' }}>How This One Works</p>
+      <p style={{ fontSize: 9, color: HOW_RED, letterSpacing: 3, textTransform: 'uppercase', fontWeight: 600, margin: 0 }}>How This One Works</p>
       {texts.map((t, i) => (
-        <p key={i} style={{ fontSize: 14, color: 'rgba(255,255,255,0.72)', lineHeight: 1.7, margin: '0 0 12px' }}>{t}</p>
+        <p key={i} style={{ fontSize: 14, color: 'rgba(255,255,255,0.72)', lineHeight: 1.7, margin: '8px 0 0' }}>{t}</p>
       ))}
-      {showTiles && (
-        <div style={{ display: 'flex', gap: 6 }}>
-          {tiles.map((it, i) => (
-            <div key={i} style={{ flex: 1, minWidth: 0, padding: '10px 10px 9px', borderRadius: 2, background: 'linear-gradient(160deg, #1e1e1e 0%, #141414 100%)', boxShadow: '0 8px 30px rgba(0,0,0,0.4), inset 0 1px 0 rgba(255,255,255,0.04)', borderTop: it.rp ? '2px solid rgba(239,68,68,0.7)' : '2px solid rgba(255,255,255,0.25)' }}>
-              <div style={{ fontSize: 9, fontWeight: 900, color: it.rp ? 'rgba(239,68,68,0.8)' : 'rgba(255,255,255,0.5)' }}>{String(i + 1).padStart(2, '0')}</div>
-              <div style={{ fontSize: 12.5, fontWeight: 700, color: '#fff', marginTop: 3, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{it.t}</div>
-              <div aria-hidden="true" style={{ display: 'flex', flexDirection: 'column', gap: 3, marginTop: 8 }}>
-                {Array.from({ length: it.rows }).map((_, k) => (
-                  <div key={k} style={{ height: 6, borderRadius: 1, background: it.rp ? (k ? 'rgba(239,68,68,0.45)' : 'rgba(239,68,68,0.85)') : 'rgba(255,255,255,0.55)', width: it.rows === 1 ? '100%' : k ? '35%' : '70%' }} />
-                ))}
-              </div>
-              <div style={{ fontSize: 10.5, fontWeight: 300, color: 'rgba(255,255,255,0.55)', marginTop: 7 }}>{it.rows === 1 ? '1 row to log' : `${it.rows} rows`}</div>
-            </div>
-          ))}
-        </div>
-      )}
     </div>
   );
 }
@@ -682,6 +658,10 @@ export default function FeaturedWorkoutSession() {
   const [autoStart, setAutoStart] = useState(!!(navState.day && navState.date));
   // "Different Date" prompt, as in a regular workout session.
   const [showDateConfirm, setShowDateConfirm] = useState(false);
+  // "Your New Goals", once per account on this phone.
+  const { user } = useAuth();
+  const [showWeekTwo, setShowWeekTwo] = useState(false);
+  const weekTwoSeenKey = `wf-week2-goals-seen-${user?.id ?? ''}`;
   const containerRef = useRef(null);
   const nextBtnRef = useRef(null);
   // Track the deepest view the user was sent to via navigation state
@@ -898,6 +878,7 @@ export default function FeaturedWorkoutSession() {
       })
       .catch(() => { if (restoredFor.current === id) ready(queuedComplete, false); })
       .finally(() => { if (restoredFor.current === id) setRestoring(false); });
+    setShowWeekTwo(false);
   }, [templateId, sessionDate, workout, backupKey]);
 
   // Goals: the user's best earlier result (by volume) for each set in this program,
@@ -905,17 +886,22 @@ export default function FeaturedWorkoutSession() {
   // added to the calendar on its own gets a regular workout's goals. The planned
   // goals show for sets without any (Week 1 the first time).
   const bestsPath = templateId ? `/sessions/program-goals/${templateId}/${sessionDate}` : null;
-  const [bestsFor, setBestsFor] = useState({ path: null, bests: null });
+  const [bestsFor, setBestsFor] = useState({ path: null, bests: null, mode: null });
+  // The path whose goals are in, failed to load, or took too long.
+  const [goalsSettled, setGoalsSettled] = useState(null);
   useEffect(() => {
     if (!bestsPath) return undefined;
     let cancelled = false;
+    const settle = () => { if (!cancelled) setGoalsSettled(bestsPath); };
+    const timer = setTimeout(settle, GOALS_WAIT_MS);
     loadPathOrSaved(bestsPath)
-      .then((r) => { if (!cancelled) setBestsFor({ path: bestsPath, bests: r?.goals || null }); })
-      .catch(() => {}); // the planned goals still show
-    return () => { cancelled = true; };
+      .then((r) => { if (!cancelled) setBestsFor({ path: bestsPath, bests: r?.goals || null, mode: r?.mode || null }); })
+      .catch(() => {}) // the planned goals still show
+      .finally(settle);
+    return () => { cancelled = true; clearTimeout(timer); };
   }, [bestsPath]);
   const programBests = bestsPath && bestsFor.path === bestsPath ? bestsFor.bests : null;
-
+  const goalsMode = bestsPath && bestsFor.path === bestsPath ? bestsFor.mode : null;
 
 
   // Workout timer
@@ -1008,7 +994,11 @@ export default function FeaturedWorkoutSession() {
     setHighlightNext(stepDone(step));
   }, [completedSets, currentIdx, step?.length]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const blankRows = (ex) => ex.sets.map(() => ({ weight: '', reps: '' }));
+  // null = not touched yet: the box shows its goal (filledRows).
+  const blankRows = (ex) => ex.sets.map(() => ({ weight: null, reps: null }));
+  const goalCells = (ex, rows) => goalCellsFor(ex, rows, restPauseTarget(ex), programBests);
+  // A finished workout shows only what was logged.
+  const shownRows = (ex, rows) => filledRows(ex, rows, isCompleted ? {} : goalCells(ex, rows));
 
   // ExerciseCard reports changes by exercise name; on a superset screen the
   // names differ, so map the name back to this screen's exercise.
@@ -1019,11 +1009,11 @@ export default function FeaturedWorkoutSession() {
     if (!ex || isCompleted) return;
     setEntries((prev) => {
       const rows = [...(prev[ex.key] || blankRows(ex))];
-      while (rows.length < ex.sets.length) rows.push({ weight: '', reps: '' });
+      while (rows.length < ex.sets.length) rows.push({ weight: null, reps: null });
       const parsed = field === 'setType' || field === 'cardioMetric' ? value : (value === '' ? '' : Math.max(0, Number(value)));
       rows[setIdx] = { ...rows[setIdx], [field]: parsed };
       const next = field === 'weight'
-        ? carryWeight(rows, ex.sets, setIdx, parsed, (i) => completedSets.has(`${ex.key}-${i}`))
+        ? carryWeight(rows, ex.sets, setIdx, parsed, (i) => completedSets.has(`${ex.key}-${i}`), (i) => (ex.sets[i].targetText === 'Match Set 1' ? null : programBests?.[ex.name]?.[ex.sets[i].setNumber]?.weight))
         : rows;
       return { ...prev, [ex.key]: next };
     });
@@ -1068,14 +1058,14 @@ export default function FeaturedWorkoutSession() {
     if (setIdx === 0 && ex.sets.some((s) => s.setTimerSeconds)) {
       setFinisherStarts((prev) => (prev[ex.key] != null ? prev : { ...prev, [ex.key]: Date.now() }));
     }
-    // The rest-pause B row's weight is always its A row's.
-    if (ex.sets[setIdx + 1]?.subRow) {
-      setEntries((prev) => {
-        const rows = [...(prev[ex.key] || blankRows(ex))];
-        for (let i = setIdx + 1; i <= groupEnd(setIdx); i++) rows[i] = { ...rows[i], weight: rows[setIdx]?.weight ?? '' };
-        return { ...prev, [ex.key]: rows };
-      });
-    }
+    // Log the numbers the boxes show, filled in or typed (a rest-pause B row goes
+    // with its A row, at the same weight).
+    setEntries((prev) => {
+      const rows = [...(prev[ex.key] || blankRows(ex))];
+      const shown = shownRows(ex, rows);
+      for (let i = setIdx; i <= groupEnd(setIdx); i++) rows[i] = shown[i];
+      return { ...prev, [ex.key]: rows };
+    });
     // Timed rest (10 × 10 = 60 s, pull-ups = 30 s) starts the moment a set is checked.
     const end = groupEnd(setIdx);
     const restSeconds = ex.sets[setIdx].restSeconds;
@@ -1272,12 +1262,24 @@ export default function FeaturedWorkoutSession() {
   useLayoutEffect(() => {
     if (!starting) return;
     if (!templateId) { setStarting(false); return; } // left the day while it loaded
-    if (!dayLoaded) return;
+    if (!dayLoaded || goalsSettled !== bestsPath) return;
     setStarting(false);
+    // Weeks 2–8, the first time: say where the goals come from. Not when they
+    // come from somewhere else (a single workout, or first-time numbers).
+    let seen = false;
+    try { seen = !!localStorage.getItem(weekTwoSeenKey); } catch {}
+    if (selectedWeek > 1 && !seen && !isCompleted && goalsMode !== 'single' && goalsMode !== 'first') {
+      setShowWeekTwo(true);
+      return;
+    }
+    beginWorkout();
+  }, [starting, templateId, dayLoaded, goalsSettled, bestsPath]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  function beginWorkout() {
     setCurrentIdx(0);
     if (!isCompleted) startTimer();
     window.scrollTo({ top: 0, behavior: 'instant' });
-  }, [starting, templateId, dayLoaded]); // eslint-disable-line react-hooks/exhaustive-deps
+  }
 
   function goNext() {
     if (currentIdx < totalExercises - 1) {
@@ -1736,6 +1738,14 @@ export default function FeaturedWorkoutSession() {
           onStart={() => { setShowDateConfirm(false); setStarting(true); }}
           onCancel={() => setShowDateConfirm(false)}
         />
+        <WeekTwoGoalsModal
+          open={showWeekTwo}
+          onStart={() => {
+            try { localStorage.setItem(weekTwoSeenKey, '1'); } catch {}
+            setShowWeekTwo(false);
+            beginWorkout();
+          }}
+        />
         {/* Ambient spotlight */}
         <div className="fixed top-0 left-1/2 -translate-x-1/2 w-[min(600px,90vw)] h-[min(600px,90vw)] pointer-events-none z-0" style={{ background: 'radial-gradient(circle, rgba(255,255,255,0.04) 0%, transparent 60%)', filter: 'blur(40px)' }} />
 
@@ -1957,9 +1967,6 @@ export default function FeaturedWorkoutSession() {
             </p>
           </div>
         )}
-        {/* Explanation sits between the exercise name and the sets card */}
-        <HowItWorks step={step} />
-
         {/* The sets card — the same card as a regular workout session */}
         <div className={step.length > 1 ? 'mb-3' : ''}>
           {step.map((ex, i) => (
@@ -1967,11 +1974,11 @@ export default function FeaturedWorkoutSession() {
               key={ex.key}
               exercise={ex}
               exerciseKey={ex.key}
-              entries={entries[ex.key]}
+              entries={shownRows(ex, entries[ex.key])}
               completedSets={completedSets}
               onChange={handleChange}
               onToggleComplete={handleToggleComplete}
-              goalOverrides={goalCellsFor(ex, entries[ex.key], restPauseTarget(ex), programBests)}
+              goalOverrides={goalCells(ex, entries[ex.key])}
               note={notes[ex.key] || ''}
               onNoteChange={(_name, value) => { setNotes((prev) => ({ ...prev, [ex.key]: value })); markEdited(); }}
               exerciseNumber={currentIdx + 1}
@@ -1980,6 +1987,8 @@ export default function FeaturedWorkoutSession() {
               inputsLocked={isCompleted}
               onLockedTap={isCompleted ? showLocked : undefined}
               demoOpenByDefault
+              demoAutoPlay
+              spotlightInputs={currentIdx === 0 && !isCompleted} // exercise 1
               lockSetType
               aboveNotes={(() => {
                 // Finisher: the 2-minute clock sits in the card, above Add Notes.
@@ -2002,6 +2011,9 @@ export default function FeaturedWorkoutSession() {
             />
           ))}
         </div>
+
+        {/* Explanation, directly below the sets card */}
+        <div className="mt-4"><HowItWorks step={step} /></div>
 
         {/* Rest between sets (10 × 10, pull-ups) */}
         {rest && (
@@ -2045,6 +2057,7 @@ export default function FeaturedWorkoutSession() {
           formatTime={formatTime}
           sessionDate={sessionDate}
           closeLabel="Continue"
+          compareTo={selectedWeek > 1 && goalsMode !== 'single' ? programBests : null}
           onViewWorkout={() => { setShowSummary(false); setCurrentIdx(0); window.scrollTo({ top: 0 }); }}
           onClose={() => {
             setShowSummary(false);

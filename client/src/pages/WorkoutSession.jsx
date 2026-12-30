@@ -27,6 +27,7 @@ import { iosFocusRef } from '../utils/iosFocus';
 import { getWeightSuggestion } from '../utils/weightSuggestion';
 import { goalsFromWorkoutData } from '../utils/copyWorkout';
 import { keepProgramFields, keepProgramSetFields, withProgramRows } from '../utils/programRows';
+import { volumeTrend } from '../utils/featuredProgram';
 import { buildCreateWorkoutBody, hasRealExercise, parseCreateWorkoutParams } from '../utils/createWorkout';
 import { useToast } from '../context/ToastContext';
 import { APP_SHARE_FOOTER, workoutLabel } from '../utils/shareText';
@@ -5783,7 +5784,7 @@ export default function WorkoutSession({ createMode = false }) {
 // `template.name` arrives as the day's display name. `onRename` (optional)
 // shows a pencil beside the title for a per-day rename; omitted for workouts
 // the user didn't create and for the tutorial.
-export function WorkoutSummary({ template, programName, entries, completedSets, elapsed, formatTime, onClose, sessionDate, onViewWorkout, onRename, inviteTemplateId = null, closeLabel = 'Done' }) {
+export function WorkoutSummary({ template, programName, entries, completedSets, elapsed, formatTime, onClose, sessionDate, onViewWorkout, onRename, inviteTemplateId = null, closeLabel = 'Done', compareTo = null }) {
   const navigate = useNavigate();
   const [showShareMenu, setShowShareMenu] = useState(false);
   const [shareImage, setShareImage] = useState(null);
@@ -5822,7 +5823,12 @@ export function WorkoutSummary({ template, programName, entries, completedSets, 
     }, 0);
   }, 0);
 
-  const [expandedSummary, setExpandedSummary] = useState(new Set());
+  // compareTo (Featured program, Weeks 2–8): { [exercise]: { [setNumber]: { weight,
+  // reps } } }, the user's earlier results. Each set shows whether its volume went
+  // up or down, with every exercise open so it's seen at a glance.
+  const [expandedSummary, setExpandedSummary] = useState(() => new Set(
+    compareTo ? template.exercises.map((ex, i) => exKey(template.exercises, ex, i)) : []
+  ));
 
   // PR lookup — fetch this template's personal bests on mount so we can
   // tag the matching set rows in the breakdown with a yellow "PR" badge.
@@ -6431,6 +6437,11 @@ export function WorkoutSummary({ template, programName, entries, completedSets, 
               to be freestyle. Show what the user actually lifted, period. */}
           <div className="space-y-2">
             <p className="text-[10px] text-wf-gray-500 uppercase tracking-widest font-medium mb-1">Exercise Breakdown</p>
+            {compareTo && (
+              <p className="text-xs text-wf-gray-400 pb-1">
+                Volume compared with your best from earlier weeks: <span className="text-green-400 font-semibold">▲ more</span>, <span className="text-red-400 font-semibold">▼ less</span>.
+              </p>
+            )}
             {exerciseStats.map((ex) => {
               const isExpanded = expandedSummary.has(ex.eKey);
               return (
@@ -6479,14 +6490,20 @@ export function WorkoutSummary({ template, programName, entries, completedSets, 
                       // beats red on PR rows; otherwise the lifted text is
                       // red for visual hierarchy with the exercise header.
                       const isPR = ss.completed && isPRSet(ex.name, ss.actualWeight, ss.actualReps);
+                      const trend = compareTo && ss.completed ? volumeTrend(ss.actualWeight, ss.actualReps, compareTo[ex.name]?.[ss.setNumber]) : null;
+                      const trendClass = trend === 'up' ? 'bg-green-500/20' : trend === 'down' ? 'bg-red-500/20' : '';
+                      // While comparing, red means "less", so other sets are white.
+                      const liftedClass = trend === 'up' ? 'text-green-400' : trend === 'down' ? 'text-red-400'
+                        : compareTo ? 'text-white' : isPR ? 'text-yellow-400' : 'text-wf-red';
                       return (
-                        <div key={ss.setNumber} className="flex items-center py-1.5">
+                        <div key={ss.setNumber} data-trend={trend || undefined} className={`flex items-center py-1.5 ${compareTo ? `-mx-2 px-2 rounded-md ${trendClass}` : ''}`}>
                           <span className="w-8 text-xs text-wf-gray-500 font-bold tabular-nums">{ss.setNumber}</span>
                           <span className={`w-12 text-[10px] font-bold ${isWarmup ? 'text-yellow-400' : 'text-wf-gray-400'}`}>{typeLabel}</span>
                           <span className="flex-1 text-center text-[10px] font-black tracking-[0.2em] uppercase text-yellow-400">
                             {isPR ? 'PR' : ''}
                           </span>
-                          <span className={`text-right text-sm font-semibold tabular-nums ${isPR ? 'text-yellow-400' : 'text-wf-red'}`}>
+                          <span className={`text-right text-sm font-semibold tabular-nums ${liftedClass}`}>
+                            {trend && <span role="img" aria-label={trend === 'up' ? 'More volume' : 'Less volume'} className="mr-1.5 text-[10px]">{trend === 'up' ? '▲' : '▼'}</span>}
                             {lifted}
                           </span>
                         </div>

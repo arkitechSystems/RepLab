@@ -55,14 +55,22 @@ export const SECTION_TITLE = {
   cardio: 'Cardio',
 };
 
+// What to do on these, in one line, the same on every day (Will, 2026-12-29). Shown
+// under the exercise's name, on the Up-next card and in "How This One Works"; the
+// full explanation is the card's program note (KEY_TERMS).
+export const TECHNIQUE_SUMMARY = {
+  warm_up_touch_up: '2 warm-up sets + 1 touch-up set',
+  rest_pause: '3 × 8 · One straight set + two rest-pause sets',
+  ten_by_ten: '10 × 10 · 60-second rest',
+};
+
 // Short mono line under the Up-next card title.
 export function exerciseSummary(ex) {
+  if (TECHNIQUE_SUMMARY[ex.technique]) return TECHNIQUE_SUMMARY[ex.technique];
   if (ex.summary) return ex.summary;
   const n = ex.sets.length;
   const reps = ex.sets[0]?.plannedReps;
   switch (ex.technique) {
-    case 'ten_by_ten': return '10 × 10 · 60s rest';
-    case 'warm_up_touch_up': return `${n} sets · 2 warm-up + touch-up`;
     case 'pause_reps': return `${n} × ${reps} · pause reps`;
     case 'eccentric_5s': return `${n} × ${reps} · 5-second eccentric`;
     case 'finisher': return 'AMRAP, then 2 min to double it';
@@ -92,11 +100,14 @@ export const KEY_TERMS = {
 };
 export const THIRTY_REP_MAX_NOTE = '30-rep max: Choose a weight you could lift for about 30 reps when fresh.';
 
-// Key term, then the 30-rep-max term on the finishers that call for it (leg
+// Key term, then a rest-pause exercise's own tip, then the 30-rep-max term on the finishers that call for it (leg
 // extension, leg curl), then the exercise's own note.
 function programNoteFor(ex) {
   const thirty = ex.technique === 'finisher' && /about 30 reps/.test(ex.exerciseDescription || '');
-  return [KEY_TERMS[ex.technique], thirty && THIRTY_REP_MAX_NOTE, ex.programNotes].filter(Boolean).join(' ');
+  // A rest-pause exercise's own tip ("Use an underhand grip.") follows the general
+  // explanation in its description, which the app shows as a one-line summary.
+  const tip = ex.technique === 'rest_pause' && /a few extra reps here\.\s+(.+)$/s.exec(ex.exerciseDescription || '')?.[1];
+  return [KEY_TERMS[ex.technique], tip, thirty && THIRTY_REP_MAX_NOTE, ex.programNotes].filter(Boolean).join(' ');
 }
 
 // Band above a rest-pause exercise's sets (ExerciseCard's SetBand). `reps` = the
@@ -248,6 +259,41 @@ export function finisherGoal(entries = [], best = null) {
   return Number.isFinite(r) && r > 0 ? r * 2 : null;
 }
 
+// The rows as the card shows them. A box the user hasn't touched (null) is filled
+// with its goal, when the goal is a number ('AMRAP', '30–45s' and '—' aren't);
+// '' = the user cleared it. Nothing here is logged until its set is checked.
+// `cells` = goalCellsFor(...). A rest-pause B row's weight is its A row's.
+export function filledRows(ex, rows = [], cells = {}) {
+  const goal = (v) => (Number(v) > 0 ? Number(v) : '');
+  const out = [];
+  ex.sets.forEach((s, i) => {
+    const row = rows[i] || {};
+    const filled = { ...row, weight: row.weight ?? '', reps: row.reps ?? '' };
+    if (ex.technique === 'cardio') { // the goal is minutes
+      if (row.cardioValue == null && (row.cardioMetric || 'time') === 'time' && goal(cells[i]?.reps)) {
+        filled.cardioMetric = 'time';
+        filled.cardioValue = goal(cells[i].reps);
+      }
+    } else {
+      filled.weight = s.subRow ? out[i - 1]?.weight ?? '' : row.weight ?? goal(cells[i]?.weight);
+      filled.reps = row.reps ?? goal(cells[i]?.reps);
+    }
+    out.push(filled);
+  });
+  return out;
+}
+
+// Did a set's volume go 'up' or 'down' against the user's earlier result for it
+// (`best`)? null = the same, or nothing to compare. Reps decide when neither
+// has a weight (bodyweight).
+export function volumeTrend(weight, reps, best) {
+  if (!best || !(Number(reps) > 0)) return null;
+  const w = Math.max(0, Number(weight) || 0);
+  const bw = Math.max(0, Number(best.weight) || 0);
+  const diff = w || bw ? w * reps - bw * best.reps : reps - best.reps;
+  return diff > 0 ? 'up' : diff < 0 ? 'down' : null;
+}
+
 // A saved session ({ entries, notes, workoutData }) → the guided screen's state:
 // { entries, done, notes, leftover }. Sets match by exercise name and set label
 // ('1', '2A' …) or set number, never by position, so sets saved before the
@@ -273,10 +319,12 @@ export function restoreFromBody(workout, body) {
       const e = byNameSet.get(`${ex.name}#${savedNumber(ex.name, s)}`);
       // A B row is checked with its A row.
       if (e ? e.isCompleted : (s.subRow && done.has(`${ex.key}-${i - 1}`))) done.add(`${ex.key}-${i}`);
-      if (!e) return { weight: '', reps: '' };
+      // Blank: '' on a checked set (logged that way), else null = still to fill.
+      const blank = done.has(`${ex.key}-${i}`) ? '' : null;
+      if (!e) return { weight: blank, reps: blank };
       return {
-        weight: Number(e.weight) ? Number(e.weight) : '',
-        reps: Number(e.reps) ? Number(e.reps) : '',
+        weight: Number(e.weight) ? Number(e.weight) : blank,
+        reps: Number(e.reps) ? Number(e.reps) : blank,
         ...(e.cardioMetric ? { cardioMetric: e.cardioMetric, cardioValue: e.cardioValue ?? '' } : {}),
       };
     });
@@ -297,13 +345,17 @@ export function restoreFromBody(workout, body) {
 }
 
 // Typing a weight carries it to the later sets that aren't checked yet, and to
-// the set's own rest-pause B row. `isDone(i)` = set i is checked.
-export function carryWeight(rows, sets, setIdx, weight, isDone) {
+// the set's own rest-pause B row. `isDone(i)` = set i is checked. A later set
+// whose own goal weight (`goalWeight(i)`) differs from this set's keeps it.
+export function carryWeight(rows, sets, setIdx, weight, isDone, goalWeight = () => null) {
   let ownSubRows = true;
+  let group = setIdx; // the set a B row belongs to
   return rows.map((row, i) => {
     if (i <= setIdx) return row;
-    if (!sets[i]?.subRow) ownSubRows = false;
-    return ownSubRows || !isDone(i) ? { ...row, weight } : row;
+    if (!sets[i]?.subRow) { ownSubRows = false; group = i; }
+    if (ownSubRows) return { ...row, weight };
+    const own = goalWeight(group);
+    return isDone(i) || (own && own !== goalWeight(setIdx)) ? row : { ...row, weight };
   });
 }
 

@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { featuredDayKey, featuredSessionState, buildDay, buildFeaturedProgram, goalCellsFor, nextProgramDay, restoreFromBody, carryWeight, restPauseTarget, programCompletedBefore, KEY_TERMS, THIRTY_REP_MAX_NOTE } from './featuredProgram';
+import { featuredDayKey, featuredSessionState, buildDay, buildFeaturedProgram, goalCellsFor, nextProgramDay, restoreFromBody, carryWeight, filledRows, volumeTrend, restPauseTarget, programCompletedBefore, KEY_TERMS, THIRTY_REP_MAX_NOTE } from './featuredProgram';
 
 const bench = {
   name: 'Barbell Bench Press', technique: 'rest_pause', setType: 'rest_pause',
@@ -51,6 +51,9 @@ describe('featured program helpers', () => {
     expect(make('finisher', { exerciseDescription: 'Use a weight you could lift for about 30 reps when fresh.' })).toBe(`${KEY_TERMS.finisher} ${THIRTY_REP_MAX_NOTE}`);
     expect(make('abs', { programNotes: 'Beginners: Floor Crunches.' })).toBe('Beginners: Floor Crunches.');
     expect(make('cardio')).toBe('');
+    // A rest-pause exercise keeps its own tip.
+    expect(make('rest_pause', { exerciseDescription: 'Go again to push out a few extra reps here. Use an underhand grip.' })).toBe(`${KEY_TERMS.rest_pause} Use an underhand grip.`);
+    expect(make('rest_pause', { exerciseDescription: 'Go again to push out a few extra reps here.' })).toBe(KEY_TERMS.rest_pause);
   });
 
   it('puts a Pause Reps divider row above every pause-reps set', () => {
@@ -185,6 +188,7 @@ describe('restoring and editing logged sets', () => {
     expect(r.leftover.entries).toEqual([body.entries[0]]);
     expect(r.leftover.exercises.map((e) => e.name)).toEqual(['Chest Dips']);
     expect(restoreFromBody(workout, {}).done.size).toBe(0);
+    expect(restoreFromBody(workout, {}).entries.ex0[0]).toEqual({ weight: null, reps: null }); // still to fill in
   });
 
   it('carries a weight to later unchecked sets and its own B row only', () => {
@@ -193,5 +197,44 @@ describe('restoring and editing logged sets', () => {
     expect(carryWeight(rows, plain, 0, 105, (i) => i < 3).map((r) => r.weight)).toEqual([100, 100, 80, 105]);
     const sets = [{}, { subRow: true }, {}, { subRow: true }];
     expect(carryWeight(rows, sets, 0, 105, () => true).map((r) => r.weight)).toEqual([100, 105, 80, 80]);
+    // A set with a different goal weight keeps its own, and so does its B row.
+    const five = [{}, {}, {}, { subRow: true }, {}];
+    const goals = [185, 185, 180, 999, undefined];
+    const nulls = five.map(() => ({ weight: null }));
+    expect(carryWeight(nulls, five, 0, 190, () => false, (i) => goals[i]).map((r) => r.weight)).toEqual([null, 190, null, null, 190]);
+  });
+});
+
+describe('boxes filled in with their goals', () => {
+  const guided = (ex) => buildDay({ id: 1, name: 'x', exercises: [ex] }).exercises[0];
+  const fill = (ex, rows, bests = null) => filledRows(ex, rows, goalCellsFor(ex, rows, restPauseTarget(ex), bests)).map((r) => [r.weight, r.reps]);
+
+  it('Week 1: the suggested reps, and no weight', () => {
+    const ex = guided(bench);
+    expect(fill(ex, [])).toEqual([['', 8], ['', 8], ['', '']]); // nothing to suggest for the B row yet
+    expect(fill(ex, [{}, { weight: 180, reps: 6 }])).toEqual([['', 8], [180, 6], [180, 2]]);
+    expect(fill(guided(finisher), [])).toEqual([['', ''], ['', '']]); // AMRAP isn't a number
+  });
+
+  it('Weeks 2–8: the best earlier weight and reps, unless typed over or cleared', () => {
+    const ex = guided(bench);
+    const bests = { 'Barbell Bench Press': { 4: { weight: 185, reps: 9 }, 5: { weight: 180, reps: 8 }, 6: { weight: 175, reps: 4 } } };
+    expect(fill(ex, [], bests)).toEqual([[185, 9], [180, 8], [180, 4]]); // a B row is always at its A row's weight
+    expect(fill(ex, [{ weight: 190, reps: '' }], bests)[0]).toEqual([190, '']);
+  });
+
+  it('cardio: the goal minutes', () => {
+    const ex = guided({ name: 'Rowing Machine', technique: 'cardio', sets: [{ setNumber: 1, plannedReps: 15 }] });
+    expect(filledRows(ex, [], goalCellsFor(ex, []))).toEqual([{ weight: '', reps: '', cardioMetric: 'time', cardioValue: 15 }]);
+    expect(filledRows(ex, [{ cardioMetric: 'distance' }], goalCellsFor(ex, []))[0].cardioValue).toBeUndefined();
+  });
+
+  it('volume up, down or the same against the earlier result', () => {
+    const best = { weight: 100, reps: 10 };
+    expect(volumeTrend(105, 10, best)).toBe('up');
+    expect(volumeTrend(100, 9, best)).toBe('down');
+    expect(volumeTrend(125, 8, best)).toBeNull();
+    expect(volumeTrend(0, 12, { weight: 0, reps: 10 })).toBe('up'); // bodyweight
+    expect(volumeTrend(100, 9, undefined)).toBeNull();
   });
 });

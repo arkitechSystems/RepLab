@@ -121,6 +121,8 @@ test('Featured program: add to calendar, open the day from it, log and complete 
   // 5-Second Eccentric: "every" stands out in the description.
   await nextStep();
   await expect(page.locator('strong', { hasText: /^every$/ })).toHaveCSS('text-decoration-line', 'underline');
+  const howCard = page.getByText('How This One Works', { exact: true }).locator('..');
+  await expect(howCard).toHaveText('How This One WorksLower the weight slowly for a full 5-second count on every rep.');
   if (shots) await page.screenshot({ path: `${shots}/eccentric.png`, fullPage: true });
   for (let i = 0; i < 12 && !(await finish.count()); i += 1) await nextStep();
   await finish.click();
@@ -280,7 +282,7 @@ test('Featured program: logged sets survive other devices, other dates and midni
   // After a workout from another date, the next one picked is today's.
   await open(chest, plusDays(-1));
   await jump('Abs');
-  await box(1, 'reps').fill('10', { force: true });
+  await check(); // logs the reps already filled in
   await page.getByRole('button', { name: /Complete Workout/ }).click();
   await page.getByRole('button', { name: 'Continue', exact: true }).click();
   await page.waitForURL('**/progress');
@@ -352,16 +354,62 @@ test('Featured program: each set keeps its own goal, and single workouts stay ou
   const goals = () => goalCells(page);
   const shots = process.env.E2E_SHOTS;
 
-  await open(byName('Chest (Week 2)'));
+  // Week 2, the first time: a pop-up says where the goals come from.
+  const week2 = byName('Chest (Week 2)');
+  await page.goto('/app');
+  await page.goto(`/session/${week2.id}/${today()}`);
+  const newGoals = page.getByRole('dialog', { name: 'Your New Goals' });
+  await expect(newGoals).toContainText('your personal best for each set from the previous weeks');
+  if (shots) { await page.waitForTimeout(4000); await page.screenshot({ path: `${shots}/week2-popup.png` }); }
+  await newGoals.getByRole('button', { name: "Let's Go" }).click();
+  await expect(newGoals).toHaveCount(0);
   await expect.poll(async () => (await goals())[0]).toBe('95 x 12');
+  const boxes = () => page.evaluate(() => [...document.querySelectorAll('input[aria-label$=" weight"]')].map((w) =>
+    `${w.value} x ${document.querySelector(`input[aria-label="${w.getAttribute('aria-label').replace('weight', 'reps')}"]`).value}`));
+  await expect(page.locator('.xc-spotlight')).toHaveCount(6); // 3 sets, weight and reps
+  await page.getByLabel('Set 1 weight').first().focus();
+  await expect(page.locator('.xc-spotlight')).toHaveCount(5); // a selected box stops glowing
+  await expect(page.getByText('How This One Works', { exact: true }).locator('..')).toHaveText('How This One Works2 warm-up sets + 1 touch-up set');
+  if (shots) await page.screenshot({ path: `${shots}/week2-first.png`, fullPage: true });
   await jumpTo(page, 'Rest-pause');
+  await expect(page.locator('.xc-spotlight')).toHaveCount(0);
   await expect.poll(goals).toEqual(['185 x 8', '180 x 8', '180 x 4', '175 x 8', '175 x 5']);
+  // The boxes start at the goals; checking a set logs what they show.
+  expect(await boxes()).toEqual(['185 x 8', '180 x 8', '180 x 4', '175 x 8', '175 x 5']);
+  expect(await page.evaluate(() => document.querySelector('input[aria-label="Set 1 weight"]').getBoundingClientRect().top
+    < [...document.querySelectorAll('p')].find((p) => p.textContent === 'How This One Works').getBoundingClientRect().top)).toBe(true);
   if (shots) await page.screenshot({ path: `${shots}/week2-goals.png`, fullPage: true });
+  const checkNext = async () => {
+    const c = setCheckbox(page).first();
+    await c.evaluate((el) => el.scrollIntoView({ block: 'center' })); // clear of the bottom menu
+    await c.click({ force: true });
+  };
+  await checkNext(); // the same
+  await page.getByLabel('Set 2 reps').first().fill('9', { force: true }); // more
+  await checkNext();
+  await page.getByLabel('Set 4 weight').first().fill('170', { force: true }); // less, and its B row
+  await checkNext();
+  await expect.poll(async () => {
+    const s = await serverSession(request, user, week2.id, today());
+    return [4, 5, 6, 7, 8].map((n) => { const e = entry(s, BENCH, n); return e?.isCompleted ? `${Number(e.weight)} x ${e.reps}` : null; });
+  }).toEqual(['185 x 8', '180 x 9', '180 x 4', '170 x 8', '170 x 5']);
   await jumpTo(page, 'Finisher');
   await expect.poll(goals).toEqual(['50 x 30', '50 x 60']);
   await page.getByLabel('Set 1 weight').first().fill('55', { force: true });
   await page.getByLabel('Set 1 reps').first().fill('28', { force: true });
   await expect.poll(goals).toEqual(['50 x 30', '55 x 56']);
+  expect(await boxes()).toEqual(['55 x 28', '55 x 56']);
+
+  // The summary: green for more volume than before, red for less, plain for the same.
+  await page.locator('ol button').last().click();
+  await page.getByRole('button', { name: /Complete Workout/ }).click();
+  await expect(page.getByText('Volume compared with your best from earlier weeks', { exact: false })).toBeVisible();
+  await expect(page.locator('[data-trend="up"]')).toHaveText(/180 lbs × 9 reps/);
+  await expect(page.locator('[data-trend="down"]')).toHaveText([/170 lbs × 8 reps/, /170 lbs × 5 reps/]);
+  if (shots) {
+    await page.locator('[data-trend="up"]').scrollIntoViewIfNeeded();
+    await page.screenshot({ path: `${shots}/week2-summary.png` });
+  }
 
   // The same workout added from the calendar on its own: not the program's.
   const week5 = byName('Chest (Week 5)');

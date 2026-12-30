@@ -171,13 +171,15 @@ export const HELP_FAQ = [
     id: 'featured-workouts',
     category: 'Workouts',
     question: 'What are Featured Workouts?',
-    alternates: ["Will's Hypertrophy Program", 'WHP1', 'guided workouts', 'guided walkthrough', 'start the featured program', 'download the program PDF'],
+    alternates: ["Will's Hypertrophy Program", 'WHP1', 'guided workouts', 'guided walkthrough', 'start the featured program', 'download the program PDF', 'why are my weight and reps already filled in', 'what do the red and green sets mean'],
     keywords: ['featured', 'guided', 'walkthrough', 'whp1', 'pdf', 'phase one'],
     answer:
       'RepLab programs with a guided walkthrough: one exercise at a time, with video demos and how each set works.\n' +
       '1. On the Workouts tab, tap the Featured Workouts card.\n' +
       '2. Tap Start Program to schedule all of it, or Program Overview to look inside.\n' +
       '3. In a week, tap Add + to put a single workout on your calendar.\n' +
+      'Suggested reps are already filled in. From Week 2, so are the weight and reps of your best result for each set. Change them if you did something different, then check off the set.\n' +
+      'In Weeks 2–8, the workout summary shows green for sets with more volume than before and red for less.\n' +
       'Program Overview also has Download PDF, a printable log.',
     action: { label: 'Show me', to: '/featured-session' },
   },

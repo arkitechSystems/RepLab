@@ -798,6 +798,18 @@ input[type="number"] {
   .timer-goal-flash { animation: none; }
 }
 
+/* Where to type: soft pulsing glow on the weight and reps boxes (Featured, exercise 1). */
+.xc-spotlight {
+  animation: xcSpotlight 2s ease-in-out infinite;
+}
+@keyframes xcSpotlight {
+  0%, 100% { box-shadow: 0 0 3px 0 rgba(255,255,255,0.12); }
+  50%      { box-shadow: 0 0 13px 2px rgba(255,255,255,0.42); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .xc-spotlight { animation: none; box-shadow: 0 0 9px 1px rgba(255,255,255,0.3); }
+}
+
 /* Staggered card entrance animation */
 .fade-slide-up {
   opacity: 0;
