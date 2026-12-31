@@ -1284,7 +1284,7 @@ router.get('/users', adminAuth, async (req, res) => {
       size();
     })();
   </script>
-  ${helpBlock('This page shows every registered user on RepLab, excluding demo accounts. Each row displays the information the user provided during signup, including their name, email or phone, username, zip code, gender, referral source, referral code, UTM marketing parameters (captured from ad links), their signup device and browser, the city and state detected from their IP address, and the exact date and time they created their account. You can delete a user by clicking the X icon in the Actions column — this permanently removes their account and all associated data including programs, workouts, sessions, and personal records. Use the Print button to save a PDF snapshot, Export to Excel to download a CSV file, or Fullscreen Table to expand the table for easier viewing on smaller screens. The table scrolls horizontally on mobile devices. All timestamps are shown in Central Time (CT).')}`));
+  ${helpBlock('This page shows every registered user on RepLab, excluding demo accounts. Each row displays the information the user provided during signup, including their name, email or phone, username, zip code, gender, referral source, referral code, UTM marketing parameters (captured from ad links), their signup device and browser, the city and state of their zip code, and the exact date and time they created their account. You can delete a user by clicking the X icon in the Actions column — this permanently removes their account and all associated data including programs, workouts, sessions, and personal records. Use the Print button to save a PDF snapshot, Export to Excel to download a CSV file, or Fullscreen Table to expand the table for easier viewing on smaller screens. The table scrolls horizontally on mobile devices. All timestamps are shown in Central Time (CT).')}`));
     }
 
     res.json({ count: users.length, users });
@@ -2292,7 +2292,7 @@ router.get('/errors', adminAuth, async (req, res) => {
     <tbody>${rows || '<tr><td colspan="4" style="text-align:center;color:rgba(255,255,255,0.3);">No errors captured. That\'s a good thing!</td></tr>'}</tbody>
   </table>
   </div>
-  ${helpBlock('The Error Log captures the last 50 server errors that occurred while the app is running. Each entry shows the HTTP method and URL that triggered the error, the error message, and the timestamp. This log is stored in memory (RAM), not in the database, which means it resets every time the server restarts or Render redeploys. This is intentional — it keeps the database clean and only captures recent, relevant errors. If the table is empty, that means no unhandled errors have occurred since the last server restart, which is a good sign. Common errors you might see: database connection timeouts, failed API calls to external services (like Resend for emails or ip-api for geolocation), or malformed request data from the client. For persistent error logging, consider integrating a service like Sentry or LogRocket in the future.')}`));
+  ${helpBlock('The Error Log captures the last 50 server errors that occurred while the app is running. Each entry shows the HTTP method and URL that triggered the error, the error message, and the timestamp. This log is stored in memory (RAM), not in the database, which means it resets every time the server restarts or Render redeploys. This is intentional — it keeps the database clean and only captures recent, relevant errors. If the table is empty, that means no unhandled errors have occurred since the last server restart, which is a good sign. Common errors you might see: database connection timeouts, failed API calls to external services (like Resend for emails), or malformed request data from the client. For persistent error logging, consider integrating a service like Sentry or LogRocket in the future.')}`));
   } catch (err) {
     console.error(err);
     res.status(500).json({ error: 'Internal server error' });
@@ -6861,7 +6861,6 @@ router.get('/audit', adminAuth, async (req, res) => {
     { id: 'm7', title: 'Stale closure risk in WorkoutSession auto-fill',                  desc: 'handleBlur reads completedSets/autoFilled from outer scope; can overwrite a just-completed set.', loc: 'client/src/pages/WorkoutSession.jsx:833-836' },
   ];
   const LOW = [
-    { id: 'l1', title: 'ip-api.com over HTTP not HTTPS',                                  desc: 'Minor MITM exposure during signup geolocation.', loc: 'server/routes/auth.js:122, trainer.js:171' },
     { id: 'l2', title: 'Missing Content-Security-Policy header',                          desc: 'Defense in depth.', loc: 'server/index.js' },
     { id: 'l3', title: 'HSTS missing <code>preload</code> directive',                     desc: 'Add <code>; preload</code> if you submit to the HSTS preload list.', loc: 'server/index.js:78' },
     { id: 'l4', title: 'Android minSdkVersion = 24 (Android 7)',                          desc: 'Modern apps target 26+. Bump if dependencies allow.', loc: 'client/android/variables.gradle:2' },

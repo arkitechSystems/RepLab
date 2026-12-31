@@ -28,7 +28,7 @@ export default function Privacy() {
             PRIVACY POLICY
           </h1>
           <p className="text-[11px] uppercase text-white/40 mt-3 font-light" style={{ letterSpacing: '0.25em' }}>
-            Last updated: May 12, 2026
+            Last updated: December 31, 2026
           </p>
         </div>
       </div>
@@ -44,8 +44,8 @@ export default function Privacy() {
                 <li><strong className="text-white">Fitness Data:</strong> Workout programs, exercise logs, weights, reps, sets, set types, cardio sessions, personal records, scheduled workouts, and notes that you enter into the App.</li>
                 <li><strong className="text-white">Body Metrics (optional):</strong> Height, weight, body-fat percentage, and one-rep-max values you choose to record.</li>
                 <li><strong className="text-white">Profile Information:</strong> Profile photo (optional) and display preferences.</li>
-                <li><strong className="text-white">Approximate Location:</strong> ZIP code you enter during signup and city/state derived from your IP address at signup and login (used for analytics and abuse prevention; never precise GPS coordinates).</li>
-                <li><strong className="text-white">Usage Data:</strong> Page views, feature interactions, session-replay recordings (see Section 8), error reports, device and browser identifiers, and login history. Used to improve the service and diagnose issues.</li>
+                <li><strong className="text-white">Approximate Location:</strong> ZIP code you enter, and the city and state it belongs to (used for analytics; never precise GPS coordinates).</li>
+                <li><strong className="text-white">Usage Data:</strong> Page views, feature interactions, session-replay recordings (see Section 8), error reports, device and browser identifiers, and login history (including IP address). Used to improve the service, diagnose issues, and prevent abuse.</li>
                 <li><strong className="text-white">Subscription Data:</strong> The App is currently free, with no paid plans. If paid subscriptions are introduced in the future, this section will be updated to describe the Stripe customer and subscription identifiers we'd process — we would never see or store full payment card details.</li>
               </ul>
             </div>
@@ -89,7 +89,6 @@ export default function Privacy() {
                 <li><strong className="text-white">Transactional email:</strong> Resend (US) delivers account email such as password resets and order confirmations.</li>
                 <li><strong className="text-white">Push notifications (mobile):</strong> Firebase Cloud Messaging (Google, US) routes push notifications to registered devices. We send the FCM device token plus the notification payload — no other personal data.</li>
                 <li><strong className="text-white">AI workout generation:</strong> Anthropic Claude API (US) processes your training goals and equipment list to generate workout suggestions. We send the prompt you provide; Anthropic does not retain it for training per their commercial terms.</li>
-                <li><strong className="text-white">IP-to-location lookup:</strong> ip-api.com is queried at signup and login to derive an approximate city/state from your IP address.</li>
                 <li><strong className="text-white">Legal Requirements:</strong> We may disclose data when required by law or to protect our rights and safety.</li>
                 <li><strong className="text-white">With Your Consent:</strong> Workout programs you explicitly choose to share with other RepLab users are visible to those users.</li>
               </ul>

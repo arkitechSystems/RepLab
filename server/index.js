@@ -163,7 +163,7 @@ app.use((req, res, next) => {
         "font-src 'self' https://fonts.gstatic.com data:",
         "img-src 'self' data: blob: https: ",
         "media-src 'self' blob: https:",
-        "connect-src 'self' https://*.stripe.com https://*.posthog.com https://*.ingest.sentry.io https://*.sentry.io https://ip-api.com https://api.resend.com https://api.anthropic.com https://identitytoolkit.googleapis.com https://securetoken.googleapis.com https://www.googleapis.com https://firebaseinstallations.googleapis.com",
+        "connect-src 'self' https://*.stripe.com https://*.posthog.com https://*.ingest.sentry.io https://*.sentry.io https://api.resend.com https://api.anthropic.com https://identitytoolkit.googleapis.com https://securetoken.googleapis.com https://www.googleapis.com https://firebaseinstallations.googleapis.com",
         `frame-src https://*.stripe.com https://js.stripe.com https://*.youtube.com https://www.youtube-nocookie.com ${FIREBASE_AUTH_FRAME} https://accounts.google.com https://appleid.apple.com`,
         "object-src 'none'",
         "base-uri 'self'",

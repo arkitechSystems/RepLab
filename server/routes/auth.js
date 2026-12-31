@@ -9,6 +9,7 @@ import config from '../config.js';
 import { verifyFirebaseIdToken } from '../firebaseAuth.js';
 import { validateBody } from '../validation.js';
 import { signupPlatformFrom } from '../signupPlatform.js';
+import { zipLocation } from '../zipLocation.js';
 import { TRAINER_TYPES, cleanTrainerTypes } from '../trainerTypes.js';
 import {
   signupBody, loginBody, socialBody, socialLinkBody, signupProfileBody, refreshBody, requestResetBody,
@@ -92,29 +93,12 @@ async function generateUsername(firstName, lastName) {
   return finalUsername;
 }
 
-// Look up city/state from IP (best-effort — failures return nulls). At most 2
-// seconds, so signing up or in never waits on the lookup service.
-async function lookupCityState(req) {
-  try {
-    const ip = req.ip === '::1' || req.ip === '127.0.0.1' ? '' : req.ip;
-    if (ip) {
-      const geoRes = await fetch(`https://ip-api.com/json/${ip}?fields=city,regionName,status`, { signal: AbortSignal.timeout(2000) });
-      const geo = await geoRes.json();
-      if (geo.status === 'success') return { city: geo.city || null, state: geo.regionName || null };
-    }
-  } catch {
-    // Geo lookup failed — continue without it
-  }
-  return { city: null, state: null };
-}
-
 async function recordLoginHistory(req, user) {
   try {
     const loginIp = req.ip === '::1' || req.ip === '127.0.0.1' ? '' : req.ip;
-    const { city, state } = loginIp ? await lookupCityState(req) : { city: null, state: null };
     await pool.query(
-      'INSERT INTO user_login_history (user_id, email, ip, user_agent, city, state) VALUES ($1, $2, $3, $4, $5, $6)',
-      [user.id, user.email || user.phone, loginIp, req.headers['user-agent']?.substring(0, 200), city, state]
+      'INSERT INTO user_login_history (user_id, email, ip, user_agent) VALUES ($1, $2, $3, $4)',
+      [user.id, user.email || user.phone, loginIp, req.headers['user-agent']?.substring(0, 200)]
     );
   } catch (err) { console.error('Login history error:', err); }
 }
@@ -180,7 +164,7 @@ router.post('/signup', validateBody(signupBody), async (req, res) => {
       }
     }
 
-    const { city: signupCity, state: signupState } = await lookupCityState(req);
+    const { city: signupCity, state: signupState } = zipLocation(zipCode);
 
     const passwordHash = bcrypt.hashSync(password, 10);
     const user = await db.createUser({
@@ -345,7 +329,6 @@ router.post('/social', validateBody(socialBody), async (req, res) => {
     }
 
     const finalUsername = await generateUsername(first, last);
-    const { city: signupCity, state: signupState } = await lookupCityState(req);
 
     const user = await db.createUser({
       email,
@@ -363,8 +346,6 @@ router.post('/social', validateBody(socialBody), async (req, res) => {
       utmTerm: utmTerm || null,
       signupDevice: deviceInfo || parseDevice(req.headers['user-agent']),
       signupPlatform: signupPlatformFrom({ platform, deviceInfo }),
-      signupCity,
-      signupState,
     });
     await db.linkIdentity(user.id, provider, providerUid, email);
 

@@ -6,6 +6,7 @@ import { searchExercises } from './exerciseSearch.js';
 import { COMMUNITY_ITEM_TYPES } from './communityItems.js';
 import { applyProgramLayout, placeTemplateAtSlot } from './programLayout.js';
 import { communityName, isOffensive } from './contentFilter.js';
+import { zipLocation } from './zipLocation.js';
 
 // Password reset tokens are high-entropy random strings. We hash them with
 // SHA-256 before storing so a DB leak can't be used to reset any account.
@@ -908,6 +909,11 @@ const db = {
       sets.push(`${col} = $${params.length}`);
     }
     if (sets.length === 0) return this.findUserById(userId);
+    if (fields.zipCode !== undefined) {
+      const { city, state } = zipLocation(fields.zipCode);
+      params.push(city, state);
+      sets.push(`signup_city = $${params.length - 1}`, `signup_state = $${params.length}`);
+    }
     params.push(userId);
     await pool.query(`UPDATE users SET ${sets.join(', ')} WHERE id = $${params.length}`, params);
     return this.findUserById(userId);
