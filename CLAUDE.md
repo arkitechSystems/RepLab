@@ -23,7 +23,7 @@ branches merged by 2026-11-20; still open: manual and device checks). Remind Wil
 
 ## iOS releases
 
-To build and upload the iOS app from the cloud Mac using only Terminal, follow `docs/ios-release.md`.
+iOS builds come from Xcode Cloud: push a `testflight-*` tag (`docs/ios-release.md`; the cloud Mac is the backup).
 Version and build numbers are kept in the repo's `project.pbxproj`.
 
 ## Keep in sync: trainer workout template

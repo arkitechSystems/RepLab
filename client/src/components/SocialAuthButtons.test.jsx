@@ -1,0 +1,99 @@
+import { describe, it, expect, vi, beforeAll, beforeEach, afterEach } from 'vitest';
+import { render, screen, fireEvent, act, cleanup } from '@testing-library/react';
+
+const plugin = { signInWithGoogle: vi.fn(), signInWithApple: vi.fn(), getIdToken: vi.fn(), signOut: vi.fn() };
+vi.mock('firebase/app', () => ({ initializeApp: vi.fn(), getApps: () => [] }));
+vi.mock('@capacitor-firebase/authentication', () => ({ FirebaseAuthentication: plugin }));
+const socialSignIn = vi.fn();
+vi.mock('../context/AuthContext', () => ({ useAuth: () => ({ socialSignIn }) }));
+vi.mock('./ConnectAccountModal', () => ({ default: () => null }));
+
+let SocialAuthButtons;
+beforeAll(async () => {
+  vi.stubEnv('VITE_FIREBASE_API_KEY', 'test-key');
+  vi.stubEnv('VITE_FIREBASE_APP_ID', 'test-app');
+  SocialAuthButtons = (await import('./SocialAuthButtons')).default;
+});
+
+const realOpen = vi.fn();
+
+// A sign-in window the test finishes or closes by hand.
+function openWindow() {
+  const popup = { closed: false };
+  realOpen.mockReturnValueOnce(popup);
+  plugin.signInWithGoogle.mockImplementationOnce(() => new Promise((resolve, reject) => {
+    Object.assign(popup, { resolve, reject });
+    window.open('about:blank');
+  }));
+  return popup;
+}
+const flush = () => act(async () => { await vi.advanceTimersByTimeAsync(0); });
+const wait = (ms) => act(async () => { await vi.advanceTimersByTimeAsync(ms); });
+const google = () => screen.getByRole('button', { name: 'Continue with Google' });
+
+const onSignedIn = vi.fn();
+const onError = vi.fn();
+beforeEach(() => {
+  vi.useFakeTimers();
+  vi.clearAllMocks();
+  window.open = realOpen;
+  plugin.getIdToken.mockResolvedValue({ token: 'id-token' });
+  plugin.signOut.mockResolvedValue();
+  socialSignIn.mockResolvedValue({ isNewUser: true });
+  render(<SocialAuthButtons onSignedIn={onSignedIn} onError={onError} />);
+});
+afterEach(() => { cleanup(); vi.useRealTimers(); });
+
+describe('SocialAuthButtons', () => {
+  it('unlocks soon after someone closes the window, and a second try works', async () => {
+    const first = openWindow();
+    fireEvent.click(google());
+    await flush();
+    expect(google()).toBeDisabled();
+    first.closed = true;
+    await wait(2000);
+    expect(google()).toBeEnabled();
+
+    const second = openWindow();
+    fireEvent.click(google());
+    await flush();
+    // Firebase reports the first window's close late: it must not unlock or complain.
+    first.reject({ code: 'auth/cancelled-popup-request' });
+    await flush();
+    expect(google()).toBeDisabled();
+    second.resolve({ user: { displayName: 'Jane Doe' } });
+    await flush();
+    expect(onSignedIn).toHaveBeenCalledTimes(1);
+    expect(onError.mock.calls.filter(([m]) => m)).toEqual([]);
+  });
+
+  it('still signs in when Google answers after the buttons unlocked', async () => {
+    const popup = openWindow();
+    fireEvent.click(google());
+    await flush();
+    popup.closed = true;
+    await wait(3000);
+    expect(google()).toBeEnabled();
+    popup.resolve({ user: { displayName: 'Jane Doe' } });
+    await flush();
+    expect(socialSignIn).toHaveBeenCalledWith(expect.objectContaining({ provider: 'google', idToken: 'id-token', firstName: 'Jane' }));
+    expect(onSignedIn).toHaveBeenCalledTimes(1);
+  });
+
+  it('stays locked while the window is in use', async () => {
+    openWindow();
+    fireEvent.click(google());
+    await flush();
+    await wait(60_000);
+    expect(google()).toBeDisabled();
+    expect(window.open).toBe(realOpen); // left as it was found
+  });
+
+  it('says so when the browser blocks the window', async () => {
+    plugin.signInWithGoogle.mockRejectedValueOnce({ code: 'auth/popup-blocked', message: 'Firebase: Error (auth/popup-blocked).' });
+    fireEvent.click(google());
+    await flush();
+    expect(onError).toHaveBeenLastCalledWith(expect.stringMatching(/allow pop-ups/i));
+    expect(google()).toBeEnabled();
+  });
+});

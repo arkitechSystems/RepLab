@@ -1,9 +1,41 @@
-# iOS release from the cloud Mac (Terminal only)
+# iOS release
 
-How to build RepLab for iOS and upload it to App Store Connect without clicking through Xcode.
-Written so a Claude Code session running **on the cloud Mac** can do the whole thing. The App Store
-Connect web steps (version page, subtitle, What's New, picking the build, submitting) are done
-separately in Chrome from the Windows PC.
+**The normal way is Xcode Cloud, from the Windows PC. No Mac is needed** (used for 1.3.1 and 1.4.0, builds 27 to 31, Dec 2026).
+The cloud Mac steps further down are the backup.
+
+## Xcode Cloud (normal way)
+
+App Store Connect → Xcode Cloud → workflow **TestFlight** archives the tagged commit and uploads it whenever a tag
+starting with `testflight-` is pushed (setup script: `client/ios/App/ci_scripts/ci_post_clone.sh`).
+
+1. Raise `MARKETING_VERSION` (new version only) and `CURRENT_PROJECT_VERSION` in
+   `client/ios/App/App.xcodeproj/project.pbxproj`, in both Debug and Release. Commit and push to `main`.
+2. Push an annotated tag on that commit, named `testflight-<version>-<build>`:
+   ```sh
+   git tag -a testflight-1.4.1-32 -m "iOS 1.4.1 (32)"
+   git push origin testflight-1.4.1-32
+   ```
+3. Within about 2 minutes the commit should show a check named `App | TestFlight | Archive - iOS`:
+   ```sh
+   gh api repos/arkitechSystems/RepLab/commits/<sha>/check-runs --jq '.check_runs[] | "\(.name) \(.status) \(.conclusion)"'
+   ```
+   If it doesn't, Xcode Cloud missed the tag: push a second one with a `b` on the end (`testflight-1.4.1-32b`).
+4. Check the build number in TestFlight. Xcode Cloud numbers builds from its own counter (App Store Connect →
+   Xcode Cloud → Settings → Build Number), not from `CURRENT_PROJECT_VERSION`; keep the two the same.
+5. Do the App Store Connect steps at the end of this page.
+
+Never release builds 29 or 30: they contain the open Community.
+
+Still open: `Package.resolved` isn't in the repo, so the setup script creates it during each build. Better: commit
+the copy the build log prints to `client/ios/App/App.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/`, and again
+whenever a native plugin changes.
+
+Error reports and analytics keys come from `client/.env.production`, so every build has them.
+
+# Backup: build on the cloud Mac (Terminal only)
+
+How to build and upload without clicking through Xcode, written so a Claude Code session running **on the
+cloud Mac** can do the whole thing. The App Store Connect web steps are done separately in Chrome from the Windows PC.
 
 ## Facts
 
@@ -12,7 +44,7 @@ separately in Chrome from the Windows PC.
   (there is **no** `.xcworkspace`).
 - Version and build numbers live in the repo now: `MARKETING_VERSION` / `CURRENT_PROJECT_VERSION` in
   `client/ios/App/App.xcodeproj/project.pbxproj` (both Debug and Release). Every upload needs a build
-  number higher than the last one App Store Connect has seen. Last manual upload before this doc: 1.2.23 (23).
+  number higher than the last one App Store Connect has seen.
 - Export settings: `client/ios/ExportOptions.plist` (`destination=upload` → uploads straight to App Store Connect).
 - The upload uses the Apple account signed in to Xcode (Xcode → Settings → Accounts). If it isn't signed in,
   ask Will to sign in there — never type his Apple password yourself.
@@ -66,21 +98,6 @@ separately in Chrome from the Windows PC.
    This adds it to Xcode's Organizer. Don't delete archives of shipped builds.
 7. Tell Will the version and build number that went up. The build shows in App Store Connect after
    10–30 minutes of processing.
-
-## Xcode Cloud (build without the Mac)
-
-Set up 2026-10-03 but never used for a release yet. App Store Connect → Xcode Cloud → workflow **TestFlight**:
-pushing a tag that starts with `testflight-` archives `main` and uploads it (setup script:
-`client/ios/App/ci_scripts/ci_post_clone.sh`). Before the first build:
-
-- [x] Shared `App` scheme in the repo (2026-12-29).
-- [ ] Swift package versions: `Package.resolved` isn't in the repo, so the setup script creates it during each
-  build. Better: commit the copy the build log prints (or the Mac's) to
-  `client/ios/App/App.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/`, and again whenever a native plugin changes.
-- [x] App Store Connect → Xcode Cloud → Settings → Build Number → Next Build Number set to **27** (2026-12-29).
-  Xcode Cloud uses this number instead of `CURRENT_PROJECT_VERSION`; the version still comes from `MARKETING_VERSION`.
-
-Error reports and analytics keys come from `client/.env.production`, so every build has them.
 
 ## Common errors
 

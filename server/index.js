@@ -201,6 +201,7 @@ const aiLimiter = rateLimit({
 app.use('/auth/login', authLimits.loginAddress, authLimits.loginAccount);
 app.use(['/auth/signup', '/auth/social'], authLimits.signup);
 app.use(['/auth/request-reset', '/admin/login'], authLimits.strict);
+app.post('/trainer/login', express.urlencoded({ extended: false }), authLimits.trainerAddress, authLimits.trainerAccount);
 // Refresh limiter is keyed on the refresh token (hashed) rather than IP.
 // Per-token = effectively per-user-per-device, which is what we want — a heavy
 // multi-device user behind a shared IP (coffee shop / VPN / family) won't get

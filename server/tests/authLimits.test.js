@@ -17,6 +17,8 @@ function makeApp() {
   const limits = createAuthLimits();
   app.post('/login', limits.loginAddress, limits.loginAccount, (req, res) => res.sendStatus(req.body.ok ? 200 : 401));
   app.post('/signup', limits.signup, (_req, res) => res.sendStatus(201));
+  app.post('/trainer/login', express.urlencoded({ extended: false }), limits.trainerAddress, limits.trainerAccount,
+    (req, res) => res.redirect(req.body.password === 'right' ? '/trainer' : '/trainer/login?error=Invalid+credentials'));
   app.get('/ip', (req, res) => res.send(req.ip));
   return app;
 }
@@ -51,6 +53,18 @@ describe('sign-in limits', () => {
     const app = makeApp();
     for (let i = 0; i < 60; i++) expect((await login(app, '203.0.113.7', `u${i}@example.com`)).status).toBe(401);
     expect((await login(app, '203.0.113.7', 'z@example.com')).status).toBe(429);
+  });
+  it('limits the trainer login form the same way, and says so on the form', async () => {
+    const app = makeApp();
+    const trainer = async (visitor, identifier, password = 'wrong') => (await send(request(app).post('/trainer/login'), visitor)
+      .type('form').send({ identifier, password })).headers.location;
+    for (let i = 0; i < 20; i++) expect(await trainer('203.0.113.7', 'a@example.com', 'right')).toBe('/trainer');
+    for (let i = 0; i < 15; i++) expect(await trainer('203.0.113.7', 'a@example.com')).toContain('Invalid');
+    expect(await trainer('203.0.113.7', ' A@Example.com', 'right')).toContain('15+minutes');
+    expect(await trainer('203.0.113.7', 'b@example.com', 'right')).toBe('/trainer'); // same Wi-Fi
+    expect(await trainer('203.0.113.8', 'a@example.com', 'right')).toBe('/trainer'); // elsewhere
+    for (let i = 0; i < 44; i++) await trainer('203.0.113.7', `u${i}@example.com`); // 60 wrong in all
+    expect(await trainer('203.0.113.7', 'c@example.com', 'right')).toContain('15+minutes');
   });
   it('lets a group on one address sign up, up to 60', async () => {
     const app = makeApp();

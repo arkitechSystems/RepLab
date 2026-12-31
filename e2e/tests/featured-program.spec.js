@@ -574,3 +574,30 @@ test('Featured program: Add + puts one workout on the calendar, with the library
   await page.waitForURL(/\/calendar/);
   expect(await scheduled(plusDays(3))).toMatchObject({ templateId: id('Back (Week 1)'), singleWorkout: true });
 });
+
+// Sentry REPLAB-FRONTEND-8 (Dec 2026): the page crashed when Week 1 days were missing.
+test('Featured program: the page opens when some or all of its workouts are missing', async ({ page, request }) => {
+  const errors = [];
+  page.on('pageerror', (e) => errors.push(e.message));
+  const user = await previewUser(request, 'dfowler11');
+  await signIn(page, user);
+  let keep = (name) => name === 'Chest (Week 1)';
+  await page.route(/\/templates(\?.*)?$/, async (route) => {
+    const res = await route.fetch();
+    const all = await res.json();
+    await route.fulfill({ response: res, json: all.filter((t) => !/\(Week \d\)$/.test(t.name) || keep(t.name)) });
+  });
+  const crashed = page.getByText(/something went wrong/i);
+  await page.goto('/featured-session');
+  await expect(page.getByText('WEEK 1', { exact: true })).toBeVisible();
+  await page.getByText('WEEK 1', { exact: true }).click();
+  await expect(page.getByRole('button', { name: 'Go to Week 1' })).toBeVisible();
+  await page.getByText('WEEK 2', { exact: true }).click();
+  await page.getByRole('button', { name: 'Go to Week 2' }).click();
+  await expect(crashed).toHaveCount(0);
+  keep = () => false;
+  await page.goto('/featured-session');
+  await expect(page.getByText(/coming soon|isn't available yet/i).first()).toBeVisible();
+  await expect(crashed).toHaveCount(0);
+  expect(errors).toEqual([]);
+});

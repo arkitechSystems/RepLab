@@ -6,8 +6,9 @@ import {
   isSocialAuthAvailable,
   preloadSocialAuth,
   signInWithProvider,
-  completeSocialRedirect,
   isSocialCancel,
+  isPopupBlocked,
+  watchPopupClose,
 } from '../utils/socialAuth';
 
 // "Continue with Apple" / "Continue with Google" for the Login and Signup
@@ -23,6 +24,7 @@ import {
 // email", "already exists…"), so show them as-is; everything else (Firebase
 // errors, network, 5xx) goes through friendlyError.
 function socialErrorMessage(err, fallback) {
+  if (isPopupBlocked(err)) return 'Your browser blocked the sign-in window. Allow pop-ups for this site, then try again.';
   if (err?.status >= 400 && err?.status < 500 && err?.message) return err.message;
   return friendlyError(err, fallback);
 }
@@ -33,6 +35,7 @@ export default function SocialAuthButtons({ onSignedIn, onError, radius = 2 }) {
   // Set when the provider's email matches an account that has a password:
   // { linkToken, provider, email } → ConnectAccountModal asks for it once.
   const [linkPrompt, setLinkPrompt] = useState(null);
+  const attemptRef = useRef(0); // the latest tap; an older one must not touch the buttons
   const handlersRef = useRef({ onSignedIn, onError });
   handlersRef.current = { onSignedIn, onError };
   const available = isSocialAuthAvailable();
@@ -51,42 +54,28 @@ export default function SocialAuthButtons({ onSignedIn, onError, radius = 2 }) {
     handlersRef.current.onSignedIn?.(data);
   }
 
-  // Warm the plugin/Firebase import so the tap opens the popup immediately,
-  // and finish a web sign-in that fell back to a full-page redirect.
+  // Warm the plugin/Firebase import so the tap opens the popup immediately.
   useEffect(() => {
-    if (!available) return;
-    preloadSocialAuth().catch(() => {});
-    let cancelled = false;
-    completeSocialRedirect()
-      .then(async (social) => {
-        if (!social || cancelled) return;
-        setBusy(social.provider);
-        await finish(social);
-      })
-      .catch((err) => {
-        if (!cancelled && !isSocialCancel(err)) {
-          handlersRef.current.onError?.(socialErrorMessage(err, "We couldn't finish signing you in. Please try again."));
-        }
-      })
-      .finally(() => { if (!cancelled) setBusy(null); });
-    return () => { cancelled = true; };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    if (available) preloadSocialAuth().catch(() => {});
   }, [available]);
 
   async function handleClick(provider) {
     if (busy) return;
+    const attempt = ++attemptRef.current;
+    const setMyBusy = (value) => { if (attemptRef.current === attempt) setBusy(value); };
     handlersRef.current.onError?.('');
     setBusy(provider);
+    const stopWatching = watchPopupClose(() => setMyBusy(null));
     try {
-      const social = await signInWithProvider(provider);
-      if (!social) return; // redirecting away (web popup was blocked)
+      const social = await signInWithProvider(provider).finally(stopWatching);
+      setMyBusy(provider);
       await finish(social);
     } catch (err) {
-      if (!isSocialCancel(err)) {
+      if (!isSocialCancel(err) && attemptRef.current === attempt) {
         handlersRef.current.onError?.(socialErrorMessage(err, `We couldn't sign you in with ${provider === 'apple' ? 'Apple' : 'Google'}. Please try again.`));
       }
     } finally {
-      setBusy(null);
+      setMyBusy(null);
     }
   }
 

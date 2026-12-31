@@ -8,12 +8,13 @@
 // Native (iOS/Android): @capacitor-firebase/authentication drives the OS
 // sign-in sheets (Google blocks its OAuth page inside WebViews, so a web
 // redirect can't work there). Web: the same plugin's web implementation,
-// which wraps the Firebase JS SDK popup — with a redirect fallback when the
-// browser blocks popups.
+// which wraps the Firebase JS SDK popup. There is no full-page redirect for
+// browsers that block the popup: the Firebase page is on another domain, and
+// browsers now keep the two sites' storage apart, so people came back from
+// Google or Apple still signed out and with no message. We ask them to allow
+// the window instead (isPopupBlocked).
 
 import { Capacitor } from '@capacitor/core';
-
-const REDIRECT_FLAG = 'replab_social_redirect';
 
 // Firebase web-app config. Only needed on web — native reads
 // GoogleService-Info.plist / google-services.json instead. Values come from
@@ -69,6 +70,11 @@ export function isSocialCancel(err) {
   return /cancel|closed-by-user|popup-closed|1001|12501|SIGN_IN_CANCELLED/i.test(text);
 }
 
+// True when the browser refused to open the sign-in window (web only).
+export function isPopupBlocked(err) {
+  return /popup-blocked/i.test(`${err?.code || ''} ${err?.message || ''}`);
+}
+
 function splitName(displayName) {
   if (!displayName || typeof displayName !== 'string') return { firstName: '', lastName: '' };
   const parts = displayName.trim().split(/\s+/);
@@ -107,46 +113,48 @@ function runProviderSignIn(FirebaseAuthentication, provider, mode) {
 }
 
 // Signs in with 'google' | 'apple'. Resolves to { provider, idToken,
-// firstName, lastName, appleRevokeToken }, or to null when the web popup was
-// blocked and we fell back to a full-page redirect (the page is navigating
-// away; completeSocialRedirect() picks it up on return). Pass
-// { keepSession: true } only for the delete-account confirmation.
+// firstName, lastName, appleRevokeToken }. Pass { keepSession: true } only for
+// the delete-account confirmation.
 export async function signInWithProvider(provider, { keepSession = false } = {}) {
   const FirebaseAuthentication = (await preloadSocialAuth())?.plugin;
   if (!FirebaseAuthentication) throw new Error('Google and Apple sign-in are not available yet.');
-
-  if (Capacitor.isNativePlatform()) {
-    const result = await runProviderSignIn(FirebaseAuthentication, provider);
-    return finishSignIn(FirebaseAuthentication, result, provider, keepSession);
-  }
-
-  try {
-    const result = await runProviderSignIn(FirebaseAuthentication, provider, 'popup');
-    return finishSignIn(FirebaseAuthentication, result, provider, keepSession);
-  } catch (err) {
-    // No redirect fallback for the delete confirmation — it must finish in
-    // this page load to revoke Apple before the account is gone.
-    if (err?.code !== 'auth/popup-blocked' || keepSession) throw err;
-    try { sessionStorage.setItem(REDIRECT_FLAG, provider); } catch {}
-    await runProviderSignIn(FirebaseAuthentication, provider, 'redirect');
-    return null;
-  }
+  const mode = Capacitor.isNativePlatform() ? undefined : 'popup';
+  const result = await runProviderSignIn(FirebaseAuthentication, provider, mode);
+  return finishSignIn(FirebaseAuthentication, result, provider, keepSession);
 }
 
-// Web only: finishes a sign-in that fell back to a redirect. Resolves to the
-// same shape as signInWithProvider, or null when no redirect is pending.
-export async function completeSocialRedirect() {
-  if (Capacitor.isNativePlatform()) return null;
-  let provider = null;
-  try { provider = sessionStorage.getItem(REDIRECT_FLAG); } catch {}
-  if (!provider) return null;
-  try { sessionStorage.removeItem(REDIRECT_FLAG); } catch {}
-
-  const FirebaseAuthentication = (await preloadSocialAuth())?.plugin;
-  if (!FirebaseAuthentication) return null;
-  const result = await FirebaseAuthentication.getRedirectResult();
-  if (!result?.user) return null;
-  return finishSignIn(FirebaseAuthentication, result, provider);
+// Firebase takes about 8 seconds to report that someone closed the sign-in
+// window. Call this just before signInWithProvider: it notes the window Firebase
+// opens and calls onClosed 1.5 seconds after it closes, so the buttons can be
+// used again. A completed sign-in closes the window too and still finishes.
+// Returns a function that stops watching. Does nothing in the apps, where the
+// phone's own sign-in sheet reports a cancel right away.
+export function watchPopupClose(onClosed) {
+  if (Capacitor.isNativePlatform()) return () => {};
+  const realOpen = window.open;
+  let poll = null;
+  let timer = null;
+  const noteWindow = (...args) => {
+    restore();
+    const popup = realOpen.apply(window, args);
+    if (popup) {
+      poll = setInterval(() => {
+        if (!popup.closed) return;
+        clearInterval(poll);
+        timer = setTimeout(onClosed, 1500);
+      }, 250);
+    }
+    return popup;
+  };
+  function restore() {
+    if (window.open === noteWindow) window.open = realOpen;
+  }
+  window.open = noteWindow;
+  return () => {
+    restore();
+    clearInterval(poll);
+    clearTimeout(timer);
+  };
 }
 
 // Apple requires apps that offer Sign in with Apple to revoke the user's
