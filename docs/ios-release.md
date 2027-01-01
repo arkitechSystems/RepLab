@@ -26,6 +26,10 @@ starting with `testflight-` is pushed (setup script: `client/ios/App/ci_scripts/
 
 Never release builds 29 or 30: they contain the open Community.
 
+**Before submitting, open the build on the newest iOS, and on an older one.** 1.4.0 (31) closed at launch on iOS 27:
+apps built with Xcode 27 need the scene setup (`UIApplicationSceneManifest` in `Info.plist` plus `SceneDelegate.swift`),
+added in 1.4.1 (32). Sentry doesn't see crashes this early.
+
 Still open: `Package.resolved` isn't in the repo, so the setup script creates it during each build. Better: commit
 the copy the build log prints to `client/ios/App/App.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/`, and again
 whenever a native plugin changes.
