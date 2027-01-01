@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import * as Sentry from '@sentry/react';
 import { useAuth } from '../context/AuthContext';
 import { friendlyError } from '../utils/errors';
 import ConnectAccountModal from './ConnectAccountModal';
@@ -9,6 +10,8 @@ import {
   isSocialCancel,
   isPopupBlocked,
   watchPopupClose,
+  startSignInTimer,
+  isIosHomeScreen,
 } from '../utils/socialAuth';
 
 // "Continue with Apple" / "Continue with Google" for the Login and Signup
@@ -27,6 +30,11 @@ function socialErrorMessage(err, fallback) {
   if (isPopupBlocked(err)) return 'Your browser blocked the sign-in window. Allow pop-ups for this site, then try again.';
   if (err?.status >= 400 && err?.status < 500 && err?.message) return err.message;
   return friendlyError(err, fallback);
+}
+
+function timeoutMessage(name) {
+  if (isIosHomeScreen()) return `${name} sign-in didn't finish. It may not work from a Home Screen icon: open replab-fitness.com in Safari, or use the RepLab app from the App Store.`;
+  return `${name} sign-in didn't finish. Close the ${name} window if it's still open, then try again or sign in with your email.`;
 }
 
 export default function SocialAuthButtons({ onSignedIn, onError, radius = 2 }) {
@@ -65,16 +73,27 @@ export default function SocialAuthButtons({ onSignedIn, onError, radius = 2 }) {
     const setMyBusy = (value) => { if (attemptRef.current === attempt) setBusy(value); };
     handlersRef.current.onError?.('');
     setBusy(provider);
+    const name = provider === 'apple' ? 'Apple' : 'Google';
     const stopWatching = watchPopupClose(() => setMyBusy(null));
+    let stage = 'window'; // 'window' until the provider answers, then 'server'
+    // Only unlocks the buttons and says so: a late answer still signs in.
+    const stopTimer = startSignInTimer(() => {
+      if (attemptRef.current !== attempt) return;
+      setMyBusy(null);
+      handlersRef.current.onError?.(timeoutMessage(name));
+      Sentry.captureMessage('Social sign-in timed out', { level: 'warning', tags: { provider, stage, homeScreen: String(isIosHomeScreen()) } });
+    });
     try {
       const social = await signInWithProvider(provider).finally(stopWatching);
+      stage = 'server';
       setMyBusy(provider);
       await finish(social);
     } catch (err) {
       if (!isSocialCancel(err) && attemptRef.current === attempt) {
-        handlersRef.current.onError?.(socialErrorMessage(err, `We couldn't sign you in with ${provider === 'apple' ? 'Apple' : 'Google'}. Please try again.`));
+        handlersRef.current.onError?.(socialErrorMessage(err, `We couldn't sign you in with ${name}. Please try again.`));
       }
     } finally {
+      stopTimer();
       setMyBusy(null);
     }
   }

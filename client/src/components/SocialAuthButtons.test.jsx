@@ -89,6 +89,35 @@ describe('SocialAuthButtons', () => {
     expect(window.open).toBe(realOpen); // left as it was found
   });
 
+  it('gives up with a message after 2 minutes, and a late answer still signs in', async () => {
+    const popup = openWindow();
+    fireEvent.click(google());
+    await flush();
+    await wait(119_000);
+    expect(google()).toBeDisabled();
+    await wait(2000);
+    expect(google()).toBeEnabled();
+    expect(onError).toHaveBeenLastCalledWith(expect.stringMatching(/didn't finish/i));
+    popup.resolve({ user: { displayName: 'Jane Doe' } });
+    await flush();
+    expect(onSignedIn).toHaveBeenCalledTimes(1);
+  });
+
+  it('gives up 20 seconds after coming back from the sign-in tab', async () => {
+    const hidden = vi.spyOn(document, 'hidden', 'get').mockReturnValue(true);
+    openWindow();
+    fireEvent.click(google());
+    await flush();
+    await wait(180_000); // still on the Google tab
+    expect(google()).toBeDisabled();
+    hidden.mockReturnValue(false);
+    document.dispatchEvent(new Event('visibilitychange'));
+    await wait(21_000);
+    expect(google()).toBeEnabled();
+    expect(onError).toHaveBeenLastCalledWith(expect.stringMatching(/didn't finish/i));
+    hidden.mockRestore();
+  });
+
   it('says so when the browser blocks the window', async () => {
     plugin.signInWithGoogle.mockRejectedValueOnce({ code: 'auth/popup-blocked', message: 'Firebase: Error (auth/popup-blocked).' });
     fireEvent.click(google());

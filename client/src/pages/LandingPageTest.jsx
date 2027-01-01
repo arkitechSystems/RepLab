@@ -833,8 +833,8 @@ export default function LandingPageTest() {
                       <div className="lp-pc-target">315<small>LB</small></div>
                     </div>
                     <div className="lp-pc-modes">
-                      <div className="lp-pc-mode lp-active">Both Sides</div>
-                      <div className="lp-pc-mode">One Side</div>
+                      <div className="lp-pc-mode lp-active">Barbell</div>
+                      <div className="lp-pc-mode">Preload</div>
                       <div className="lp-pc-mode">Machine</div>
                     </div>
                     <div className="lp-pc-bar">

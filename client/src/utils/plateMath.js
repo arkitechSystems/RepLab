@@ -3,8 +3,8 @@
 // in-session popup) so the two surfaces don't drift on plate sizes,
 // colors, or greedy-fill behavior.
 //
-// Visual rendering (PlateBlock, LegPressIcon) lives in the consuming
-// components — only the math + the data tables that drive the math live
+// Visual rendering (PlateBlock, LegPressIcon) lives in PlateCalculatorPanel.jsx
+// — only the math + the data tables that drive the math live
 // here so we can keep the shared surface as small as possible.
 
 // Bar weight options shown in the bar selector. value is the actual

@@ -157,6 +157,40 @@ export function watchPopupClose(onClosed) {
   };
 }
 
+// Opened from a Home Screen icon on iPhone or iPad. Firebase can't see its
+// sign-in window there, so nothing ever reports that it closed.
+export function isIosHomeScreen() {
+  return !Capacitor.isNativePlatform() && typeof navigator !== 'undefined' && navigator.standalone === true;
+}
+
+// Sign-in has no time limit of its own, so a lost answer left the button
+// spinning forever. Calls onTimeout once if nothing has come back:
+//  - 2 minutes after the tap (time for a password and a 2-step code), or
+//  - 20 seconds after coming back to this tab. On a phone the sign-in page is
+//    its own tab, so being back here means it finished or was abandoned.
+// Returns a function that stops the clock.
+export const SIGN_IN_TIMEOUT_MS = 120_000;
+export const BACK_ON_PAGE_TIMEOUT_MS = 20_000;
+export function startSignInTimer(onTimeout) {
+  const deadline = Date.now() + SIGN_IN_TIMEOUT_MS;
+  let timer;
+  const arm = (ms) => {
+    clearTimeout(timer);
+    // While the person is still on the sign-in tab, wait until they're back.
+    timer = setTimeout(() => { if (!document.hidden) { stop(); onTimeout(); } }, ms);
+  };
+  const onVisible = () => {
+    if (!document.hidden) arm(Math.max(Math.min(deadline - Date.now(), BACK_ON_PAGE_TIMEOUT_MS), 5000));
+  };
+  function stop() {
+    clearTimeout(timer);
+    document.removeEventListener('visibilitychange', onVisible);
+  }
+  if (!Capacitor.isNativePlatform()) document.addEventListener('visibilitychange', onVisible);
+  arm(SIGN_IN_TIMEOUT_MS);
+  return stop;
+}
+
 // Apple requires apps that offer Sign in with Apple to revoke the user's
 // Apple tokens when they delete their account. Call right after the server
 // confirms deletion, using the result of signInWithProvider('apple',

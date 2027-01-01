@@ -1,7 +1,7 @@
 // Default plate-calculator setup for an exercise, used when the in-session
 // PlateCalculatorModal opens on a card for the first time (the user's own
 // last setup on that card still wins). The /plate-calculator Utilities page
-// does NOT use this — it always opens on Both Sides.
+// does NOT use this — it always opens on Barbell.
 //
 // Returns { type, bar }:
 //   'both'    — barbell, plates on both sides (bar = barbell weight)
@@ -13,7 +13,7 @@
 // take plates at all (dumbbell, cable, band, bodyweight) fall through to the
 // barbell default — same as before this existed.
 
-const FREE_LOAD = [
+const PRELOAD = [
   /landmine/,
   /meadows row/,
   /\bt[- ]?bar\b/,
@@ -26,7 +26,7 @@ const FREE_LOAD = [
 
 // No plates involved — skip the machine / EZ rules (e.g. "Dumbbell Isolateral
 // Skull Crusher", "Cable Hip Abduction", "EZ-Bar Cable Curl"). Assisted
-// machines use a counterweight stack, so they're checked before Free Load too.
+// machines use a counterweight stack, so they're checked before Preload too.
 const ASSISTED = /\bassisted\b/;
 const NON_PLATE = /\b(dumbbell|db|kettlebell|cable|swiss ball|rowing machine)\b/;
 
@@ -55,7 +55,7 @@ export function plateCalcDefaults(exerciseName) {
   const DEFAULT = { type: 'both', bar: 45 };
   if (SMITH.test(n)) return DEFAULT;
   if (ASSISTED.test(n)) return DEFAULT;
-  if (FREE_LOAD.some((re) => re.test(n))) return { type: 'one', bar: 0 };
+  if (PRELOAD.some((re) => re.test(n))) return { type: 'one', bar: 0 };
   if (NON_PLATE.test(n)) return DEFAULT;
   if (MACHINE.some((re) => re.test(n))) return { type: 'machine', bar: 0 };
   // EZ curl bars are ~25 lb, not a 45 lb Olympic bar.

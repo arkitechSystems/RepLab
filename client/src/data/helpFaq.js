@@ -574,7 +574,7 @@ export const HELP_FAQ = [
     keywords: ['plate', 'plates', 'bar', 'calculator', 'each side', 'barbell'],
     answer:
       'Open Utilities → Plate Calculator, enter the Target Weight, and it shows the plates for each side.\n' +
-      'Pick Both Sides, One Side or Machine, and choose your Bar Weight.\n' +
+      'Pick Barbell, Preload or Machine, and choose your Bar Weight.\n' +
       'In a workout, tap PC on an exercise card (or long-press a weight box), then tap Use to fill in the weight.\n' +
       'The plate calculator works in pounds (lbs).',
     action: { label: 'Show me', to: '/plate-calculator' },
@@ -787,7 +787,8 @@ export const HELP_FAQ = [
       'Tap Continue with Apple or Continue with Google on the sign-in screen.\n' +
       'If your email already has a RepLab account, you\'ll be asked for your RepLab password once to connect them.\n' +
       'With Apple, choose Share My Email — Hide My Email creates a separate account.\n' +
-      'More tips: tap Sign In Help on the sign-in screen.',
+      'More tips: tap Sign In Help on the sign-in screen.\n' +
+      'If it doesn\'t finish on the website, open replab-fitness.com in Safari or Chrome instead of from a Home Screen icon, or use the RepLab app.',
   },
   {
     id: 'change-email',
