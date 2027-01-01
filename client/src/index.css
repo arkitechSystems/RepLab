@@ -1497,7 +1497,7 @@ select:focus-visible {
    cardTheme === 'dark', .xc-light otherwise. --row is an opaque base for
    set rows so the swipe Complete/Delete actions stay hidden underneath. */
 .xc-dark {
-  --ink: 255,255,255; --fg: #fff; --band-red: #ff8a8a; --card: linear-gradient(180deg,#1a1816 0%,#100f0d 100%);
+  --ink: 255,255,255; --fg: #fff; --band-red: #ff8a8a; --card: linear-gradient(160deg, #1e1e1e 0%, #141414 100%);
   --well: rgba(0,0,0,0.38); --strip: rgba(0,0,0,0.28); --row: #151311;
   --sh-focus: 0 0 0 4px rgba(239,68,68,0.07), 0 14px 30px rgba(0,0,0,0.5);
   --sh: 0 8px 20px rgba(0,0,0,0.35);
@@ -1565,3 +1565,31 @@ select:focus-visible {
 @media (prefers-reduced-motion: reduce) {
   .tc-shine, .tc-spin, .tc-rise { animation: none; }
 }
+
+/* App-wide look of the Featured section: charcoal page with a soft spotlight,
+   square charcoal cards. Only on screens inside Layout (it sets body.rl-app).
+   :where() keeps these as weak as the .glass-card rule they refine, so the
+   light theme and one-off card colors still win. */
+body.rl-app .ambient-bg {
+  background: linear-gradient(180deg, #1a1a1a 0%, #0d0d0d 40%, #111 70%, #0a0a0a 100%);
+  filter: none;
+  opacity: 1;
+}
+body.rl-app .ambient-bg::before {
+  inset: 0 auto auto 50%;
+  width: min(600px, 90vw);
+  height: min(600px, 90vw);
+  transform: translateX(-50%);
+  background: radial-gradient(circle, rgba(255, 255, 255, 0.03) 0%, transparent 60%);
+  animation: none;
+}
+body.rl-app .ambient-bg::after { content: none; }
+
+:where(html:not([data-theme="light"]) body.rl-app) .glass-card:where(:not(.today-glow)),
+:where(html:not([data-theme="light"]) body.rl-app) .bg-wf-gray-900:where(.rounded-2xl) {
+  background: linear-gradient(160deg, #1e1e1e 0%, #141414 100%);
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+  box-shadow: 0 8px 30px rgba(0, 0, 0, 0.4), 0 2px 8px rgba(0, 0, 0, 0.3), inset 0 1px 0 rgba(255, 255, 255, 0.04);
+}
+body.rl-app :is(.rounded-lg, .rounded-xl, .rounded-2xl, .rounded-3xl) { border-radius: 2px; }

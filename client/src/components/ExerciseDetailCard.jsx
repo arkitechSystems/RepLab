@@ -2,13 +2,13 @@ import ExerciseAnatomy from './ExerciseAnatomy.jsx'; // keep your existing anato
 
 const RED = '#ef4444';
 const GREEN = '#3ea868';
-const CARD = 'linear-gradient(180deg, #1a1816 0%, #100f0d 100%)';
+const CARD = 'linear-gradient(160deg, #1e1e1e 0%, #141414 100%)';
 const BORDER = '1px solid rgba(255,255,255,0.06)';
 const MONO = "'JetBrains Mono', ui-monospace, monospace";
 
 function Section({ title, action, children }) {
   return (
-    <div style={{ margin: '0 16px 12px', borderRadius: 18, padding: '16px 16px 18px', background: CARD, border: BORDER, boxShadow: '0 8px 20px rgba(0,0,0,0.35)' }}>
+    <div style={{ margin: '0 16px 12px', borderRadius: 2, padding: '16px 16px 18px', background: CARD, border: BORDER, boxShadow: '0 8px 30px rgba(0,0,0,0.4), 0 2px 8px rgba(0,0,0,0.3), inset 0 1px 0 rgba(255,255,255,0.04)' }}>
       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 14 }}>
         <h2 style={{ fontFamily: MONO, fontSize: 10, letterSpacing: '0.3em', color: 'rgba(255,255,255,0.55)', textTransform: 'uppercase', margin: 0 }}>{title}</h2>
         {action}

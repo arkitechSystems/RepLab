@@ -1090,14 +1090,14 @@ function OneRepMaxEstimator({ onClose }) {
 // just expressed in the Nike pattern (2px corners, square icon block,
 // uppercase letterspaced title).
 // ── Tactile theme tokens ──
-const UT_CARD = 'linear-gradient(180deg, #1a1816 0%, #100f0d 100%)';
+const UT_CARD = 'linear-gradient(160deg, #1e1e1e 0%, #141414 100%)';
 const UT_BORDER = '1px solid rgba(255,255,255,0.06)';
 const MONO = "'JetBrains Mono', ui-monospace, monospace";
 
 // Per-tool tinted icon square — soft gradient in the tool's own color.
 function iconSquare(color, size = 44) {
   return {
-    width: size, height: size, borderRadius: 13, flexShrink: 0,
+    width: size, height: size, borderRadius: 2, flexShrink: 0,
     background: `linear-gradient(135deg, ${color}22 0%, ${color}0d 100%)`,
     border: `1px solid ${color}33`,
     boxShadow: `inset 0 1px 0 rgba(255,255,255,0.06), 0 4px 12px ${color}20`,
@@ -1124,7 +1124,7 @@ function UtilityRow({ color, icon, title, subtitle, onClick, href, locked = fals
       )}
     </>
   );
-  const style = { width: '100%', textAlign: 'left', borderRadius: 16, padding: '13px 14px', display: 'flex', alignItems: 'center', gap: 13, background: UT_CARD, border: UT_BORDER, boxShadow: '0 6px 16px rgba(0,0,0,0.3)', cursor: locked ? 'default' : 'pointer', opacity: locked ? 0.6 : 1 };
+  const style = { width: '100%', textAlign: 'left', borderRadius: 2, padding: '13px 14px', display: 'flex', alignItems: 'center', gap: 13, background: UT_CARD, border: UT_BORDER, boxShadow: '0 8px 30px rgba(0,0,0,0.4), 0 2px 8px rgba(0,0,0,0.3), inset 0 1px 0 rgba(255,255,255,0.04)', cursor: locked ? 'default' : 'pointer', opacity: locked ? 0.6 : 1 };
   const cls = 'fade-slide-up' + (locked ? '' : ' active:scale-[0.98] transition-transform');
   if (locked) return <div className={cls} style={style}>{inner}</div>;
   if (href)   return <a href={href} className={cls} style={style}>{inner}</a>;
@@ -1153,7 +1153,7 @@ export default function Utilities() {
   useEffect(() => { window.scrollTo(0, 0); }, []);
 
   return (
-    <div style={{ background: '#0c0c0b', minHeight: '100vh', color: '#fff' }}>
+    <div style={{ minHeight: '100vh', color: '#fff' }}>
       <StickyHeader title="UTILITIES" titleStyle={{ fontSize: '26.4px' }}>
         <HelpButton from="utilities" />
       </StickyHeader>

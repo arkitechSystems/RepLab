@@ -84,7 +84,7 @@ export default function PushPermissionPrompt() {
       <div
         className="w-full max-w-sm rounded-2xl overflow-hidden"
         style={{
-          background: 'linear-gradient(180deg, #1a1816 0%, #100f0d 100%)',
+          background: 'linear-gradient(160deg, #1e1e1e 0%, #141414 100%)',
           border: '1px solid rgba(255,255,255,0.06)',
           boxShadow: '0 20px 60px rgba(0,0,0,0.6), inset 0 1px 0 rgba(255,255,255,0.04)',
         }}

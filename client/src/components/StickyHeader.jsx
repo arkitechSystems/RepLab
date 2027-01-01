@@ -102,18 +102,17 @@ export default function StickyHeader({ title, subtitle, children, bottomContent,
             />
           ) : null}
           {title ? <div className={`min-w-0 flex-1${titleCentered ? ' text-center' : ''}`}>
-            {/* Title uses the landing page's Anton uppercase treatment so
-                the in-app page titles read in the same typographic voice
-                as the marketing surfaces. callers can still override
+            {/* Same heavy system title with the red shimmer as the
+                Featured program title. Callers can still override
                 via titleStyle / titleClassName. */}
             <h1
-              className={`text-white uppercase transition-all duration-300 ${
+              className={`replab-title-shimmer uppercase transition-all duration-300 ${
                 collapsed ? 'text-[18px]' : 'text-[28px]'
               } ${titleClassName}`}
               style={{
-                fontFamily: 'Anton, sans-serif',
-                fontWeight: 400,
-                letterSpacing: '0.01em',
+                fontFamily: 'system-ui',
+                fontWeight: 900,
+                letterSpacing: '-0.5px',
                 lineHeight: 1,
                 overflowWrap: 'break-word',
                 ...titleStyle,

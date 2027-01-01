@@ -118,7 +118,7 @@ export default function ExerciseLibrary() {
   );
 
   // ── Tactile theme tokens ──
-  const LB_CARD = 'linear-gradient(180deg, #1a1816 0%, #100f0d 100%)';
+  const LB_CARD = 'linear-gradient(160deg, #1e1e1e 0%, #141414 100%)';
   const LB_BORDER = '1px solid rgba(255,255,255,0.06)';
   const LB_HAIRLINE = '1px solid rgba(255,255,255,0.06)';
   const LB_INPUT = '1px solid rgba(255,255,255,0.08)';
@@ -150,8 +150,8 @@ export default function ExerciseLibrary() {
         className="active:scale-[0.98] transition-transform"
         style={{
           width: '100%', textAlign: 'left', position: 'relative', overflow: 'hidden',
-          borderRadius: 14, padding: '13px 14px', display: 'flex', alignItems: 'center', gap: 12,
-          background: LB_CARD, border: LB_BORDER, boxShadow: '0 6px 16px rgba(0,0,0,0.3)',
+          borderRadius: 2, padding: '13px 14px', display: 'flex', alignItems: 'center', gap: 12,
+          background: LB_CARD, border: LB_BORDER, boxShadow: '0 8px 30px rgba(0,0,0,0.4), 0 2px 8px rgba(0,0,0,0.3), inset 0 1px 0 rgba(255,255,255,0.04)',
           cursor: 'pointer',
         }}
       >
@@ -178,7 +178,7 @@ export default function ExerciseLibrary() {
   };
 
   return (
-    <div style={{ background: '#0c0c0b', minHeight: '100vh', color: '#fff' }} className="pb-24">
+    <div style={{ minHeight: '100vh', color: '#fff' }} className="pb-24">
       {/* ── Header ── */}
       <div style={{ padding: '20px 20px 0' }}>
         {/* back pill */}
@@ -206,7 +206,7 @@ export default function ExerciseLibrary() {
           value; the rest of the cells are informational. */}
       {!(searchFocused || search.trim()) && (
         <div style={{ margin: '18px 16px 0' }}>
-          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', borderRadius: 16, padding: '13px 4px', background: 'rgba(255,255,255,0.03)', border: LB_BORDER }}>
+          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', borderRadius: 2, padding: '13px 4px', background: 'rgba(255,255,255,0.03)', border: LB_BORDER }}>
             {[
               { n: exerciseCount, l: 'Exercises', onClick: null },
               { n: groupCount,    l: 'Groups',    onClick: null },
@@ -245,7 +245,7 @@ export default function ExerciseLibrary() {
         <input
           type="text" value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search exercises…"
           onFocus={() => setSearchFocused(true)} onBlur={() => setSearchFocused(false)}
-          style={{ width: '100%', boxSizing: 'border-box', borderRadius: 13, padding: '13px 14px 13px 40px', background: 'rgba(0,0,0,0.35)', border: LB_INPUT, color: '#fff', fontSize: 16, outline: 'none' }} // 16px: iOS Safari zooms into inputs under 16px
+          style={{ width: '100%', boxSizing: 'border-box', borderRadius: 2, padding: '13px 14px 13px 40px', background: 'rgba(0,0,0,0.35)', border: LB_INPUT, color: '#fff', fontSize: 16, outline: 'none' }} // 16px: iOS Safari zooms into inputs under 16px
         />
         {search && (
           <button onClick={() => setSearch('')} aria-label="Clear" style={{ position: 'absolute', right: 10, top: '50%', transform: 'translateY(-50%)', width: 26, height: 26, borderRadius: '50%', background: 'rgba(255,255,255,0.06)', border: 'none', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
@@ -280,7 +280,7 @@ export default function ExerciseLibrary() {
       {loading && (
         <>
           <div style={{ padding: '8px 16px 0', display: 'flex', flexDirection: 'column', gap: 8 }}>
-            {[...Array(6)].map((_, i) => <div key={i} className="glass-skeleton" style={{ borderRadius: 14, height: 64 }} />)}
+            {[...Array(6)].map((_, i) => <div key={i} className="glass-skeleton" style={{ borderRadius: 2, height: 64 }} />)}
           </div>
           <LoadingSpinnerOverlay />
         </>

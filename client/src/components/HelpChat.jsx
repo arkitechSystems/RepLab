@@ -170,14 +170,14 @@ export default function HelpChat({ open = true, onClose, signedIn = true }) {
         role="dialog"
         aria-modal="true"
         aria-labelledby="help-chat-title"
-        className="help-sheet absolute left-0 right-0 bottom-0 mx-auto flex flex-col bg-[#0c0c0b] border border-white/10 shadow-2xl"
+        className="help-sheet absolute left-0 right-0 bottom-0 mx-auto flex flex-col bg-[#111] border border-white/10 shadow-2xl"
         style={{ borderRadius: '2px 2px 0 0' }}
       >
         {/* Header */}
         <div className="help-sheet-header flex items-center justify-between px-4 py-3 border-b border-white/10 shrink-0">
           <div className="flex items-center gap-2">
             <span className="w-1.5 h-5 bg-wf-red" aria-hidden="true" />
-            <h2 id="help-chat-title" className="text-white text-lg uppercase" style={{ fontFamily: 'Anton, sans-serif', letterSpacing: '0.02em' }}>
+            <h2 id="help-chat-title" className="text-white text-lg font-black uppercase" style={{ fontFamily: 'system-ui', letterSpacing: '-0.5px' }}>
               Help
             </h2>
           </div>

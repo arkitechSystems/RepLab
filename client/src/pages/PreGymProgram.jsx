@@ -3,7 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import StickyHeader from '../components/StickyHeader';
 
 const RED = '#ef4444';
-const CARD = 'linear-gradient(180deg, #1a1816 0%, #100f0d 100%)';
+const CARD = 'linear-gradient(160deg, #1e1e1e 0%, #141414 100%)';
 const BORDER = '1px solid rgba(255,255,255,0.06)';
 const INPUT = '1px solid rgba(255,255,255,0.08)';
 const MONO = "'JetBrains Mono', ui-monospace, monospace";
@@ -145,7 +145,7 @@ export default function PreGymProgram() {
   }, [equip, parts]);
 
   return (
-    <div style={{ background: '#0c0c0b', minHeight: '100vh', color: '#fff' }}>
+    <div style={{ minHeight: '100vh', color: '#fff' }}>
       <StickyHeader title="PRE-GYM" titleStyle={{ fontSize: '26.4px' }} />
 
       <div className="pb-32">

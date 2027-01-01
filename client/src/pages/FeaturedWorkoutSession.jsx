@@ -77,7 +77,7 @@ function CardRestTimer({ seconds, startedAt, label, onSkip }) {
   const pct = Math.min(100, ((now - startedAt) / 1000 / seconds) * 100);
   return (
     <div role="timer" aria-live="polite" style={{ position: 'relative', overflow: 'hidden', borderRadius: 14, marginBottom: 12, padding: '10px 12px', display: 'flex', alignItems: 'center', gap: 12,
-      background: 'linear-gradient(180deg,#1a1816 0%,#100f0d 100%)', border: done ? '1px solid rgba(62,168,104,0.55)' : '1px solid rgba(239,68,68,0.35)' }}>
+      background: 'linear-gradient(160deg, #1e1e1e 0%, #141414 100%)', border: done ? '1px solid rgba(62,168,104,0.55)' : '1px solid rgba(239,68,68,0.35)' }}>
       <div aria-hidden="true" style={{ position: 'absolute', left: 0, bottom: 0, height: 2, width: `${pct}%`, background: done ? '#3ea868' : '#ef4444', transition: 'width .25s linear' }} />
       <span style={{ fontFamily: XC_MONO, fontSize: 8.5, letterSpacing: '0.2em', textTransform: 'uppercase', color: done ? '#3ea868' : '#ef4444' }}>{done ? 'Rest done' : 'Rest'}</span>
       <span style={{ fontFamily: XC_MONO, fontSize: 20, fontWeight: 700, color: '#fff', fontVariantNumeric: 'tabular-nums' }}>
@@ -121,7 +121,7 @@ function HowItWorks({ step }) {
 function UpNextCard({ number, title, sub, ready, last, onClick }) {
   return (
     <button type="button" onClick={onClick} style={{ width: '100%', position: 'relative', overflow: 'hidden', borderRadius: 18, padding: 14, display: 'flex', alignItems: 'center', gap: 12, cursor: 'pointer', textAlign: 'left', color: '#fff',
-      background: 'linear-gradient(180deg,#1a1816 0%,#100f0d 100%)', border: ready ? '1px solid rgba(239,68,68,0.55)' : `1px solid ${ink(0.08)}`,
+      background: 'linear-gradient(160deg, #1e1e1e 0%, #141414 100%)', border: ready ? '1px solid rgba(239,68,68,0.55)' : `1px solid ${ink(0.08)}`,
       boxShadow: ready ? '0 0 0 4px rgba(239,68,68,0.08), 0 0 34px rgba(239,68,68,0.28)' : '0 8px 20px rgba(0,0,0,0.35)', transition: 'box-shadow .3s, border-color .3s' }}>
       <span style={{ width: 44, height: 44, borderRadius: 12, flexShrink: 0, display: 'flex', alignItems: 'center', justifyContent: 'center', fontFamily: XC_MONO, fontSize: 13, fontWeight: 700, background: ink(0.05), border: `1px solid ${ink(0.1)}`, color: ink(0.75) }}>
         {last ? '✓' : String(number).padStart(2, '0')}

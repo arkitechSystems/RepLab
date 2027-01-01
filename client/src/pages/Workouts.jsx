@@ -5964,7 +5964,7 @@ export default function Workouts() {
                 last-session ticker. Shell flexes across start/resume/upcoming/
                 completed/rest via the same precedence logic that drove the
                 prior Nike-style card — only the visuals changed. */}
-            <div className="fade-slide-up mx-2" style={{ animationDelay: '0ms' }}>
+            <div className="fade-slide-up" style={{ animationDelay: '0ms' }}>
               {(() => {
                 const info = nextWorkoutInfo;
                 const loading = !info;
@@ -5982,10 +5982,10 @@ export default function Workouts() {
                 const showStats = (streak > 0 || totalWorkouts > 0 || workoutsThisMonth > 0);
                 return (
                   <div className="relative overflow-hidden" style={{
-                    background: 'linear-gradient(180deg, #1a1816 0%, #100f0d 100%)',
+                    background: 'linear-gradient(160deg, #1e1e1e 0%, #141414 100%)',
                     border: '1px solid rgba(255,255,255,0.06)',
-                    boxShadow: '0 1px 0 rgba(255,255,255,0.06) inset, 0 16px 40px rgba(0,0,0,0.5)',
-                    borderRadius: '18px',
+                    boxShadow: '0 8px 30px rgba(0,0,0,0.4), 0 2px 8px rgba(0,0,0,0.3), inset 0 1px 0 rgba(255,255,255,0.04)',
+                    borderRadius: '2px',
                   }}>
                     {/* Faint accent halo — sits behind everything */}
                     <div className="absolute -top-10 -right-10 w-[180px] h-[180px] pointer-events-none" style={{
@@ -6500,15 +6500,15 @@ export default function Workouts() {
             <div
               data-tutorial="browse-library"
               onClick={() => { setSelectedGroup('browse'); completeTutorialAction('browse-library-tap'); }}
-              className="w-full text-left active:scale-[0.98] transition-transform fade-slide-up cursor-pointer mx-2"
+              className="w-full text-left active:scale-[0.98] transition-transform fade-slide-up cursor-pointer"
               style={{
                 animationDelay: '0ms',
-                background: 'linear-gradient(180deg, #1a1816 0%, #100f0d 100%)',
+                background: 'linear-gradient(160deg, #1e1e1e 0%, #141414 100%)',
                 border: '1px solid rgba(255,255,255,0.06)',
-                borderRadius: '18px',
+                borderRadius: '2px',
                 position: 'relative',
                 overflow: 'hidden',
-                boxShadow: '0 1px 0 rgba(255,255,255,0.06) inset, 0 12px 28px rgba(0,0,0,0.4)',
+                boxShadow: '0 8px 30px rgba(0,0,0,0.4), 0 2px 8px rgba(0,0,0,0.3), inset 0 1px 0 rgba(255,255,255,0.04)',
               }}
             >
               {/* Ambient red halo */}
@@ -6628,15 +6628,15 @@ export default function Workouts() {
             <div
               data-tutorial="my-workouts"
               onClick={() => setSelectedGroup('my')}
-              className="w-full text-left active:scale-[0.98] transition-transform fade-slide-up cursor-pointer mx-2"
+              className="w-full text-left active:scale-[0.98] transition-transform fade-slide-up cursor-pointer"
               style={{
                 animationDelay: '0ms',
-                background: 'linear-gradient(180deg, #1a1816 0%, #100f0d 100%)',
+                background: 'linear-gradient(160deg, #1e1e1e 0%, #141414 100%)',
                 border: '1px solid rgba(255,255,255,0.06)',
-                borderRadius: '18px',
+                borderRadius: '2px',
                 position: 'relative',
                 overflow: 'hidden',
-                boxShadow: '0 1px 0 rgba(255,255,255,0.06) inset, 0 12px 28px rgba(0,0,0,0.4)',
+                boxShadow: '0 8px 30px rgba(0,0,0,0.4), 0 2px 8px rgba(0,0,0,0.3), inset 0 1px 0 rgba(255,255,255,0.04)',
               }}
             >
               {/* Ambient red halo */}
@@ -6736,8 +6736,8 @@ export default function Workouts() {
               };
               return (
                 <div className="fade-slide-up" style={{
-                  borderRadius: '20px', overflow: 'hidden',
-                  background: '#111', border: '1px solid rgba(255,255,255,0.06)',
+                  borderRadius: '2px', overflow: 'hidden',
+                  background: 'linear-gradient(160deg, #1e1e1e 0%, #141414 100%)', border: '1px solid rgba(255,255,255,0.06)',
                   maxHeight: '400px', overflowY: 'auto',
                 }}>
                   <div style={{

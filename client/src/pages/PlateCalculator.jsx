@@ -104,13 +104,6 @@ export default function PlateCalculator() {
     <div className="pb-24">
       <StickyHeader
         title="PLATE CALCULATOR"
-        titleStyle={{
-          fontFamily: 'Anton, sans-serif',
-          fontSize: '26.4px',
-          textTransform: 'uppercase',
-          letterSpacing: '0.01em',
-          lineHeight: 1,
-        }}
       >
         <button
           onClick={() => navigate(-1)}
@@ -144,10 +137,10 @@ export default function PlateCalculator() {
               <h2
                 className="font-black text-white uppercase"
                 style={{
-                  fontFamily: 'Anton, sans-serif',
+                  fontFamily: 'system-ui',
                   fontSize: 22,
                   lineHeight: 1,
-                  letterSpacing: '0.01em',
+                  letterSpacing: '-0.5px',
                 }}
               >
                 Plate Calculator

@@ -8,10 +8,12 @@ const plusDays = (n) => {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 };
 
-// Signs up a fixed username in the throwaway test database: wmartin is the owner
-// account, dfowler11 an ordinary one here.
-async function previewUser(request, username = 'wmartin') {
-  const email = `e2e-featured-${Date.now()}@example.com`;
+// Signs up a new ordinary account. Each test needs its own username: sign-up
+// refuses one that's taken.
+async function previewUser(request) {
+  const id = Date.now();
+  const email = `e2e-featured-${id}@example.com`;
+  const username = `featured${id}`;
   const res = await request.post('/auth/signup', {
     data: { identifier: email, username, password: PASSWORD, firstName: 'Test', lastName: 'User', zipCode: '75001' },
   });
@@ -196,7 +198,7 @@ test('Featured program: add to calendar, open the day from it, log and complete 
 // Bugs found in the 2026-12-27 audit.
 test('Featured program: logged sets survive other devices, other dates and midnight', async ({ page, request }) => {
   test.setTimeout(240_000);
-  const user = await previewUser(request, 'dfowler11');
+  const user = await previewUser(request);
   const headers = { authorization: `Bearer ${user.token}` };
   await signIn(page, user);
   // Will's Beginner Program is for the owner only, not other accounts.
@@ -332,7 +334,7 @@ const jumpTo = (page, label) => page.locator('ol button', { hasText: label }).fi
 
 test('Featured program: each set keeps its own goal, and single workouts stay out of it', async ({ page, request }) => {
   test.setTimeout(240_000);
-  const user = await previewUser(request, 'wmartin');
+  const user = await previewUser(request);
   const headers = { authorization: `Bearer ${user.token}` };
   const days = await programDays(request, headers);
   const byName = (name) => days.find((t) => t.name === name);
@@ -424,7 +426,7 @@ test('Featured program: each set keeps its own goal, and single workouts stay ou
 });
 
 test('Featured program: the first row\'s glow stops for both boxes', async ({ page, request }) => {
-  const user = await previewUser(request, 'wmartin');
+  const user = await previewUser(request);
   const days = await programDays(request, { authorization: `Bearer ${user.token}` });
   const named = (name) => days.find((t) => t.name === name);
   await signIn(page, user);
@@ -462,7 +464,7 @@ test('Featured program: the first row\'s glow stops for both boxes', async ({ pa
 
 test('Featured program: repeating it asks whose numbers are the goals', async ({ page, request }) => {
   test.setTimeout(240_000);
-  const user = await previewUser(request, 'dfowler11');
+  const user = await previewUser(request);
   const headers = { authorization: `Bearer ${user.token}` };
   const days = await programDays(request, headers);
   const chest = days[0];
@@ -515,7 +517,7 @@ test('Featured program: repeating it asks whose numbers are the goals', async ({
 
 test('Featured program: Add + puts one workout on the calendar, with the library\'s overwrite warning', async ({ page, request }) => {
   test.setTimeout(180_000);
-  const user = await previewUser(request, 'wmartin');
+  const user = await previewUser(request);
   const headers = { authorization: `Bearer ${user.token}` };
   const days = await programDays(request, headers);
   const id = (name) => days.find((t) => t.name === name).id;
@@ -579,7 +581,7 @@ test('Featured program: Add + puts one workout on the calendar, with the library
 test('Featured program: the page opens when some or all of its workouts are missing', async ({ page, request }) => {
   const errors = [];
   page.on('pageerror', (e) => errors.push(e.message));
-  const user = await previewUser(request, 'dfowler11');
+  const user = await previewUser(request);
   await signIn(page, user);
   let keep = (name) => name === 'Chest (Week 1)';
   await page.route(/\/templates(\?.*)?$/, async (route) => {

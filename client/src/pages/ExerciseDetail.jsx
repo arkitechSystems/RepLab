@@ -132,7 +132,7 @@ export default function ExerciseDetail() {
 
   if (!exercise) {
     return (
-      <div style={{ background: '#0c0c0b', minHeight: '100vh', color: '#fff' }} className="px-4 pt-6">
+      <div style={{ minHeight: '100vh', color: '#fff' }} className="px-4 pt-6">
         <button onClick={() => navigate(-1)} className="text-sm text-white/50 mb-6">← Back</button>
         <p style={{ fontFamily: MONO, fontSize: 10, letterSpacing: '0.4em', color: RED, textTransform: 'uppercase' }}>Not Found</p>
         <p className="text-white/50 text-sm mt-2">Exercise not found</p>
@@ -175,7 +175,7 @@ export default function ExerciseDetail() {
   };
 
   return (
-    <div style={{ background: '#0c0c0b', minHeight: '100vh', color: '#fff' }} className="pb-28">
+    <div style={{ minHeight: '100vh', color: '#fff' }} className="pb-28">
       {showYtSearchPrompt && (
         <YouTubeSearchPrompt
           onConfirm={() => window.open(`https://www.youtube.com/results?search_query=${encodeURIComponent(exercise.name + ' form')}`, '_blank')}

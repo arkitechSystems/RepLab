@@ -50,6 +50,14 @@ export default function Layout({ children }) {
     document.documentElement.setAttribute('data-theme', theme);
   }, []);
 
+  // Turns on the app-wide Featured look (see body.rl-app in index.css). On
+  // <body> so pop-ups rendered outside this tree get it too; the website's
+  // public pages don't use Layout and keep their own style.
+  useEffect(() => {
+    document.body.classList.add('rl-app');
+    return () => document.body.classList.remove('rl-app');
+  }, []);
+
   // "All changes synced" flashes when the last waiting change goes through.
   const [justSynced, setJustSynced] = useState(false);
   // 'ok' | 'slow' | 'failed' — from api.js; drives the slow-connection banner.
