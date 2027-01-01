@@ -685,10 +685,10 @@ router.get('/', adminAuth, async (req, res) => {
   </style>
   <div class="stats stats-grid-3x3">
     <!-- Row 1 — Users -->
-    <div class="stat glass">
+    <a href="/admin/users?format=html" class="stat glass" style="text-decoration:none;display:block;">
       <div class="value">${totalUsers}</div>
       <div class="label">Total Users</div>
-    </div>
+    </a>
     <div class="stat glass">
       <div class="value">${activeUsers7d}</div>
       <div class="label">Active (7 Days)</div>
@@ -935,7 +935,7 @@ router.get('/users', adminAuth, async (req, res) => {
       // Pretty labels: camelCase → Title Case
       const label = (k) => k.replace(/([A-Z])/g, ' $1').replace(/^./, (s) => s.toUpperCase());
 
-      const headerCells = `<th class="sticky-col sticky-col-0">#</th>` + allKeys.map((k, i) => {
+      const headerCells = `<th class="sticky-col sticky-col-0" style="cursor:pointer;user-select:none;" onclick="sortTable(0)" title="Sort by #"># <span style="opacity:0.3;font-size:9px;">⇅</span></th>` + allKeys.map((k, i) => {
         const stickyClass = i <= 1 ? ` class="sticky-col sticky-col-${i + 1}"` : '';
         return `<th${stickyClass} style="cursor:pointer;user-select:none;" onclick="sortTable(${i + 1})" title="Sort by ${label(k)}">${label(k)} <span style="opacity:0.3;font-size:9px;">⇅</span></th>`;
       }).join('') + `<th style="text-align:center;">Actions</th>`;
@@ -991,11 +991,11 @@ router.get('/users', adminAuth, async (req, res) => {
         let aVal = aCell.textContent.trim();
         let bVal = bCell.textContent.trim();
 
-        // Try numeric sort
-        const aNum = parseFloat(aVal.replace(/[^0-9.-]/g, ''));
-        const bNum = parseFloat(bVal.replace(/[^0-9.-]/g, ''));
-        if (!isNaN(aNum) && !isNaN(bNum)) {
-          return sortAsc ? aNum - bNum : bNum - aNum;
+        // Numbers only: a date or an email with digits in it is not a number
+        const isNum = (v) => /^-?[0-9][0-9,]*([.][0-9]+)?( days?)?$/.test(v);
+        if (isNum(aVal) && isNum(bVal)) {
+          const diff = parseFloat(aVal.replace(/,/g, '')) - parseFloat(bVal.replace(/,/g, ''));
+          return sortAsc ? diff : -diff;
         }
 
         // Try date sort
@@ -1013,15 +1013,12 @@ router.get('/users', adminAuth, async (req, res) => {
         return sortAsc ? aVal.localeCompare(bVal) : bVal.localeCompare(aVal);
       });
 
-      // Re-number rows and re-append
-      rows.forEach((row, i) => {
-        row.cells[0].textContent = i + 1;
-        tbody.appendChild(row);
-      });
+      // Each user keeps their # so the list can be sorted back by it
+      rows.forEach((row) => tbody.appendChild(row));
 
       // Update header arrows
       table.querySelectorAll('th span').forEach((s, i) => {
-        if (i === colIdx - 1) {
+        if (i === colIdx) {
           s.textContent = sortAsc ? '▲' : '▼';
           s.style.opacity = '1';
         } else {
