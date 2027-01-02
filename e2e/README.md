@@ -41,7 +41,8 @@ run against the same container:
 - `my-workouts.spec.js` — My Workouts page: month headers, Move into a program lands after the
   program's last workout (Week/Day in the toast, checked on the server), Edit → Save returns to My Workouts.
 - `offline.spec.js` — sets logged offline survive a reload and save once on
-  reconnect, several offline changes go out in order, Mark Complete offline.
+  reconnect, several offline changes go out in order, Mark Complete offline, a calendar change made offline.
+- `my-clients.spec.js` — a trainer accepts a request in Profile > My Clients, sees the client's sets, removes them.
 
 ## Writing tests
 

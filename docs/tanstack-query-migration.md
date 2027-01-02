@@ -22,11 +22,10 @@ Claude: remind Will of any open item here at the start of a session.
   next daily summary email arrives (now a pg-boss job).
 - [x] **Local dev database** — done 2026-10-13: `npm run dev` uses Docker `replab-dev-db`, not
   production (docs/local-dev-database.md).
-- [ ] **Will: manual website checks** — on replab-fitness.com, log sets, go Offline in DevTools,
-  log a set and edit the calendar, go back online, confirm "All changes synced" and the changes
-  survive a refresh.
-- [ ] **Watch Coding Errors + Sentry** for a few days after the release (reading the production
-  database needs Will's OK).
+- [x] **Website offline checks** — covered by the browser tests since 2027-01-01 (`e2e/tests/offline.spec.js`):
+  sets and a calendar change made offline, "All changes synced", and both still there after a refresh.
+- [x] **Watch Sentry after the release** — checked 2027-01-01 (last 14 days): nothing from the migration. Two open
+  issues, both fixed: REPLAB-FRONTEND-8 (Featured page, `5869503`) and NODE-5 (bots asking for `/%c0`, `67d81e4`).
 - [ ] **Will: program builder on a phone** (2026-11-23, decision 14) — Create Program → Week 1
   calendar, tap days (bottom sheet sits above the nav bar), Weekly / Monthly, Duplicate Week, Create
   a Workout from a day lands on that day, Edit → "Apply this change to all copies". Begin Program on
@@ -36,7 +35,8 @@ Claude: remind Will of any open item here at the start of a session.
   "EARLIER") with a thin line between months; Edit button opens the workout and Save / Back return to
   My Workouts; Move → pick a program → toast "Moved to … — Week N, Day D" and the workout is on that day
   in the program; Move → + New Program → name → Create & Move.
-- [ ] **Will: My Clients on a phone** (2026-12-06, decision 17) — signed in as a trainer, Profile shows
+- [ ] **Will: My Clients on a phone** (2026-12-06, decision 17; the screens are covered by
+  `e2e/tests/my-clients.spec.js` since 2027-01-01, so only the look on a real phone is left) — signed in as a trainer, Profile shows
   MY CLIENTS (with a red badge when someone asked to train); Accept / Decline a request; tap a client →
   their workouts → tap one → every set with Done / Not checked; Remove client asks first. A non-trainer
   account sees no card. On the website: client history rows open the workout; Create Program (Pro / Elite)

@@ -77,3 +77,32 @@ test('Mark Complete offline finishes the workout once back online', async ({ pag
   expect(entry(await serverSession(request, user, templateId, today()), BENCH, 1))
     .toMatchObject({ weight: 135, reps: 8, isCompleted: true });
 });
+
+test('a calendar change made offline is sent once back online, and says so', async ({ page, context, request }) => {
+  const user = await createUser(request);
+  const headers = { authorization: `Bearer ${user.token}` };
+  const templateId = await createWorkout(request, user, 'E2E Calendar', [{ name: BENCH, sets: [{ reps: 8, weight: 95 }] }]);
+  const put = await request.put('/schedule', { headers, data: { schedule: [{ date: today(), templateId }] } });
+  expect(put.ok(), await put.text()).toBeTruthy();
+  const scheduled = async () => (await (await request.get(`/schedule?from=${today()}&to=${today()}`, { headers })).json())[0]?.templateId ?? null;
+
+  await signIn(page, user);
+  await page.goto('/calendar?view=week');
+  const label = new Date().toLocaleDateString('en-US', { weekday: 'long', month: 'short', day: 'numeric' });
+  const edit = page.getByRole('button', { name: `Edit ${label}`, exact: true });
+  await expect(page.getByText('E2E Calendar').first()).toBeVisible();
+
+  await context.setOffline(true);
+  await edit.click();
+  await page.getByRole('button', { name: /Clear — No Workout/ }).click();
+  await expect(page.getByText(/1 change waiting to sync/)).toBeVisible();
+  await expect(page.getByText('E2E Calendar')).toHaveCount(0);
+  expect(await scheduled()).toBe(templateId);
+
+  await context.setOffline(false);
+  await expect(page.getByText('All changes synced')).toBeVisible();
+  await expect.poll(scheduled).toBe(null);
+  await page.reload();
+  await expect(page.getByText('No schedule set up yet')).toBeVisible();
+  await expect(page.getByText('E2E Calendar')).toHaveCount(0);
+});
