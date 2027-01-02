@@ -473,7 +473,7 @@ test('Featured program: repeating it asks whose numbers are the goals', async ({
   for (let i = 0; i < days.length; i += 4) {
     await Promise.all(days.slice(i, i + 4).map((t, j) => logDone(request, headers, t, plusDays(-60 + i + j), entriesFor(t))));
   }
-  const pbs = async () => (await request.get(`/pbs?templateId=${chest.id}`, { headers })).json();
+  const pbs = async () => (await (await request.get(`/pbs?templateId=${chest.id}`, { headers })).json()).sort((a, b) => a.id - b.id);
   const pbsBefore = await pbs();
   const goals = () => goalCells(page);
   const shots = process.env.E2E_SHOTS;

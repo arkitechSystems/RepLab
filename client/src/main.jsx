@@ -9,6 +9,7 @@ import QueryProvider from './queries/QueryProvider';
 import { initAnalytics } from './utils/analytics';
 import { reportInstall } from './utils/installTracking';
 import { installGlobalErrorReporting } from './utils/errorReporting';
+import './fonts.css';
 import './index.css';
 
 // Native app only: stop iOS auto-zooming when a text input under 16px gets

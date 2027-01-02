@@ -66,6 +66,12 @@ export default function Login() {
 
   async function handleSubmit(e) {
     e.preventDefault();
+    if (!identifier.trim() || !password) {
+      setError(identifier.trim() ? 'Enter your password.'
+        : password ? 'Enter your username, email or phone number.'
+          : 'Enter your username, email or phone number, and your password.');
+      return;
+    }
     setError('');
     setLoading(true);
     try {

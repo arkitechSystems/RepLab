@@ -27,7 +27,7 @@ import {
 // email", "already exists…"), so show them as-is; everything else (Firebase
 // errors, network, 5xx) goes through friendlyError.
 function socialErrorMessage(err, fallback) {
-  if (isPopupBlocked(err)) return 'Your browser blocked the sign-in window. Allow pop-ups for this site, then try again.';
+  if (isPopupBlocked(err)) return 'Your browser blocked the sign-in window. Tap the button again. If it still happens, allow pop-ups for this site.';
   if (err?.status >= 400 && err?.status < 500 && err?.message) return err.message;
   return friendlyError(err, fallback);
 }
@@ -62,9 +62,14 @@ export default function SocialAuthButtons({ onSignedIn, onError, radius = 2 }) {
     handlersRef.current.onSignedIn?.(data);
   }
 
-  // Warm the plugin/Firebase import so the tap opens the popup immediately.
+  // Load everything the tap needs first, and keep the buttons off until then:
+  // Safari blocks the sign-in window unless it opens right after the tap.
+  const [ready, setReady] = useState(false);
   useEffect(() => {
-    if (available) preloadSocialAuth().catch(() => {});
+    if (!available) return undefined;
+    let mounted = true;
+    preloadSocialAuth().catch(() => {}).finally(() => { if (mounted) setReady(true); });
+    return () => { mounted = false; };
   }, [available]);
 
   async function handleClick(provider) {
@@ -121,10 +126,10 @@ export default function SocialAuthButtons({ onSignedIn, onError, radius = 2 }) {
       <button
         type="button"
         onClick={() => handleClick('apple')}
-        disabled={!!busy}
+        disabled={!ready || !!busy}
         aria-label="Continue with Apple"
         className="active:scale-[0.98]"
-        style={{ ...base, background: '#fff', color: '#000', border: 'none', opacity: busy && busy !== 'apple' ? 0.5 : 1 }}
+        style={{ ...base, background: '#fff', color: '#000', border: 'none', opacity: !ready || (busy && busy !== 'apple') ? 0.5 : 1 }}
       >
         {busy === 'apple' ? spinner : (
           <>
@@ -139,10 +144,10 @@ export default function SocialAuthButtons({ onSignedIn, onError, radius = 2 }) {
       <button
         type="button"
         onClick={() => handleClick('google')}
-        disabled={!!busy}
+        disabled={!ready || !!busy}
         aria-label="Continue with Google"
         className="active:scale-[0.98]"
-        style={{ ...base, background: '#131314', color: '#E3E3E3', border: '1px solid #8E918F', opacity: busy && busy !== 'google' ? 0.5 : 1 }}
+        style={{ ...base, background: '#131314', color: '#E3E3E3', border: '1px solid #8E918F', opacity: !ready || (busy && busy !== 'google') ? 0.5 : 1 }}
       >
         {busy === 'google' ? spinner : (
           <>

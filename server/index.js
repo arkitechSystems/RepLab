@@ -20,6 +20,7 @@ if (process.env.SENTRY_DSN) {
 }
 import initDb from './initDb.js';
 import authRoutes from './routes/auth.js';
+import firebaseAuthProxy from './firebaseAuthProxy.js';
 import programRoutes from './routes/programs.js';
 import templateRoutes from './routes/templates.js';
 import scheduleRoutes from './routes/schedule.js';
@@ -63,6 +64,8 @@ const __dirname = path.dirname(__filename);
 const app = express();
 app.set('trust proxy', 1); // trust only the first hop
 app.use(clientIp); // req.ip = the visitor, not Cloudflare
+// Before the body parsers and security headers: these pages are Firebase's own.
+app.use(firebaseAuthProxy());
 const PORT = process.env.PORT || 3024;
 
 // In production, client is served from same origin (no CORS needed)
@@ -164,7 +167,7 @@ app.use((req, res, next) => {
         "img-src 'self' data: blob: https: ",
         "media-src 'self' blob: https:",
         "connect-src 'self' https://*.stripe.com https://*.posthog.com https://*.ingest.sentry.io https://*.sentry.io https://api.resend.com https://api.anthropic.com https://identitytoolkit.googleapis.com https://securetoken.googleapis.com https://www.googleapis.com https://firebaseinstallations.googleapis.com",
-        `frame-src https://*.stripe.com https://js.stripe.com https://*.youtube.com https://www.youtube-nocookie.com ${FIREBASE_AUTH_FRAME} https://accounts.google.com https://appleid.apple.com`,
+        `frame-src 'self' https://*.stripe.com https://js.stripe.com https://*.youtube.com https://www.youtube-nocookie.com ${FIREBASE_AUTH_FRAME} https://accounts.google.com https://appleid.apple.com`,
         "object-src 'none'",
         "base-uri 'self'",
         "form-action 'self' https://*.stripe.com",

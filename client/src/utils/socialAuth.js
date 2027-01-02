@@ -54,6 +54,18 @@ export function preloadSocialAuth() {
         if (getApps().length === 0) initializeApp(WEB_CONFIG);
       }
       const { FirebaseAuthentication } = await import('@capacitor-firebase/authentication');
+      if (!Capacitor.isNativePlatform()) {
+        // Importing the plugin isn't enough: its web code and Firebase's own
+        // setup (which contacts Google) otherwise wait for the first tap, and
+        // Safari then blocks the window because it opens too long after it.
+        // If this fails or takes over 5 seconds, a tap still tries on its own.
+        const warmUp = (async () => {
+          await FirebaseAuthentication.getCurrentUser();
+          const { getAuth } = await import('firebase/auth');
+          await getAuth().authStateReady();
+        })().catch(() => {});
+        await Promise.race([warmUp, new Promise((r) => { setTimeout(r, 5000); })]);
+      }
       return { plugin: FirebaseAuthentication };
     })().catch((err) => {
       pluginPromise = null;

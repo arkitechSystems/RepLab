@@ -1,7 +1,10 @@
 import { describe, it, expect, vi, beforeAll, beforeEach, afterEach } from 'vitest';
 import { render, screen, fireEvent, act, cleanup } from '@testing-library/react';
 
-const plugin = { signInWithGoogle: vi.fn(), signInWithApple: vi.fn(), getIdToken: vi.fn(), signOut: vi.fn() };
+const plugin = { signInWithGoogle: vi.fn(), signInWithApple: vi.fn(), getIdToken: vi.fn(), signOut: vi.fn(), getCurrentUser: vi.fn() };
+let finishSetup;
+const authStateReady = vi.fn(() => new Promise((resolve) => { finishSetup = resolve; }));
+vi.mock('firebase/auth', () => ({ getAuth: () => ({ authStateReady }) }));
 vi.mock('firebase/app', () => ({ initializeApp: vi.fn(), getApps: () => [] }));
 vi.mock('@capacitor-firebase/authentication', () => ({ FirebaseAuthentication: plugin }));
 const socialSignIn = vi.fn();
@@ -13,6 +16,16 @@ beforeAll(async () => {
   vi.stubEnv('VITE_FIREBASE_API_KEY', 'test-key');
   vi.stubEnv('VITE_FIREBASE_APP_ID', 'test-app');
   SocialAuthButtons = (await import('./SocialAuthButtons')).default;
+
+  // Safari blocks the window when setup is still running at the tap, so the
+  // buttons stay off until Firebase is ready.
+  render(<SocialAuthButtons />);
+  await vi.waitFor(() => expect(authStateReady).toHaveBeenCalled());
+  expect(plugin.getCurrentUser).toHaveBeenCalled();
+  expect(google()).toBeDisabled();
+  await act(async () => { finishSetup(); });
+  await vi.waitFor(() => expect(google()).toBeEnabled());
+  cleanup();
 });
 
 const realOpen = vi.fn();
@@ -33,7 +46,7 @@ const google = () => screen.getByRole('button', { name: 'Continue with Google' }
 
 const onSignedIn = vi.fn();
 const onError = vi.fn();
-beforeEach(() => {
+beforeEach(async () => {
   vi.useFakeTimers();
   vi.clearAllMocks();
   window.open = realOpen;
@@ -41,6 +54,7 @@ beforeEach(() => {
   plugin.signOut.mockResolvedValue();
   socialSignIn.mockResolvedValue({ isNewUser: true });
   render(<SocialAuthButtons onSignedIn={onSignedIn} onError={onError} />);
+  await flush();
 });
 afterEach(() => { cleanup(); vi.useRealTimers(); });
 
