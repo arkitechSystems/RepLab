@@ -566,10 +566,13 @@ export default function Profile() {
   }
 
   function resizeAndCropImage(file, maxSize = 256) {
-    return new Promise((resolve) => {
+    return new Promise((resolve, reject) => {
+      const fail = () => reject(new Error('UNREADABLE_IMAGE'));
       const reader = new FileReader();
+      reader.onerror = fail;
       reader.onload = (e) => {
         const img = new Image();
+        img.onerror = fail;
         img.onload = () => {
           const canvas = document.createElement('canvas');
           canvas.width = maxSize;
@@ -602,7 +605,9 @@ export default function Profile() {
       updateUser({ ...user, photoUrl: result.photoUrl });
     } catch (err) {
       if (import.meta.env.DEV) console.error('Failed to upload photo:', err);
-      showToast(offlineMessage(err, "Couldn't update your photo. Please try again."), 'error');
+      showToast(err?.message === 'UNREADABLE_IMAGE'
+        ? "That photo couldn't be opened. Please choose a different one."
+        : offlineMessage(err, "Couldn't update your photo. Please try again."), 'error');
     } finally {
       setUploadingPhoto(false);
     }

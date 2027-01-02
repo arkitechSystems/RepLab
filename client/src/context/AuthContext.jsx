@@ -1,7 +1,7 @@
 import { createContext, useContext, useState, useCallback, useEffect } from 'react';
 import { api, setApiToken, getApiToken, setOnUnauthorized, setAuthTokens, clearAuthTokens, setRefreshToken } from '../api';
 import { identify as analyticsIdentify, reset as analyticsReset, track } from '../utils/analytics';
-import { initPushNotifications, teardownPushNotifications } from '../utils/push';
+import { initPushNotifications, teardownPushNotifications, getPushToken } from '../utils/push';
 import { linkInstallToUser } from '../utils/installTracking';
 import { getDeviceInfo, getClientPlatform } from '../utils/deviceInfo';
 
@@ -43,7 +43,10 @@ export function AuthProvider({ children }) {
     // so the refresh token cached on this device can no longer mint new access
     // tokens. Don't await — a network blip must not trap the user mid-logout,
     // and local-state cleanup below should happen regardless of server result.
-    api('/auth/logout', { method: 'POST' }).catch(() => {});
+    // It also removes this phone's push token, so the next person to use the
+    // phone doesn't get this account's notifications.
+    const pushToken = getPushToken();
+    api('/auth/logout', { method: 'POST', body: JSON.stringify(pushToken ? { pushToken } : {}) }).catch(() => {});
 
     // Tell the service worker to wipe its cache BEFORE we clear tokens. The
     // current worker (v7) caches only app files, but an older v6 worker still

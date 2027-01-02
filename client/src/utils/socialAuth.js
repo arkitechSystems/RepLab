@@ -8,11 +8,14 @@
 // Native (iOS/Android): @capacitor-firebase/authentication drives the OS
 // sign-in sheets (Google blocks its OAuth page inside WebViews, so a web
 // redirect can't work there). Web: the same plugin's web implementation,
-// which wraps the Firebase JS SDK popup. There is no full-page redirect for
-// browsers that block the popup: the Firebase page is on another domain, and
-// browsers now keep the two sites' storage apart, so people came back from
-// Google or Apple still signed out and with no message. We ask them to allow
-// the window instead (isPopupBlocked).
+// which wraps the Firebase JS SDK popup. If the browser blocks the popup we ask
+// people to allow it (isPopupBlocked).
+//
+// iPhone/iPad Home Screen icon: a popup can't report back there, so the whole
+// page goes to Google or Apple and returns (usesRedirect). That only works when
+// Firebase's sign-in page is on our own address, because browsers keep two
+// sites' storage apart: server/firebaseAuthProxy.js serves it at /__/auth/, and
+// https://replab-fitness.com/__/auth/handler is registered with Google and Apple.
 
 import { Capacitor } from '@capacitor/core';
 
@@ -51,7 +54,7 @@ export function preloadSocialAuth() {
     pluginPromise = (async () => {
       if (!Capacitor.isNativePlatform()) {
         const { initializeApp, getApps } = await import('firebase/app');
-        if (getApps().length === 0) initializeApp(WEB_CONFIG);
+        if (getApps().length === 0) initializeApp(usesRedirect() ? { ...WEB_CONFIG, authDomain: REDIRECT_HOST } : WEB_CONFIG);
       }
       const { FirebaseAuthentication } = await import('@capacitor-firebase/authentication');
       if (!Capacitor.isNativePlatform()) {
@@ -130,9 +133,61 @@ function runProviderSignIn(FirebaseAuthentication, provider, mode) {
 export async function signInWithProvider(provider, { keepSession = false } = {}) {
   const FirebaseAuthentication = (await preloadSocialAuth())?.plugin;
   if (!FirebaseAuthentication) throw new Error('Google and Apple sign-in are not available yet.');
+  // Account deletion (keepSession) stays a popup: leaving the page would lose
+  // the delete confirmation the person is in the middle of.
+  if (!keepSession && usesRedirect()) {
+    savePendingRedirect(provider);
+    try {
+      // Leaves the page, so this normally never returns; the answer is picked
+      // up by finishRedirectSignIn when the page loads again.
+      await runProviderSignIn(FirebaseAuthentication, provider, 'redirect');
+    } catch (err) {
+      savePendingRedirect(null);
+      throw err;
+    }
+    return new Promise(() => {});
+  }
   const mode = Capacitor.isNativePlatform() ? undefined : 'popup';
   const result = await runProviderSignIn(FirebaseAuthentication, provider, mode);
   return finishSignIn(FirebaseAuthentication, result, provider, keepSession);
+}
+
+const REDIRECT_HOST = 'replab-fitness.com';
+function usesRedirect() {
+  return isIosHomeScreen() && window.location.host === REDIRECT_HOST;
+}
+
+// Remembers that someone left for Google or Apple, so the page they come back
+// to knows to finish the sign-in. Ignored after 10 minutes.
+const PENDING_KEY = 'replab_social_redirect';
+const PENDING_MAX_MS = 10 * 60_000;
+function savePendingRedirect(provider) {
+  try {
+    if (provider) localStorage.setItem(PENDING_KEY, JSON.stringify({ provider, at: Date.now() }));
+    else localStorage.removeItem(PENDING_KEY);
+  } catch { /* storage unavailable */ }
+}
+
+// 'google' | 'apple' if someone is just back from that sign-in page, else null.
+export function pendingRedirectProvider() {
+  if (!usesRedirect()) return null;
+  try {
+    const { provider, at } = JSON.parse(localStorage.getItem(PENDING_KEY)) || {};
+    const age = Date.now() - at;
+    return ['google', 'apple'].includes(provider) && age >= 0 && age < PENDING_MAX_MS ? provider : null;
+  } catch {
+    return null;
+  }
+}
+
+// Finishes a sign-in after coming back. Resolves to the same thing as
+// signInWithProvider, or null if the person backed out.
+export async function finishRedirectSignIn(provider) {
+  savePendingRedirect(null);
+  const FirebaseAuthentication = (await preloadSocialAuth())?.plugin;
+  const result = await FirebaseAuthentication.getRedirectResult();
+  if (!result?.user) return null;
+  return finishSignIn(FirebaseAuthentication, result, provider);
 }
 
 // Firebase takes about 8 seconds to report that someone closed the sign-in
@@ -169,8 +224,8 @@ export function watchPopupClose(onClosed) {
   };
 }
 
-// Opened from a Home Screen icon on iPhone or iPad. Firebase can't see its
-// sign-in window there, so nothing ever reports that it closed.
+// Opened from a Home Screen icon on iPhone or iPad. Firebase can't see a
+// sign-in window there, so sign-in uses a full-page redirect (usesRedirect).
 export function isIosHomeScreen() {
   return !Capacitor.isNativePlatform() && typeof navigator !== 'undefined' && navigator.standalone === true;
 }
@@ -183,8 +238,8 @@ export function isIosHomeScreen() {
 // Returns a function that stops the clock.
 export const SIGN_IN_TIMEOUT_MS = 120_000;
 export const BACK_ON_PAGE_TIMEOUT_MS = 20_000;
-export function startSignInTimer(onTimeout) {
-  const deadline = Date.now() + SIGN_IN_TIMEOUT_MS;
+export function startSignInTimer(onTimeout, limitMs = SIGN_IN_TIMEOUT_MS) {
+  const deadline = Date.now() + limitMs;
   let timer;
   const arm = (ms) => {
     clearTimeout(timer);
@@ -199,7 +254,7 @@ export function startSignInTimer(onTimeout) {
     document.removeEventListener('visibilitychange', onVisible);
   }
   if (!Capacitor.isNativePlatform()) document.addEventListener('visibilitychange', onVisible);
-  arm(SIGN_IN_TIMEOUT_MS);
+  arm(limitMs);
   return stop;
 }
 

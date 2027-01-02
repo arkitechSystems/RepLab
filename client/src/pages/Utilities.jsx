@@ -1,3 +1,6 @@
+import { Capacitor } from '@capacitor/core';
+import { repRange, trainingZone, shareOneRepMaxPdf } from '../utils/oneRepMaxPdf';
+import { isIosHomeScreen } from '../utils/socialAuth';
 import { useState, useEffect, useRef, useCallback } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { api } from '../api';
@@ -687,14 +690,18 @@ const ORM_EXERCISES = [
 // user can save it as a PDF via the browser's print dialog. Uses the same
 // approach as exportProgramPDF — no extra deps, just a clean printable
 // HTML page that auto-opens print.
-function exportPercentageBreakdownPDF({ exercise, oneRM, weight, reps, percentages }) {
+// The phone apps and Home Screen icons can't open that page, so they share a
+// PDF file instead.
+async function exportPercentageBreakdownPDF({ exercise, oneRM, weight, reps, percentages }) {
+  if (Capacitor.isNativePlatform() || isIosHomeScreen()) {
+    return shareOneRepMaxPdf({ exercise, oneRM, weight, reps, percentages });
+  }
   const dateStr = new Date().toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' });
   const escape = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const rows = percentages.map((pct) => {
     const pctWeight = Math.round(oneRM * pct / 100);
-    const displayReps = pct === 100 ? '1' : pct >= 95 ? '2–3' : pct >= 90 ? '3–5' : pct >= 85 ? '5–7' : pct >= 80 ? '7–10' : pct >= 75 ? '10–12' : pct >= 70 ? '12–15' : pct >= 65 ? '15–18' : '18–22';
-    const zone = pct >= 90 ? 'Strength' : pct >= 75 ? 'Hypertrophy' : 'Endurance';
-    const zoneColor = pct >= 90 ? '#ef4444' : pct >= 75 ? '#3b82f6' : '#22c55e';
+    const displayReps = repRange(pct);
+    const { name: zone, color: zoneColor } = trainingZone(pct);
     const isMax = pct === 100;
     return `
       <tr class="${isMax ? 'max-row' : ''}">
@@ -1021,9 +1028,9 @@ function OneRepMaxEstimator({ onClose }) {
                   </h4>
                 </div>
                 <button
-                  onClick={() => {
+                  onClick={async () => {
                     try {
-                      exportPercentageBreakdownPDF({ exercise: selectedExercise, oneRM, weight: w, reps: r, percentages });
+                      await exportPercentageBreakdownPDF({ exercise: selectedExercise, oneRM, weight: w, reps: r, percentages });
                     } catch (err) {
                       showToast(err.message || 'Failed to export PDF.', 'error');
                     }

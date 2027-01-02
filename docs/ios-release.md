@@ -9,7 +9,8 @@ App Store Connect → Xcode Cloud → workflow **TestFlight** archives the tagge
 starting with `testflight-` is pushed (setup script: `client/ios/App/ci_scripts/ci_post_clone.sh`).
 
 1. Raise `MARKETING_VERSION` (new version only) and `CURRENT_PROJECT_VERSION` in
-   `client/ios/App/App.xcodeproj/project.pbxproj`, in both Debug and Release. Commit and push to `main`.
+   `client/ios/App/App.xcodeproj/project.pbxproj`, in both Debug and Release, and set the same version in
+   `client/package.json` and `client/package-lock.json` (shown in the app; a test checks they match). Commit and push to `main`.
 2. Push an annotated tag on that commit, named `testflight-<version>-<build>`:
    ```sh
    git tag -a testflight-1.4.1-32 -m "iOS 1.4.1 (32)"

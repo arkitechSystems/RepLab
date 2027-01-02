@@ -543,6 +543,13 @@ router.post('/refresh', validateBody(refreshBody), async (req, res) => {
 // is the correct semantics for an explicit security-event-driven action.
 router.post('/logout', authMiddleware, async (req, res) => {
   try {
+    // The phone's push token, so it stops getting this account's notifications.
+    // Done here, before the sign-in is revoked: a separate request would be refused.
+    const { pushToken } = req.body || {};
+    if (typeof pushToken === 'string' && pushToken) {
+      await pool.query('DELETE FROM device_tokens WHERE push_token = $1 AND user_id = $2', [pushToken, req.userId])
+        .catch((err) => console.error('Logout could not remove the push token:', err));
+    }
     await db.bumpTokenVersion(req.userId);
     res.json({ ok: true });
   } catch (err) {

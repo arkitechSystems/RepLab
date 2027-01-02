@@ -414,6 +414,9 @@ app.get('*', (req, res, next) => {
 
 // Error capture middleware — stores last 50 errors in memory for admin dashboard + Sentry
 app.use((err, req, res, next) => {
+  // A broken address such as /%c0 (bots try these): the request is wrong, not
+  // RepLab, so answer 400 and don't record it as an error.
+  if (err instanceof URIError) return res.status(400).json({ error: 'Bad request' });
   errorLog.unshift({
     message: err.message,
     stack: err.stack,

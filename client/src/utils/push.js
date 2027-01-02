@@ -40,6 +40,14 @@ import { api } from '../api';
 
 let initialized = false;
 let currentToken = null;
+// iOS hands over its device token once per launch. Remember that, so signing
+// in again after a logout (same launch) can ask Firebase for the token itself.
+let apnsReady = false;
+
+// The push token registered for the signed-in account, or null.
+export function getPushToken() {
+  return currentToken;
+}
 
 async function registerTokenOnServer(token, platform) {
   try {
@@ -96,13 +104,18 @@ export async function initPushNotifications() {
       // registerForRemoteNotifications() runs on every launch (native plugin
       // init), so this reliably fires each time; events are also retained
       // until consumed, so a listener attached after the fact still gets it.
-      FirebaseMessaging.addListener('apnsTokenReceived', async () => {
+      const pullToken = async () => {
         try {
           const fcm = await FirebaseMessaging.getToken();
           if (fcm?.token) registerTokenOnServer(fcm.token, platform);
         } catch (err) {
           if (import.meta.env.DEV) console.warn('[push] getToken after APNs registration failed:', err?.message || err);
         }
+      };
+      if (apnsReady) pullToken();
+      FirebaseMessaging.addListener('apnsTokenReceived', () => {
+        apnsReady = true;
+        pullToken();
       });
     } else {
       // Android has no APNs handshake to wait for, and FCM's onNewToken only
@@ -177,22 +190,12 @@ export async function teardownPushNotifications() {
     return;
   }
 
-  try {
-    if (currentToken) {
-      await api('/push/unregister', {
-        method: 'DELETE',
-        body: JSON.stringify({ pushToken: currentToken }),
-      });
-    }
-  } catch (err) {
-    if (import.meta.env.DEV) console.warn('[push] unregister failed:', err?.message || err);
-  }
-
-  try {
-    const { FirebaseMessaging } = await import('@capacitor-firebase/messaging');
-    await FirebaseMessaging.removeAllListeners();
-  } catch (_) {}
-
+  // The server forgets the token as part of POST /auth/logout (AuthContext).
+  // Clear these first: signing in again right away must start fresh.
   initialized = false;
   currentToken = null;
+  try {
+    const { FirebaseMessaging } = await import('@capacitor-firebase/messaging');
+    if (!initialized) await FirebaseMessaging.removeAllListeners();
+  } catch (_) {}
 }

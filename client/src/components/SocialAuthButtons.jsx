@@ -12,6 +12,8 @@ import {
   watchPopupClose,
   startSignInTimer,
   isIosHomeScreen,
+  pendingRedirectProvider,
+  finishRedirectSignIn,
 } from '../utils/socialAuth';
 
 // "Continue with Apple" / "Continue with Google" for the Login and Signup
@@ -33,13 +35,15 @@ function socialErrorMessage(err, fallback) {
 }
 
 function timeoutMessage(name) {
-  if (isIosHomeScreen()) return `${name} sign-in didn't finish. It may not work from a Home Screen icon: open replab-fitness.com in Safari, or use the RepLab app from the App Store.`;
+  if (isIosHomeScreen()) return `${name} sign-in didn't finish. Please try again. If it still happens, open replab-fitness.com in Safari, or use the RepLab app from the App Store.`;
   return `${name} sign-in didn't finish. Close the ${name} window if it's still open, then try again or sign in with your email.`;
 }
 
 export default function SocialAuthButtons({ onSignedIn, onError, radius = 2 }) {
   const { socialSignIn } = useAuth();
-  const [busy, setBusy] = useState(null); // 'apple' | 'google' | null
+  // 'apple' | 'google' | null. Starts busy when someone is just back from that
+  // sign-in page (Home Screen icon), until finishReturn below is done.
+  const [busy, setBusy] = useState(pendingRedirectProvider);
   // Set when the provider's email matches an account that has a password:
   // { linkToken, provider, email } → ConnectAccountModal asks for it once.
   const [linkPrompt, setLinkPrompt] = useState(null);
@@ -71,6 +75,38 @@ export default function SocialAuthButtons({ onSignedIn, onError, radius = 2 }) {
     preloadSocialAuth().catch(() => {}).finally(() => { if (mounted) setReady(true); });
     return () => { mounted = false; };
   }, [available]);
+
+  // Back from Google or Apple's page (Home Screen icon only): finish signing in.
+  async function finishReturn(provider) {
+    const attempt = ++attemptRef.current;
+    const name = provider === 'apple' ? 'Apple' : 'Google';
+    const report = (message) => { if (attemptRef.current === attempt) handlersRef.current.onError?.(message); };
+    const unlock = () => { if (attemptRef.current === attempt) setBusy(null); };
+    const stopTimer = startSignInTimer(() => {
+      unlock();
+      report(timeoutMessage(name));
+      Sentry.captureMessage('Social sign-in timed out', { level: 'warning', tags: { provider, stage: 'return', homeScreen: 'true' } });
+    }, 30_000);
+    try {
+      const social = await finishRedirectSignIn(provider);
+      if (social) await finish(social);
+    } catch (err) {
+      if (!isSocialCancel(err)) report(socialErrorMessage(err, `We couldn't sign you in with ${name}. Please try again.`));
+    } finally {
+      stopTimer();
+      unlock();
+    }
+  }
+  useEffect(() => {
+    const provider = pendingRedirectProvider();
+    if (provider) finishReturn(provider);
+    // Swiping back from the sign-in page can restore this page as it was left,
+    // with the button still spinning.
+    const onPageShow = (e) => { if (e.persisted) { attemptRef.current += 1; setBusy(null); } };
+    window.addEventListener('pageshow', onPageShow);
+    return () => window.removeEventListener('pageshow', onPageShow);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- once, when the page opens
+  }, []);
 
   async function handleClick(provider) {
     if (busy) return;

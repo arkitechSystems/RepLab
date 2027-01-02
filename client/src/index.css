@@ -383,6 +383,17 @@ body::before {
 .safe-top {
   padding-top: env(safe-area-inset-top, 0px);
 }
+/* Keeps scrolled text from showing under the phone's clock. No height, so
+   nothing to see, on screens without a notch or status bar. */
+.safe-top::before {
+  content: '';
+  position: fixed;
+  inset: 0 0 auto 0;
+  height: env(safe-area-inset-top, 0px);
+  background: #111;
+  z-index: 40;
+  pointer-events: none;
+}
 .safe-bottom {
   padding-bottom: env(safe-area-inset-bottom, 0px);
 }

@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { version as appVersion } from '../../package.json';
+import { APP_VERSION as appVersion } from '../version';
 
 // Splash / loading screen — Tactile system.
 //

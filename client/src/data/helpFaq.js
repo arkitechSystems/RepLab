@@ -788,7 +788,7 @@ export const HELP_FAQ = [
       'If your email already has a RepLab account, you\'ll be asked for your RepLab password once to connect them.\n' +
       'With Apple, choose Share My Email — Hide My Email creates a separate account.\n' +
       'More tips: tap Sign In Help on the sign-in screen.\n' +
-      'If it doesn\'t finish on the website, open replab-fitness.com in Safari or Chrome instead of from a Home Screen icon, or use the RepLab app.',
+      'If it doesn\'t finish on the website, try again, then open replab-fitness.com in Safari or Chrome, or use the RepLab app.',
   },
   {
     id: 'change-email',
