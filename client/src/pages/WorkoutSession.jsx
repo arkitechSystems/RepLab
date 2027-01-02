@@ -304,6 +304,10 @@ export default function WorkoutSession({ createMode = false }) {
   // Distinct from toast so it sits exactly where the failing action is.
   const [completeError, setCompleteError] = useState('');
   const completeErrorTimerRef = useRef(null);
+  useEffect(() => () => { // leaving the screen: nothing left to hide
+    clearTimeout(toastTimerRef.current);
+    clearTimeout(completeErrorTimerRef.current);
+  }, []);
   function showToast(message, kind = 'info', ms = 3000) {
     setToast({ message, kind });
     if (toastTimerRef.current) clearTimeout(toastTimerRef.current);

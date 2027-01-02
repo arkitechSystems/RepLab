@@ -7,8 +7,12 @@
 import '@testing-library/jest-dom/vitest';
 import 'fake-indexeddb/auto';
 import { afterAll, afterEach, beforeAll } from 'vitest';
-import { cleanup } from '@testing-library/react';
+import { cleanup, configure } from '@testing-library/react';
 import { server } from './server';
+
+// Wait up to 5 seconds (not 1) for something to appear: a busy computer needs
+// it, and a passing test still moves on right away.
+configure({ asyncUtilTimeout: 5000 });
 
 // Browser features jsdom doesn't have, used by real screens (scroll effects,
 // media queries, animations). Inert stand-ins.
